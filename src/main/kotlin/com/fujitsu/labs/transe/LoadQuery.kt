@@ -21,34 +21,19 @@ class LoadQuery {
     }
 
     constructor(fileName: String) {
-        var fileReader: BufferedReader? = null
-        var csvReader: CSVReader? = null
+        val fileReader: BufferedReader = BufferedReader(FileReader(fileName))
+        val csvReader: CSVReader = CSVReader(fileReader)
 
-        try {
-            logger.info("--- Read line by line ---")
-
-            fileReader = BufferedReader(FileReader(fileName))
-            csvReader = CSVReader(fileReader)
-
-            var record: Array<String>? = csvReader.readNext()
-            while (record != null) {
-                parseRecord(record)
-                record = csvReader.readNext()
-            }
-            queryString = "PREFIX ex: <http://ex.com/>\nSELECT * WHERE {\n $queryString}"
-            logger.debug(queryString)
-            csvReader.close()
-        } catch (e: IOException) {
-            logger.error("Reading CSV Error!")
-            e.printStackTrace()
-        } finally {
-            try {
-                fileReader!!.close()
-                csvReader!!.close()
-            } catch (e: IOException) {
-                logger.error("Closing fileReader/csvParser Error!")
-            }
+        logger.info("--- Read line by line ---")
+        var record: Array<String>? = csvReader.readNext()
+        while (record != null) {
+            parseRecord(record)
+            record = csvReader.readNext()
         }
+        queryString = "PREFIX ex: <http://ex.com/>\nSELECT * WHERE {\n $queryString}"
+        logger.debug(queryString)
+        fileReader.close()
+        csvReader.close()
     }
 
     private fun parseRecord(record: Array<String>) {

@@ -67,10 +67,6 @@ class ExtendedModel(transE: Embedding, val model0: Model, expList: MutableList<E
     }
 
     private fun fixURI(str: String): String {
-//        if (!str.startsWith("http")) {
-//            return "http://ex.com/" + str
-//        } else {
         return str
-//        }
     }
 }
