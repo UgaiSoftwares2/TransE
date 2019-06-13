@@ -83,7 +83,6 @@ class LoadQuery {
             tail = fixURI0(record[2])
             queryString = queryString + "$head $relation $tail .\n"
         }
-
     }
 
     private fun isVar(str: String): Boolean = str.startsWith("??")
