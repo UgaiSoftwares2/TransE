@@ -63,7 +63,7 @@ fun main(args: Array<String>) {
         val timeElapsed = measureTimeMillis {
             transE.run()
         }
-        logger.info("End Learning ($timeElapsed)")
+        logger.info("End Learning (${timeElapsed}ms)")
         transE.saveVectors(cmd.getOptionValue("s"))
     } else {
         if (cmd.hasOption("l")) {
@@ -78,11 +78,11 @@ fun main(args: Array<String>) {
             val timeElapsed = measureTimeMillis {
                 transE.run()
             }
-            logger.info("End Learning ($timeElapsed)")
+            logger.info("End Learning (${timeElapsed}ms)")
         }
         logger.info("Query CSV Loading...")
         val queryObject = LoadQuery(cmds[1])
-        val exps = queryObject.getExps()
+        val exps = queryObject.exps
         val extendedModel = ExtendedModel(transE, csv.model, exps)
         val query = QueryFactory.create(queryObject.getQueryString())
         logger.info("Start Query Execution...")

@@ -1,0 +1,5 @@
+A,r1,B
+A,r1,C
+C,r2,D
+B,r3,D
+http://aaa.com/B,r3,http://aaa.com/D
