@@ -75,8 +75,10 @@ fun main(args: Array<String>) {
             val triples = csv.triples
             transE.prepare(entities, relations, triples)
             logger.info("Start Learning")
-            transE.run()
-            logger.info("End Learning")
+            val timeElapsed = measureTimeMillis {
+                transE.run()
+            }
+            logger.info("End Learning ($timeElapsed)")
         }
         logger.info("Query CSV Loading...")
         val queryObject = LoadQuery(cmds[1])

@@ -39,7 +39,7 @@ class ExtendedModel(transE: Embedding, val model0: Model, expList: MutableList<E
                 }
             }
         }
-        logger.debug("End Predictions.($timeElapsed)")
+        logger.info("End Predictions.($timeElapsed)")
         expList.forEach { exp ->
             if (exp.varLocation.equals("tail")) {
                 val head = fixURI(exp.head)
