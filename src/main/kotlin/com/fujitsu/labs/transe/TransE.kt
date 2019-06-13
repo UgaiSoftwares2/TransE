@@ -5,6 +5,7 @@
  */
 package com.fujitsu.labs.transe
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
@@ -31,14 +32,14 @@ class TransE : Embedding() {
 
     override fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransE {
         runBlocking {
-            launch {
+            launch(Dispatchers.Default) {
                 for (i in 0 until entities.size) {
                     entity2id[entities[i]] = i
                     id2entity[i] = entities[i]
                 }
                 entityNum = entities.size
             }
-            launch {
+            launch(Dispatchers.Default) {
                 for (i in 0 until relations.size) {
                     relation2id[relations[i]] = i
                     id2relation[i] = relations[i]

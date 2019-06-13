@@ -3,7 +3,6 @@ package com.fujitsu.labs.transe
 import com.opencsv.CSVReader
 import java.io.BufferedReader
 import java.io.FileReader
-import java.io.IOException
 import mu.KotlinLogging
 
 /**
