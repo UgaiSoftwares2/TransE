@@ -27,7 +27,6 @@ class TransR : Embedding {
         logger.debug(property.toString())
     }
 
-
     override fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransR {
         for (i in 0 until entities.size) {
             entity2id[entities[i]] = i

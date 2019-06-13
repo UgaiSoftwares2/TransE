@@ -51,13 +51,13 @@ fun main(args: Array<String>) {
             }
     val transE: Embedding =
             if (cmd.hasOption("e") && cmd.getOptionValue("e").equals("TransR")) {
-                if(cmd.hasOption("p")) {
+                if (cmd.hasOption("p")) {
                     TransR(cmd.getOptionValue("p"))
                 } else {
                     TransR()
                 }
             } else {
-                if(cmd.hasOption("p")) {
+                if (cmd.hasOption("p")) {
                     TransE(cmd.getOptionValue("p"))
                 } else {
                     TransE()

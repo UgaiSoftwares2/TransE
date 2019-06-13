@@ -60,9 +60,9 @@ abstract class Embedding {
         return relationNdMap0
     }
 
-    constructor(): this(ClassLoader.getSystemResource("params.properties").openStream())
+    constructor() : this(ClassLoader.getSystemResource("params.properties").openStream())
 
-    constructor(fileName: String): this(FileInputStream(fileName))
+    constructor(fileName: String) : this(FileInputStream(fileName))
 
     private constructor(stream: InputStream) {
         property.load(stream)
