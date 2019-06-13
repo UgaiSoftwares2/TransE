@@ -6,13 +6,9 @@
 
      git clone http://gitlab.forum.ac2.flab.fujitsu.co.jp/publicsoftware/transe.git
      cd transe
-     java -jar build/libs/transe-all.jar graph.csv query.csv
+     java -jar build/libs/transe-all.jar graph.ttl query.csv
 
-graph.csvは
-
-     head,relation,tail
-
-の列
+graph.ttlは turtle 形式の RDF
 
 query.csvは
 
@@ -38,7 +34,7 @@ query.csvは
     Score of TAIL = {D=0.774406373500824, B=0.06217465549707413, C=-0.016086755320429802, A=-0.39560461044311523}
     Score of D = {A=0.6479932069778442, C=0.35318630933761597, B=-0.15827222168445587, D=-0.6884335279464722}
 
-
+java -jar build/libs/transe-all.jar -h でコマンドラインオプションのヘルプが表示される
 
 動作環境：Windows10とLinuxで確認済み (JDK8) MacOSでも動くはず
 

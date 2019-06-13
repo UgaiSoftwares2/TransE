@@ -6,6 +6,7 @@ import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
 import org.apache.jena.rdf.model.Model
 import org.apache.jena.rdf.model.ModelFactory
+import kotlin.system.measureTimeMillis
 
 /**
  * 予測結果で拡張したRDFモデル.
@@ -24,19 +25,21 @@ class ExtendedModel(transE: Embedding, val model0: Model, expList: MutableList<E
     val predictMap: Map<String, Map<String, Double>>
 
     init {
-        logger.debug("Start Predictions...")
         model = ModelFactory.createDefaultModel().add(model0)
         predictMap = mutableMapOf()
-        runBlocking {
-            expList.forEach { exp ->
-                launch(Dispatchers.Default) {
-                    logger.info("Start(${exp.valName})")
-                    predictMap[exp.valName] = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
-                    logger.info("End(${exp.valName})")
+        logger.info("Start Predictions...")
+        val timeElapsed = measureTimeMillis {
+            runBlocking {
+                expList.forEach { exp ->
+                    launch(Dispatchers.Default) {
+                        logger.debug("Start(${exp.valName})")
+                        predictMap[exp.valName] = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
+                        logger.debug("End(${exp.valName})")
+                    }
                 }
             }
         }
-        logger.debug("End Predictions...")
+        logger.debug("End Predictions.($timeElapsed)")
         expList.forEach { exp ->
             if (exp.varLocation.equals("tail")) {
                 val head = fixURI(exp.head)

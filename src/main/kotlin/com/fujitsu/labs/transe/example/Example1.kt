@@ -15,18 +15,19 @@ import org.apache.commons.cli.HelpFormatter
 import org.apache.commons.cli.Options
 import org.apache.commons.cli.DefaultParser
 import kotlin.system.exitProcess
+import kotlin.system.measureTimeMillis
 
 private val logger = KotlinLogging.logger {}
 
 fun main(args: Array<String>) {
-    val options = Options()
-    options.addOption("h", false, "display this help")
-    options.addOption("s", true, "save the vectors")
-    options.addOption("l", true, "load the vectors")
-    options.addOption("e", true, "algorithm (TransE, TransR")
-    options.addOption("r", true, "format of RDF (default: TURTLE)")
-    val parser = DefaultParser()
-    val cmd = parser.parse(options, args)
+    val options = Options().apply {
+        addOption("h", false, "display this help")
+        addOption("s", true, "save vectors to file")
+        addOption("l", true, "load vectors from file")
+        addOption("e", true, "embedding algorithm (default:TransE) TransE or TransR")
+        addOption("r", true, "format of RDF (default: TURTLE) TURTLE, N-TRIPLES, N3, RDF/XML, CSV or TSV")
+    }
+    val cmd = DefaultParser().parse(options, args)
     if (cmd.hasOption("h")) {
         val formatter = HelpFormatter()
         formatter.printHelp("TransE [OPTIONS] graph.ttl query.csv", options)
@@ -39,13 +40,15 @@ fun main(args: Array<String>) {
                 val lang = cmd.getOptionValue("r")
                 if (lang.equals("CSV")) {
                     LoadCSV(cmds[0])
+                } else if (lang.equals("TSV")) {
+                    LoadCSV(cmds[0], '\t')
                 } else {
                     LoadRDF(cmds[0], lang)
                 }
             } else {
                 LoadRDF(cmds[0])
             }
-    var transE: Embedding =
+    val transE: Embedding =
             if (cmd.hasOption("e") && cmd.getOptionValue("e").equals("TransR")) {
                 TransR()
             } else {
@@ -57,8 +60,10 @@ fun main(args: Array<String>) {
         val triples = csv.triples
         transE.prepare(entities, relations, triples)
         logger.info("Start Learning")
-        transE.run()
-        logger.info("End Learning")
+        val timeElapsed = measureTimeMillis {
+            transE.run()
+        }
+        logger.info("End Learning ($timeElapsed)")
         transE.saveVectors(cmd.getOptionValue("s"))
     } else {
         if (cmd.hasOption("l")) {
