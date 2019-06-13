@@ -4,10 +4,7 @@ import kotlinx.coroutines.runBlocking
 import org.nd4j.linalg.api.ndarray.INDArray
 import org.nd4j.linalg.factory.Nd4j
 import org.nd4j.linalg.ops.transforms.Transforms
-import java.io.FileInputStream
-import java.io.FileOutputStream
-import java.io.ObjectInputStream
-import java.io.ObjectOutputStream
+import java.io.*
 import java.util.Properties
 import java.util.concurrent.ThreadLocalRandom
 import java.util.SplittableRandom
@@ -63,8 +60,12 @@ abstract class Embedding {
         return relationNdMap0
     }
 
-    init {
-        property.load(ClassLoader.getSystemResource("params.properties").openStream())
+    constructor(): this(ClassLoader.getSystemResource("params.properties").openStream())
+
+    constructor(fileName: String): this(FileInputStream(fileName))
+
+    private constructor(stream: InputStream) {
+        property.load(stream)
         rate = property.getProperty("rate").toDouble()
         method = property.getProperty("method").toInt()
         margin = property.getProperty("margin").toDouble()

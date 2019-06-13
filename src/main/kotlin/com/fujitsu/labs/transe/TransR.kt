@@ -6,7 +6,7 @@ import mu.KotlinLogging
  * TransRを用いた学習、予測を行うクラス.
  * @author ugai@fujitsu.com
  */
-class TransR : Embedding() {
+class TransR : Embedding {
 
     private val logger = KotlinLogging.logger {}
 
@@ -22,9 +22,11 @@ class TransR : Embedding() {
     private var aTmp: Array<Array<DoubleArray>> = arrayOf()
     private var m: Int = 0
 
-    init {
+    constructor(fileName: String) : super(fileName)
+    constructor() : super() {
         logger.debug(property.toString())
     }
+
 
     override fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransR {
         for (i in 0 until entities.size) {

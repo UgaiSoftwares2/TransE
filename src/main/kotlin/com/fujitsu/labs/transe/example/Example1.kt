@@ -26,6 +26,7 @@ fun main(args: Array<String>) {
         addOption("l", true, "load vectors from file")
         addOption("e", true, "embedding algorithm (default:TransE) TransE or TransR")
         addOption("r", true, "format of RDF (default: TURTLE) TURTLE, N-TRIPLES, N3, RDF/XML, CSV or TSV")
+        addOption("p", true, "property file")
     }
     val cmd = DefaultParser().parse(options, args)
     if (cmd.hasOption("h")) {
@@ -50,9 +51,17 @@ fun main(args: Array<String>) {
             }
     val transE: Embedding =
             if (cmd.hasOption("e") && cmd.getOptionValue("e").equals("TransR")) {
-                TransR()
+                if(cmd.hasOption("p")) {
+                    TransR(cmd.getOptionValue("p"))
+                } else {
+                    TransR()
+                }
             } else {
-                TransE()
+                if(cmd.hasOption("p")) {
+                    TransE(cmd.getOptionValue("p"))
+                } else {
+                    TransE()
+                }
             }
     if (cmd.hasOption("s")) {
         val entities = csv.entities

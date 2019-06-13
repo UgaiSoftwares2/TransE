@@ -14,7 +14,7 @@ import mu.KotlinLogging
  * TransEを用いた学習、予測を行うクラス.
  * @author ugai@fujitsu.com
  */
-class TransE : Embedding() {
+class TransE : Embedding {
 
     private val logger = KotlinLogging.logger {}
 
@@ -26,7 +26,8 @@ class TransE : Embedding() {
     private var relationTmp: Array<DoubleArray> = arrayOf()
     private var entityTmp: Array<DoubleArray> = arrayOf()
 
-    init {
+    constructor(fileName: String) : super(fileName)
+    constructor() : super() {
         logger.debug(property.toString())
     }
 
