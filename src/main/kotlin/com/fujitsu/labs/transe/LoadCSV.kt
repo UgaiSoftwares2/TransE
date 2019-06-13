@@ -41,7 +41,6 @@ class LoadCSV(fileName: String, separator: Char = ',') : RDFModel {
                 .withCSVParser(parser)
                 .build()
 
-
         var record: Array<String>? = csvReader.readNext()
         while (record != null) {
             logger.debug(record[0] + " | " + record[1] + " | " + record[2])

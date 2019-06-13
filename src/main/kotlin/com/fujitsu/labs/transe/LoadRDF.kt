@@ -32,6 +32,5 @@ class LoadRDF(fileName: String, lang: String = "TURTLE") : RDFModel {
         }
         relations = relationList.distinct()
         entities = entityList.distinct()
-
     }
 }
