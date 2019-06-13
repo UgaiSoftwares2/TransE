@@ -104,7 +104,8 @@ tasks.getByName<Test>("test") {
 }
 
 jacoco {
-  toolVersion = "0.8.2"
+  toolVersion = "0.8.3"
+  applyTo(tasks.run.get())
 }
 
 tasks.jacocoTestReport {
@@ -114,12 +115,18 @@ tasks.jacocoTestReport {
   }
 }
 
+tasks.register<JacocoReport>("applicationCodeCoverageReport") {
+    executionData(tasks.run.get())
+    sourceSets(sourceSets.main.get())
+}
+/*
 tasks.withType<JacocoReport> {
   dependsOn("test")
   executionData(tasks.withType<Test>())
   setClassDirectories(files(listOf("build/classes/kotlin/main")))
-  //  sourceDirectories = files(listOf("src/main/java", "src/main/kotlin"))
+  setSourceDirectories(files(listOf("src/main/java", "src/main/kotlin")))
 }
+*/
 
 val compileKotlin: org.jetbrains.kotlin.gradle.tasks.KotlinCompile by tasks
 compileKotlin.kotlinOptions.jvmTarget = "1.8"
