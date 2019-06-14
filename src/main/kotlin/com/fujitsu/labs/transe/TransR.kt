@@ -209,11 +209,11 @@ class TransR : Embedding {
                 else
                     x = -1.0
             for (jj in 0 until n) {
-                aTmp[rel][jj][ii] -= belta * rate * x * (entityVec[e1][jj] - entityVec[e2][jj])
-                entityTmp[e1][jj] -= belta * rate * x * a[rel][jj][ii]
-                entityTmp[e2][jj] += belta * rate * x * a[rel][jj][ii]
+                aTmp[rel][jj][ii] -= belta.toDouble() * rate * x * (entityVec[e1][jj] - entityVec[e2][jj])
+                entityTmp[e1][jj] -= belta.toDouble() * rate * x * a[rel][jj][ii]
+                entityTmp[e2][jj] += belta.toDouble() * rate * x * a[rel][jj][ii]
             }
-            relationTmp[rel][ii] -= same * belta * rate * x
+            relationTmp[rel][ii] -= same.toDouble() * belta.toDouble() * rate * x
         }
     }
 
