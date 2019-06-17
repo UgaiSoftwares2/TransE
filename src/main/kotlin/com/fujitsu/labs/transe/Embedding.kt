@@ -14,6 +14,7 @@ import java.io.InputStream
 import java.util.Properties
 import java.util.concurrent.ThreadLocalRandom
 import java.util.SplittableRandom
+import java.util.concurrent.ConcurrentHashMap
 
 abstract class Embedding {
 
@@ -106,14 +107,11 @@ abstract class Embedding {
         val vecR1 = entityMap[tail]!!
         //    val r = vecA + vecR1
         val vecC = vecR1.sub(vecA)
-        val map: MutableMap<String, Double> = mutableMapOf()
+        val map: ConcurrentHashMap<String, Double> = ConcurrentHashMap()
         runBlocking {
             relationMap.forEach {
                 launch(Dispatchers.Default) {
-                    val predict = Transforms.cosineSim(vecC, relationMap[it.key]!!)
-                    synchronized(map) {
-                        map[it.key] = predict
-                    }
+                    map[it.key] = Transforms.cosineSim(vecC, relationMap[it.key]!!)
                 }
             }
         }
@@ -130,14 +128,11 @@ abstract class Embedding {
         val vecR1 = entityMap[tail]
         //    val r = vecA + vecR1
         val vecC = vecR1!!.sub(vecA)
-        val map: MutableMap<String, Double> = mutableMapOf()
+        val map: ConcurrentHashMap<String, Double> = ConcurrentHashMap()
         runBlocking {
             entityMap.forEach {
                 launch(Dispatchers.Default) {
-                    val predict = Transforms.cosineSim(vecC, entityMap[it.key]!!)
-                    synchronized(map) {
-                        map[it.key] = predict
-                    }
+                    map[it.key] = Transforms.cosineSim(vecC, entityMap[it.key]!!)
                 }
             }
         }
@@ -154,14 +149,11 @@ abstract class Embedding {
         val vecR1 = relationMap[relation]
         //    val r = vecA + vecR1
         val vecC = vecA!!.add(vecR1)
-        val map: MutableMap<String, Double> = mutableMapOf()
+        val map: ConcurrentHashMap<String, Double> = ConcurrentHashMap()
         runBlocking {
             entityMap.forEach {
                 launch(Dispatchers.Default) {
-                    val predict = Transforms.cosineSim(vecC, entityMap[it.key]!!)
-                    synchronized(map) {
-                        map[it.key] = predict
-                    }
+                    map[it.key] = Transforms.cosineSim(vecC, entityMap[it.key]!!)
                 }
             }
         }
