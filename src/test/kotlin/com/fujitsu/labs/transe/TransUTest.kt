@@ -37,6 +37,23 @@ class TransUTest {
         assertEquals("D", predict.toList()[0].first)
         assertEquals(2, transE.predictTail("A", "r2", 0.6).size)
         assertEquals(6, transE.predictTail("A", "r1", -2.0).size)
+        val pp = predict["B"]
+        println(predict.toList().indexOf(Pair("B", pp)))
+    }
+
+    @org.junit.Test
+    fun test02() {
+        val transE = TransU(ClassLoader.getSystemResource("params0.properties").path)
+        val entities = listOf("A", "B", "C", "D")
+        assertEquals(4, entities.size)
+        val relations = listOf("r1", "r2")
+        assertEquals(2, relations.size)
+        val triples = listOf(Triple("A", "B", "r1"), Triple("A", "C", "r1"), Triple("A", "D", "r2"))
+        assertEquals(3, triples.size)
+        transE.prepare(entities, relations, triples).run()
+        val predict = transE.predictTail0("A", "r2")
+        println("transE.predictTail0(\"A\", \"r2\") : ${predict}")
+        assertEquals(6, predict.size)
     }
 
     @org.junit.Test

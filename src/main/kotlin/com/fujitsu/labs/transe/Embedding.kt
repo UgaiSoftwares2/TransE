@@ -49,15 +49,19 @@ abstract class Embedding {
     private val srandom = SplittableRandom(System.currentTimeMillis())
 
     protected fun getEntityNdMap(): Map<String, INDArray> {
-        if (entityNdMap0.isEmpty()) {
-            entityNdMap0 = id2entity.asIterable().associate { it.value to Nd4j.create(entityVec[it.key]) }.toMap()
+        synchronized(entityNdMap0) {
+            if (entityNdMap0.isEmpty()) {
+                entityNdMap0 = id2entity.asIterable().associate { it.value to Nd4j.create(entityVec[it.key]) }.toMap()
+            }
         }
         return entityNdMap0
     }
 
     protected fun getRelationNdMap(): Map<String, INDArray> {
-        if (relationNdMap0.isEmpty()) {
-            relationNdMap0 = id2relation.asIterable().associate { it.value to Nd4j.create(relationVec[it.key]) }.toMap()
+        synchronized(relationNdMap0) {
+            if (relationNdMap0.isEmpty()) {
+                relationNdMap0 = id2relation.asIterable().associate { it.value to Nd4j.create(relationVec[it.key]) }.toMap()
+            }
         }
         return relationNdMap0
     }

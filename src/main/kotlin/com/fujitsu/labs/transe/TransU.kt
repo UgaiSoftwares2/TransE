@@ -27,6 +27,7 @@ class TransU : Embedding {
 
     private var relationTmp: Array<DoubleArray> = arrayOf()
     private var entityTmp: Array<DoubleArray> = arrayOf()
+    private var relations0: List<String>? = null
 
     constructor(fileName: String) : super(fileName)
     constructor() : super() {
@@ -38,7 +39,9 @@ class TransU : Embedding {
      */
     override fun predictRelation0(head: String, tail: String): Map<String, Double> {
         val entityMap = getEntityNdMap()
-        val relationMap = getEntityNdMap()
+        val relationMap = getEntityNdMap().filter {
+            relations0!!.contains(it.key)
+        }
         val vecA = entityMap[head]
         val vecR1 = entityMap[tail]!!
         //    val r = vecA + vecR1
@@ -54,6 +57,8 @@ class TransU : Embedding {
                 }
             }
         }
+        map.remove(tail)
+        map.remove(head)
         return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMap()
     }
 
@@ -78,6 +83,8 @@ class TransU : Embedding {
                 }
             }
         }
+        map.remove(tail)
+        map.remove(relation)
         return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMap()
     }
 
@@ -102,10 +109,13 @@ class TransU : Embedding {
                 }
             }
         }
+        map.remove(head)
+        map.remove(relation)
         return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMap()
     }
 
     override fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransU {
+        relations0 = relations
         for (i in 0 until entities.size) {
             entity2id[entities[i]] = i
             id2entity[i] = entities[i]

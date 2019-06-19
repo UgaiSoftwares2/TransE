@@ -69,6 +69,8 @@ class TransR : Embedding {
                 }
             }
         }
+        map.remove(head)
+        map.remove(relation)
         return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMap()
     }
 
