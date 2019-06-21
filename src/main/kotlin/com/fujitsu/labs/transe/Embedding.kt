@@ -221,7 +221,11 @@ abstract class Embedding {
     }
 
     protected fun vecLen(a: DoubleArray): Double {
-        return Math.sqrt(a.sumByDouble { it })
+        var ret = 0.0
+        a.forEach {
+            ret += it * it
+        }
+        return Math.sqrt(ret)
     }
 
     protected fun norm(a: DoubleArray) {
