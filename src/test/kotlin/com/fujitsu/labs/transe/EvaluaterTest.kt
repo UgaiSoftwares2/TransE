@@ -7,6 +7,11 @@ class EvaluaterTest {
     val file = "SpeckledBand.ttl"
     val csv = LoadRDF(file, "TURTLE")
 
+    val trainText = "testdata/fb15k/train.txt"
+    val trainData = LoadCSV(trainText, '\t')
+    val testText = "testdata/fb15k/test.txt"
+    val testData = LoadCSV(testText, '\t')
+
     @org.junit.Test
     fun test02() {
         val transE = TransU(ClassLoader.getSystemResource("params0.properties").path)
@@ -58,7 +63,7 @@ class EvaluaterTest {
         println(evaluater.evalTail(triples, transE))
     }
 
-    @org.junit.Test
+    //    @org.junit.Test
     fun testTransRTail() {
         val transE = TransR(ClassLoader.getSystemResource("params0.properties").path)
         transE.prepare(csv.entities, csv.relations, csv.triples)
@@ -74,6 +79,15 @@ class EvaluaterTest {
         transE.run()
         val evaluater = Evaluater()
         println(evaluater.evalTail(csv.triples, transE))
+    }
+
+    @org.junit.Test
+    fun testTransUTailTest() {
+        val transE = TransU()
+        transE.prepare(trainData.entities, trainData.relations, trainData.triples)
+        transE.run()
+        val evaluater = Evaluater()
+        println(evaluater.evalTail(testData.triples, transE))
     }
 
     @org.junit.Test

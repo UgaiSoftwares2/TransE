@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
 import org.nd4j.linalg.ops.transforms.Transforms
+import smile.neighbor.Neighbor
 import kotlin.system.measureTimeMillis
 
 /**
@@ -25,9 +26,7 @@ class TransU : Embedding {
     private val leftNum: MutableMap<Int, Double?> = mutableMapOf()
     private val rightNum: MutableMap<Int, Double?> = mutableMapOf()
 
-    private var relationTmp: Array<DoubleArray> = arrayOf()
     private var entityTmp: Array<DoubleArray> = arrayOf()
-    private var relations0: List<String>? = null
 
     constructor(fileName: String) : super(fileName)
     constructor() : super() {
@@ -38,84 +37,61 @@ class TransU : Embedding {
      * ヘッドとテールからリレーションを予測するメソッド.
      */
     override fun predictRelation0(head: String, tail: String): Map<String, Double> {
-        val entityMap = getEntityNdMap()
-        val relationMap = getEntityNdMap().filter {
-            relations0!!.contains(it.key)
-        }
-        val vecA = entityMap[head]
-        val vecR1 = entityMap[tail]!!
+        val vecA = entityVec[entity2id[head]!!]
+        val vecR1 = entityVec[entity2id[tail]!!]
         //    val r = vecA + vecR1
-        val vecC = vecR1.sub(vecA)
-        val map: MutableMap<String, Double> = mutableMapOf()
-        runBlocking {
-            relationMap.forEach {
-                launch(Dispatchers.Default) {
-                    val predict = Transforms.cosineSim(vecC, relationMap[it.key]!!)
-                    synchronized(map) {
-                        map[it.key] = predict
-                    }
-                }
-            }
+        val vecC = arraySub(vecR1, vecA)
+        val entityTree = getEntityTree()
+        val ret: MutableList<Neighbor<DoubleArray, String>> = mutableListOf()
+        entityTree.range(vecC, 10.0, ret)
+        val ret0 = ret.associate { it.value to it.distance }.toMutableMap()
+        ret0.remove(head)
+        ret0.remove(tail)
+        return ret0.filter {
+            relations!!.contains(it.key)
         }
-        map.remove(tail)
-        map.remove(head)
-        return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMap()
     }
 
     /**
      * リレーションとテールからヘッドを予測するメソッド.
      */
     override fun predictHead0(relation: String, tail: String): Map<String, Double> {
-        val entityMap = getEntityNdMap()
-        val relationMap = getEntityNdMap()
-        val vecA = relationMap[relation]
-        val vecR1 = entityMap[tail]
+        val vecA = entityVec[entity2id[relation]!!]
+        val vecR1 = entityVec[entity2id[tail]!!]
         //    val r = vecA + vecR1
-        val vecC = vecR1!!.sub(vecA)
-        val map: MutableMap<String, Double> = mutableMapOf()
-        runBlocking {
-            entityMap.forEach {
-                launch(Dispatchers.Default) {
-                    val predict = Transforms.cosineSim(vecC, entityMap[it.key]!!)
-                    synchronized(map) {
-                        map[it.key] = predict
-                    }
-                }
-            }
+        val vecC = arraySub(vecR1, vecA)
+        val entityTree = getEntityTree()
+        val ret: MutableList<Neighbor<DoubleArray, String>> = mutableListOf()
+        entityTree.range(vecC, 10.0, ret)
+        val ret0 = ret.associate { it.value to it.distance }.toMutableMap()
+        ret0.remove(relation)
+        ret0.remove(tail)
+        return ret0.filter {
+            entities!!.contains(it.key)
         }
-        map.remove(tail)
-        map.remove(relation)
-        return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMap()
     }
 
     /**
      * ヘッドとリレーションからテールを予測するメソッド.
      */
     override fun predictTail0(head: String, relation: String): Map<String, Double> {
-        val entityMap = getEntityNdMap()
-        val relationMap = getEntityNdMap()
-        val vecA = entityMap[head]
-        val vecR1 = relationMap[relation]
+        val vecA = entityVec[entity2id[relation]!!]
+        val vecR1 = entityVec[entity2id[head]!!]
         //    val r = vecA + vecR1
-        val vecC = vecA!!.add(vecR1)
-        val map: MutableMap<String, Double> = mutableMapOf()
-        runBlocking {
-            entityMap.forEach {
-                launch(Dispatchers.Default) {
-                    val predict = Transforms.cosineSim(vecC, entityMap[it.key]!!)
-                    synchronized(map) {
-                        map[it.key] = predict
-                    }
-                }
-            }
+        val vecC = arrayAdd(vecA, vecR1)
+        val entityTree = getEntityTree()
+        val ret: MutableList<Neighbor<DoubleArray, String>> = mutableListOf()
+        entityTree.range(vecC, 10.0, ret)
+        val ret0 = ret.associate { it.value to it.distance }.toMutableMap()
+        ret0.remove(relation)
+        ret0.remove(head)
+        return ret0.filter {
+            entities!!.contains(it.key)
         }
-        map.remove(head)
-        map.remove(relation)
-        return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMap()
     }
 
     override fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransU {
-        relations0 = relations
+        this.relations = relations
         for (i in 0 until entities.size) {
             entity2id[entities[i]] = i
             id2entity[i] = entities[i]
@@ -129,6 +105,7 @@ class TransU : Embedding {
             }
         }
         relationNum = relations.size
+        this.entities = entity2id.keys.toList()
 
         for (triple in triples) {
             if (!leftEntity.containsKey(entity2id[triple.third])) {

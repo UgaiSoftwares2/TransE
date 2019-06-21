@@ -1,7 +1,9 @@
 package com.fujitsu.labs.transe
 
+import org.apache.jena.vocabulary.VOID.entities
 import org.nd4j.linalg.api.ndarray.INDArray
 import org.nd4j.linalg.factory.Nd4j
+import smile.neighbor.KDTree
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.ObjectInputStream
@@ -47,6 +49,45 @@ abstract class Embedding {
     var entityNdMap0: Map<String, INDArray> = mapOf()
     var relationNdMap0: Map<String, INDArray> = mapOf()
     private val srandom = SplittableRandom(System.currentTimeMillis())
+    protected var entities: List<String>? = null
+    protected var relations: List<String>? = null
+
+    private var relationTree0: KDTree<String>? = null
+
+    fun getRelationTree(): KDTree<String> {
+        if (relationTree0 == null) {
+            relationTree0 = KDTree(relationVec, relations!!.toTypedArray())
+        }
+        return relationTree0!!
+    }
+
+    private var entityTree0: KDTree<String>? = null
+
+    fun getEntityTree(): KDTree<String> {
+        if (entityTree0 == null) {
+            entityTree0 = KDTree(entityVec, entities!!.toTypedArray())
+            return entityTree0!!
+        } else {
+            return entityTree0!!
+        }
+    }
+
+    fun arrayAdd(d1: DoubleArray, d2: DoubleArray): DoubleArray {
+        val ret = DoubleArray(d1.size)
+        for (i in 0 until d1.size) {
+            ret[i] = d1[i] + d2[i]
+        }
+        return ret
+    }
+
+    fun arraySub(d1: DoubleArray, d2: DoubleArray): DoubleArray {
+        val ret = DoubleArray(d1.size)
+        for (i in 0 until d1.size) {
+            ret[i] = d1[i] - d2[i]
+        }
+        return ret
+    }
+
 
     protected fun getEntityNdMap(): Map<String, INDArray> {
         synchronized(entityNdMap0) {
@@ -117,7 +158,7 @@ abstract class Embedding {
      */
     fun predictTail(head: String, relation: String, minScore: Double): Map<String, Double> =
             predictTail0(head, relation).filter {
-                it.value > minScore
+                it.value < minScore
             }
 
     /**
@@ -126,7 +167,7 @@ abstract class Embedding {
      */
     private fun predictRelation(head: String, tail: String, minScore: Double): Map<String, Double> =
             predictRelation0(head, tail).filter {
-                it.value > minScore
+                it.value < minScore
             }
 
     /**
@@ -135,7 +176,7 @@ abstract class Embedding {
      */
     private fun predictHead(relation: String, tail: String, minScore: Double): Map<String, Double> =
             predictHead0(relation, tail).filter {
-                it.value > minScore
+                it.value < minScore
             }
 
     protected fun rand(min: Double, max: Double): Double = min + (max - min) * ThreadLocalRandom.current().nextDouble()
