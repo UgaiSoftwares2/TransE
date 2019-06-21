@@ -122,7 +122,7 @@ class TransU : Embedding {
         }
         entityNum = entities.size
         for (i in 0 until relations.size) {
-            if(! entity2id.contains(relations[i])) {
+            if (!entity2id.contains(relations[i])) {
                 val max = entity2id.size
                 entity2id[relations[i]] = max
                 id2entity[max] = relations[i]
@@ -181,12 +181,12 @@ class TransU : Embedding {
         logger.info("Start Initializing")
         var timeElapsed = measureTimeMillis {
             entityVec = Array(entity2id.size) { DoubleArray(n) }
-                    for (i in 0 until entity2id.size) {
-                        for (ii in 0 until n) {
-                            entityVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
-                        }
-                        norm(entityVec[i])
-                    }
+            for (i in 0 until entity2id.size) {
+                for (ii in 0 until n) {
+                    entityVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
+                }
+                norm(entityVec[i])
+            }
         }
         logger.info("End Initializing (${timeElapsed}ms)")
         bfgs()

@@ -43,9 +43,9 @@ class LoadQueryTest {
 
     @org.junit.Test
     fun test4() {
-        val queryList : MutableList<Triple<String, String, String>> = mutableListOf()
-        queryList.add(Triple("http://ex.com/C","http://ex.com/r2","??TAIL(-1.1)"))
-        queryList.add(Triple("?TAIL","http://ex.com/r3","?D"))
+        val queryList: MutableList<Triple<String, String, String>> = mutableListOf()
+        queryList.add(Triple("http://ex.com/C", "http://ex.com/r2", "??TAIL(-1.1)"))
+        queryList.add(Triple("?TAIL", "http://ex.com/r3", "?D"))
         val query = LoadQuery(queryList)
         println(query.getQueryString())
         assertTrue(query.getQueryString().startsWith("PREFIX ex: <http:"))

@@ -12,7 +12,7 @@ class TransRTest {
         Assert.assertEquals(3, sampleData.third.size)
         transE.prepare(sampleData.first, sampleData.second, sampleData.third)
         transE.run()
-        Assert.assertEquals(200,transE.entityVec[0].size)
+        Assert.assertEquals(200, transE.entityVec[0].size)
         println(transE.entityVec[0].toList())
         Assert.assertEquals(4, transE.predictTail0("http://ex.com/A", "http://ex.com/r2").size)
         println(transE.predictTail0("http://ex.com/A", "http://ex.com/r2"))
@@ -34,6 +34,7 @@ class TransRTest {
         Assert.assertEquals(1, transE.predictTail("http://ex.com/A", "http://ex.com/r2", 0.7).size)
         println(transE.predictTail("http://ex.com/A", "http://ex.com/r1", -2.0))
     }
+
     @org.junit.Test
     fun test11() {
         val file = ClassLoader.getSystemResource("graph.csv").path
