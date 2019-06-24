@@ -242,20 +242,10 @@ class TransE : Embedding {
                             j = randMax(entityNum)
                         trainKb(fbH[i], fbL[i], fbR[i], j, fbL[i], fbR[i])
                     }
-                    runBlocking {
-                        launch(Dispatchers.Default) {
-                            norm(relationTmp[fbR[i]])
-                        }
-                        launch(Dispatchers.Default) {
-                            norm(entityTmp[fbH[i]])
-                        }
-                        launch(Dispatchers.Default) {
-                            norm(entityTmp[fbL[i]])
-                        }
-                        launch(Dispatchers.Default) {
-                            norm(entityTmp[j])
-                        }
-                    }
+                    norm(relationTmp[fbR[i]])
+                    norm(entityTmp[fbH[i]])
+                    norm(entityTmp[fbL[i]])
+                    norm(entityTmp[j])
                 }
                 relationVec = relationTmp
                 entityVec = entityTmp
