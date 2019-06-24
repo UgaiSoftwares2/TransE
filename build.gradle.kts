@@ -135,9 +135,5 @@ tasks.withType<JacocoReport> {
   //  sourceDirectories = files(listOf("src/main/java", "src/main/kotlin"))
 }
 
-projectTest(parallel = true) {
-  workingDir = rootDir
-}
-
 val compileKotlin: org.jetbrains.kotlin.gradle.tasks.KotlinCompile by tasks
 compileKotlin.kotlinOptions.jvmTarget = "1.8"

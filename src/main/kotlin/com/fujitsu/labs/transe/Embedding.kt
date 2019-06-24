@@ -33,7 +33,7 @@ abstract class Embedding {
     protected var id2entity: MutableMap<Int, String> = mutableMapOf()
     protected var id2relation: MutableMap<Int, String> = mutableMapOf()
     protected var relationVec: Array<DoubleArray> = arrayOf()
-    var entityVec: Array<DoubleArray> = arrayOf()
+    protected var entityVec: Array<DoubleArray> = arrayOf()
     protected var relationNum: Int = 0
     protected var entityNum: Int = 0
     protected val relation2id: MutableMap<String, Int> = mutableMapOf()
@@ -49,8 +49,8 @@ abstract class Embedding {
     var entityNdMap0: Map<String, INDArray> = mapOf()
     var relationNdMap0: Map<String, INDArray> = mapOf()
     private val srandom = SplittableRandom(System.currentTimeMillis())
-    protected var entities: List<String>? = null
-    protected var relations: List<String>? = null
+    var entities: List<String>? = null
+    var relations: List<String>? = null
 
     private var relationTree0: KDTree<String>? = null
 
@@ -89,7 +89,7 @@ abstract class Embedding {
     }
 
 
-    protected fun getEntityNdMap(): Map<String, INDArray> {
+    fun getEntityNdMap(): Map<String, INDArray> {
         synchronized(entityNdMap0) {
             if (entityNdMap0.isEmpty()) {
                 entityNdMap0 = id2entity.asIterable().associate { it.value to Nd4j.create(entityVec[it.key]) }.toMap()
@@ -98,7 +98,7 @@ abstract class Embedding {
         return entityNdMap0
     }
 
-    protected fun getRelationNdMap(): Map<String, INDArray> {
+    fun getRelationNdMap(): Map<String, INDArray> {
         synchronized(relationNdMap0) {
             if (relationNdMap0.isEmpty()) {
                 relationNdMap0 = id2relation.asIterable().associate { it.value to Nd4j.create(relationVec[it.key]) }.toMap()
@@ -154,29 +154,29 @@ abstract class Embedding {
 
     /**
      * ヘッドとリレーションからテールを予測するメソッド.
-     * @param minScore コサイン類似度がminScoreより大きい場合に出力
+     * @param score コサイン類似度がminScoreより大きい場合に出力
      */
-    open fun predictTail(head: String, relation: String, minScore: Double): Map<String, Double> =
+    open fun predictTail(head: String, relation: String, score: Double): Map<String, Double> =
             predictTail0(head, relation).filter {
-                it.value < minScore
+                it.value < score
             }
 
     /**
      * ヘッドとテールからリレーションを予測するメソッド.
-     * @param minScore コサイン類似度がminScoreより大きい場合に出力
+     * @param score コサイン類似度がminScoreより大きい場合に出力
      */
-    open fun predictRelation(head: String, tail: String, minScore: Double): Map<String, Double> =
+    open fun predictRelation(head: String, tail: String, score: Double): Map<String, Double> =
             predictRelation0(head, tail).filter {
-                it.value < minScore
+                it.value < score
             }
 
     /**
      * ヘッドとリレーションからテールを予測するメソッド.
-     * @param minScore コサイン類似度がminScoreより大きい場合に出力
+     * @param score コサイン類似度がminScoreより大きい場合に出力
      */
-    open fun predictHead(relation: String, tail: String, minScore: Double): Map<String, Double> =
+    open fun predictHead(relation: String, tail: String, score: Double): Map<String, Double> =
             predictHead0(relation, tail).filter {
-                it.value < minScore
+                it.value < score
             }
 
     protected fun rand(min: Double, max: Double): Double = min + (max - min) * ThreadLocalRandom.current().nextDouble()

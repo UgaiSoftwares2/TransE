@@ -1,36 +1,50 @@
 package com.fujitsu.labs.transe
 
-class Evaluater {
+import mu.KotlinLogging
 
+class Evaluater {
+    private val logger = KotlinLogging.logger {}
     fun evalTail(triples: List<Triple<String, String, String>>, transE: Embedding): Double {
         var ret = 0.0
         var zero = 0
+        var skip = 0
         triples.forEach {
-            val predict0 = transE.predictTail0(it.first, it.third)
-            val rank = predict0.toList().indexOf(Pair(it.second, predict0[it.second]))
-            if (rank == -1) {
-                zero++
+            if (transE.entities!!.contains(it.first) && transE.entities!!.contains(it.second) && transE.relations!!.contains(it.third)) {
+                val predict0 = transE.predictTail0(it.first, it.third)
+                val rank = predict0.toList().indexOf(Pair(it.second, predict0[it.second]))
+                if (rank == -1) {
+                    zero++
+                } else {
+                    ret += (rank + 1)
+                }
             } else {
-                ret += (rank + 1)
+                skip++
             }
         }
-        println("Zero = $zero")
-        return ret / (triples.size - zero)
+        logger.info("Self = $zero")
+        logger.info("Skip = $skip")
+        return ret / (triples.size - zero - skip)
     }
 
     fun evalRelation(triples: List<Triple<String, String, String>>, transE: Embedding): Double {
         var ret = 0.0
         var zero = 0
+        var skip = 0
         triples.forEach {
-            val predict0 = transE.predictRelation0(it.first, it.second)
-            val rank = predict0.toList().indexOf(Pair(it.third, predict0[it.third]))
-            if (rank == -1) {
-                zero++
+            if (transE.entities!!.contains(it.first) && transE.entities!!.contains(it.second) && transE.relations!!.contains(it.third)) {
+                val predict0 = transE.predictRelation0(it.first, it.second)
+                val rank = predict0.toList().indexOf(Pair(it.third, predict0[it.third]))
+                if (rank == -1) {
+                    zero++
+                } else {
+                    ret += (rank + 1)
+                }
             } else {
-                ret += (rank + 1)
+                skip++
             }
         }
-        println("Zero = $zero")
-        return ret / (triples.size - zero)
+        logger.info("Self = $zero")
+        logger.info("Skip = $skip")
+        return ret / (triples.size - zero - skip)
     }
 }

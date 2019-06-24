@@ -42,4 +42,18 @@ class LoadCSVTest {
         csv.model.write(sw, "TURTLE")
         assertTrue(sw.toString().startsWith("<http://aaa.com/B"))
     }
+
+    @org.junit.Test
+    fun test3() {
+        val trainText = "testdata/fb15k/train.txt"
+        val trainData = LoadCSV(trainText, '\t')
+        val testText = "testdata/fb15k/test.txt"
+        val testData = LoadCSV(testText, '\t')
+        println(testData.entities.size)
+        println(testData.relations.size)
+        testData.entities.forEach {
+            val ok = trainData.entities.contains(it)
+            if (!ok) println("${it} : ${ok}")
+        }
+    }
 }

@@ -59,6 +59,7 @@ class TransE : Embedding {
         val ret0 = ret.associate { it.value to it.distance }.toMutableMap()
         return ret0
     }
+
     /**
      * リレーションとテールからヘッドを予測するメソッド.
      */

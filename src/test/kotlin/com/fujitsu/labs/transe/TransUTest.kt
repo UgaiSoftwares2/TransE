@@ -118,7 +118,7 @@ class TransUTest {
     fun testppp() {
         runBlocking {
             val channel = Channel<Int>(2)
-            val job = launch(Dispatchers.Default) {
+            launch(Dispatchers.Default) {
                 //Jobの返り値をもらう
                 repeat(5) {
                     println(channel.receive())
@@ -128,7 +128,6 @@ class TransUTest {
             launch(Dispatchers.Default) {
                 for (x in 1..5) channel.send(x * x)
             }
-//            job.join() //receive()が終わるまで待つ（中断）
         }
         println("Done!")
     }

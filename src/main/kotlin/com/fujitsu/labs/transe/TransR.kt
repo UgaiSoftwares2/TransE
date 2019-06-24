@@ -126,6 +126,8 @@ class TransR : Embedding {
     }
 
     override fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransR {
+        this.entities = entities
+        this.relations = relations
         entityNum = entities.size
         relationNum = relations.size
         runBlocking {
