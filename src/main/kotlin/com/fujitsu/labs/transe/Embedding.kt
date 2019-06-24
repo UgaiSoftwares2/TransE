@@ -212,7 +212,7 @@ abstract class Embedding {
                 a[ii] /= x
     }
 
-    protected fun randMax(x: Int): Int = (ThreadLocalRandom.current().nextDouble() * x).toInt()
+    protected fun randMax(x: Int): Int = (srandom.nextDouble() * x).toInt()
 
     protected fun add(e1: Int, e2: Int, r: Int) {
         fbH.add(e1)
