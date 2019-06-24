@@ -6,6 +6,8 @@
 package com.fujitsu.labs.transe
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
@@ -106,7 +108,7 @@ class TransE : Embedding {
     }
 
     override fun predictTail(head: String, relation: String, score: Double): Map<String, Double> {
-        println("PreditTail in TransE")
+        println("PredictTail in TransE")
         val vecA = relationVec[relation2id[relation]!!]
         val vecR1 = entityVec[entity2id[head]!!]
         //    val r = vecA + vecR1
@@ -211,10 +213,39 @@ class TransE : Embedding {
             }
         }
         logger.info("End Initializing (${timeElapsed}ms)")
-        bfgs()
+        runBlocking {
+            val job = launch(Dispatchers.Default) {
+                while(true) {
+                    val i = randMax(fbH.size)
+                    var j = randMax(entityNum)
+                    while (ok.contains(Triple(j, fbR[i], fbL[i])))
+                        j = randMax(entityNum)
+                    channel1.send(Pair(i,j))
+//                    println("Made ${i} and ${j}")
+                }
+            }
+            val job2 = launch(Dispatchers.Default) {
+                while(true) {
+                    val i = randMax(fbH.size)
+                    var j = randMax(entityNum)
+                    while (ok.contains(Triple(fbH[i], fbR[i], j)))
+                        j = randMax(entityNum)
+                    channel2.send(Pair(i,j))
+//                    println("Made ${i} and ${j}")
+                }
+            }
+            bfgs(channel1, channel2)
+            channel1.close()
+            channel2.close()
+            job.cancel()
+            job2.cancel()
+        }
     }
 
-    private fun bfgs() {
+    val channel1 = Channel<Pair<Int, Int>>(10)
+    val channel2 = Channel<Pair<Int, Int>>(10)
+
+    private fun bfgs(channel1:Channel<Pair<Int, Int>>,channel2:Channel<Pair<Int, Int>>) {
         logger.info("Start BFGS")
         res = 0.0
         val batchsize = fbH.size / nbatches
@@ -225,19 +256,31 @@ class TransE : Embedding {
                 relationTmp = relationVec.clone()
                 entityTmp = entityVec.clone()
                 for (k in 0 until batchsize) {
-                    val i = randMax(fbH.size)
-                    var j = randMax(entityNum)
+//                    var i = randMax(fbH.size)
+//                    var j = randMax(entityNum)
+                    var i = 0
+                    var j = 0
                     var pr = 500.0
                     if (method != 0)
                         pr = 1000.0 * rightNum[fbR[i]]!! / (rightNum[fbR[i]]!! + leftNum[fbR[i]]!!)
                     if (randMax(1000) < pr) {
-                        while (ok.contains(Triple(fbH[i], fbR[i], j))) {
-                            j = randMax(entityNum)
+//                        while (ok.contains(Triple(fbH[i], fbR[i], j))) {
+//                            j = randMax(entityNum)
+//                        }
+                        runBlocking {
+                            val pair = async { channel2.receive() }.await()
+                            i = pair.first
+                            j = pair.second
                         }
                         trainKb(fbH[i], fbL[i], fbR[i], fbH[i], j, fbR[i])
                     } else {
-                        while (ok.contains(Triple(j, fbR[i], fbL[i])))
-                            j = randMax(entityNum)
+//                        while (ok.contains(Triple(j, fbR[i], fbL[i])))
+//                            j = randMax(entityNum)
+                        runBlocking {
+                            val pair = async { channel1.receive() }.await()
+                            i = pair.first
+                            j = pair.second
+                        }
                         trainKb(fbH[i], fbL[i], fbR[i], j, fbL[i], fbR[i])
                     }
                     runBlocking {
