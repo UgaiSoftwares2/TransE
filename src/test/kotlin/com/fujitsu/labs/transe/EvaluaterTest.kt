@@ -83,6 +83,44 @@ class EvaluaterTest {
     }
 
     @org.junit.Test
+    fun test051() {
+        val transE = TransU(ClassLoader.getSystemResource("params0.properties").path)
+        val entities = listOf("A", "B", "C", "D")
+        Assert.assertEquals(4, entities.size)
+        val relations = listOf("r1", "r2")
+        Assert.assertEquals(2, relations.size)
+        var triples = mutableListOf(Triple("A", "B", "r1"), Triple("A", "C", "r1"), Triple("A", "D", "r2"))
+        Assert.assertEquals(3, triples.size)
+        transE.prepare(entities, relations, triples).run()
+        val evaluater = Evaluater()
+        triples.add(Triple("E", "B", "r1"))
+        Assert.assertEquals(4, triples.size)
+        println(evaluater.evalTail(triples, transE))
+        triples.add(Triple("A", "A", "r1"))
+        Assert.assertEquals(5, triples.size)
+        println(evaluater.evalTail(triples, transE))
+    }
+
+    @org.junit.Test
+    fun test053() {
+        val transE = TransR(ClassLoader.getSystemResource("params0.properties").path)
+        val entities = listOf("A", "B", "C", "D")
+        Assert.assertEquals(4, entities.size)
+        val relations = listOf("r1", "r2")
+        Assert.assertEquals(2, relations.size)
+        var triples = mutableListOf(Triple("A", "B", "r1"), Triple("A", "C", "r1"), Triple("A", "D", "r2"))
+        Assert.assertEquals(3, triples.size)
+        transE.prepare(entities, relations, triples).run()
+        val evaluater = Evaluater()
+        triples.add(Triple("E", "B", "r1"))
+        Assert.assertEquals(4, triples.size)
+        println(evaluater.evalTail(triples, transE))
+        triples.add(Triple("A", "A", "r1"))
+        Assert.assertEquals(5, triples.size)
+        println(evaluater.evalTail(triples, transE))
+    }
+
+    @org.junit.Test
     fun test06() {
         val transE = TransE(ClassLoader.getSystemResource("params0.properties").path)
         val entities = listOf("A", "B", "C", "D")
@@ -95,6 +133,45 @@ class EvaluaterTest {
         val evaluater = Evaluater()
         triples.add(Triple("A", "E", "r1"))
         Assert.assertEquals(4, triples.size)
+        println(evaluater.evalRelation(triples, transE))
+    }
+
+
+    @org.junit.Test
+    fun test062() {
+        val transE = TransU(ClassLoader.getSystemResource("params0.properties").path)
+        val entities = listOf("A", "B", "C", "D")
+        Assert.assertEquals(4, entities.size)
+        val relations = listOf("r1", "r2")
+        Assert.assertEquals(2, relations.size)
+        var triples = mutableListOf(Triple("A", "B", "r1"), Triple("A", "C", "r1"), Triple("A", "D", "r2"))
+        Assert.assertEquals(3, triples.size)
+        transE.prepare(entities, relations, triples).run()
+        val evaluater = Evaluater()
+        triples.add(Triple("A", "E", "r1"))
+        Assert.assertEquals(4, triples.size)
+        println(evaluater.evalRelation(triples, transE))
+        triples.add(Triple("A", "r1", "r1"))
+        Assert.assertEquals(5, triples.size)
+        println(evaluater.evalRelation(triples, transE))
+    }
+
+    @org.junit.Test
+    fun test063() {
+        val transE = TransR(ClassLoader.getSystemResource("params0.properties").path)
+        val entities = listOf("A", "B", "C", "D")
+        Assert.assertEquals(4, entities.size)
+        val relations = listOf("r1", "r2")
+        Assert.assertEquals(2, relations.size)
+        var triples = mutableListOf(Triple("A", "B", "r1"), Triple("A", "C", "r1"), Triple("A", "D", "r2"))
+        Assert.assertEquals(3, triples.size)
+        transE.prepare(entities, relations, triples).run()
+        val evaluater = Evaluater()
+        triples.add(Triple("A", "E", "r1"))
+        Assert.assertEquals(4, triples.size)
+        println(evaluater.evalRelation(triples, transE))
+        triples.add(Triple("A", "A", "r1"))
+        Assert.assertEquals(5, triples.size)
         println(evaluater.evalRelation(triples, transE))
     }
 
