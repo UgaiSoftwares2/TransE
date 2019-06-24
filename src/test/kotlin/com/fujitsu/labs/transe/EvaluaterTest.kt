@@ -91,6 +91,15 @@ class EvaluaterTest {
     }
 
     @org.junit.Test
+    fun testTransETailTest() {
+        val transE = TransE()
+        transE.prepare(trainData.entities, trainData.relations, trainData.triples)
+        transE.run()
+        val evaluater = Evaluater()
+        println(evaluater.evalTail(testData.triples, transE))
+    }
+
+    @org.junit.Test
     fun testTransURelation() {
         val transE = TransU()
         transE.prepare(csv.entities, csv.relations, csv.triples)

@@ -156,7 +156,7 @@ abstract class Embedding {
      * ヘッドとリレーションからテールを予測するメソッド.
      * @param minScore コサイン類似度がminScoreより大きい場合に出力
      */
-    fun predictTail(head: String, relation: String, minScore: Double): Map<String, Double> =
+    open fun predictTail(head: String, relation: String, minScore: Double): Map<String, Double> =
             predictTail0(head, relation).filter {
                 it.value < minScore
             }
@@ -165,7 +165,7 @@ abstract class Embedding {
      * ヘッドとテールからリレーションを予測するメソッド.
      * @param minScore コサイン類似度がminScoreより大きい場合に出力
      */
-    private fun predictRelation(head: String, tail: String, minScore: Double): Map<String, Double> =
+    open fun predictRelation(head: String, tail: String, minScore: Double): Map<String, Double> =
             predictRelation0(head, tail).filter {
                 it.value < minScore
             }
@@ -174,7 +174,7 @@ abstract class Embedding {
      * ヘッドとリレーションからテールを予測するメソッド.
      * @param minScore コサイン類似度がminScoreより大きい場合に出力
      */
-    private fun predictHead(relation: String, tail: String, minScore: Double): Map<String, Double> =
+    open fun predictHead(relation: String, tail: String, minScore: Double): Map<String, Double> =
             predictHead0(relation, tail).filter {
                 it.value < minScore
             }

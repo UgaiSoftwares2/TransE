@@ -1,5 +1,10 @@
 package com.fujitsu.labs.transe
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 
 class TransUTest {
@@ -107,6 +112,25 @@ class TransUTest {
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "head", exp.score)
         assertEquals(7, predict.size)
         assertEquals("http://ex.com/C", predict.toList()[0].first)
+    }
+
+    @org.junit.Test
+    fun testppp() {
+        runBlocking {
+            val channel = Channel<Int>(2)
+            val job = launch(Dispatchers.Default) {
+                //Jobの返り値をもらう
+                repeat(5) {
+                    println(channel.receive())
+                    delay(200) //200msの待ちをいれる
+                }
+            }
+            launch(Dispatchers.Default) {
+                for (x in 1..5) channel.send(x * x)
+            }
+//            job.join() //receive()が終わるまで待つ（中断）
+        }
+        println("Done!")
     }
 
     /**

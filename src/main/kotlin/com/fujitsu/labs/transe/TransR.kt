@@ -57,7 +57,7 @@ class TransR : Embedding {
         val vecR1 = relationMap[relation]!!
         val rMatrix = erMatrix[relation]!!
         //    val r = a*vecA + vecR1
-        var vecC = vecA.mmul(rMatrix).add(vecR1)
+        val vecC = vecA.mmul(rMatrix).add(vecR1)
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
             entityMap.forEach {
