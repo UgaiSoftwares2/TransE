@@ -4,6 +4,7 @@ import org.apache.jena.vocabulary.VOID.entities
 import org.nd4j.linalg.api.ndarray.INDArray
 import org.nd4j.linalg.factory.Nd4j
 import smile.neighbor.KDTree
+import smile.neighbor.LSH
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.ObjectInputStream
@@ -52,25 +53,25 @@ abstract class Embedding {
     var entities: List<String>? = null
     var relations: List<String>? = null
 
-    private var relationTree0: KDTree<String>? = null
+    private var relationTree0: LSH<String>? = null
     private val lockR = Any()
 
-    fun getRelationTree(): KDTree<String> {
+    fun getRelationTree(): LSH<String> {
         synchronized(lockR) {
             if (relationTree0 == null) {
-                relationTree0 = KDTree(relationVec, relations!!.toTypedArray())
+                relationTree0 = LSH(relationVec, relations!!.toTypedArray())
             }
         }
         return relationTree0!!
     }
 
-    private var entityTree0: KDTree<String>? = null
+    private var entityTree0: LSH<String>? = null
     private val lock0 = Any()
 
-    fun getEntityTree(): KDTree<String> {
+    fun getEntityTree(): LSH<String> {
         synchronized(lock0) {
             if (entityTree0 == null) {
-                entityTree0 = KDTree(entityVec, entities!!.toTypedArray())
+                entityTree0 = LSH(entityVec, entities!!.toTypedArray())
             }
         }
         return entityTree0!!
