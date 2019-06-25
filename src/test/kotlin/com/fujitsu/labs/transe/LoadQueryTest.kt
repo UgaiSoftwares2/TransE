@@ -16,7 +16,7 @@ class LoadQueryTest {
         assertTrue(query.getQueryString().startsWith("PREFIX ex: <http:"))
         println(query.exps)
         assertThat(query.exps.size).isEqualTo(2)
-        assertThat(query.exps[0]).isEqualTo(Exp("http://ex.com/C", "http://ex.com/r2", "TAIL", "TAIL", "tail", 1.1))
+        assertThat(query.exps[0]).isEqualTo(Exp("http://ex.com/C", "http://ex.com/r2", "TAIL", "TAIL", "tail", 1.0))
     }
 
     @org.junit.Test
@@ -36,7 +36,7 @@ class LoadQueryTest {
         assertTrue(query.getQueryString().startsWith("PREFIX ex: <http:"))
         println(query.exps)
         assertThat(query.exps.size).isEqualTo(3)
-        assertThat(query.exps[0]).isEqualTo(Exp("http://ex.com/C", "http://ex.com/r2", "TAIL", "TAIL", "tail", -1.1))
+        assertThat(query.exps[0]).isEqualTo(Exp("http://ex.com/C", "http://ex.com/r2", "TAIL", "TAIL", "tail", 1.1))
         assertThat(query.exps[1].varLocation).isEqualTo("head")
         assertThat(query.exps[2].varLocation).isEqualTo("relation")
     }

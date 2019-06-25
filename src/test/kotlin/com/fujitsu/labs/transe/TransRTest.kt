@@ -91,7 +91,7 @@ class TransRTest {
          * HEADの予測
          */
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "head", exp.score)
-        Assert.assertEquals(6, predict.size)
+        Assert.assertEquals(4, predict.size)
         Assert.assertEquals("http://ex.com/C", predict.toList()[0].first)
     }
 
