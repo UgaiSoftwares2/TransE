@@ -195,7 +195,7 @@ class EvaluaterTest {
 
     @org.junit.Test
     fun testTransUTailTest() {
-        val transE = TransU()
+        val transE = TransU(ClassLoader.getSystemResource("eval.properties").path)
         transE.prepare(trainData.entities, trainData.relations, trainData.triples)
         transE.run()
         val evaluater = Evaluater()
