@@ -53,23 +53,28 @@ abstract class Embedding {
     var relations: List<String>? = null
 
     private var relationTree0: KDTree<String>? = null
+    private val lockR = Any()
 
     fun getRelationTree(): KDTree<String> {
-        if (relationTree0 == null) {
-            relationTree0 = KDTree(relationVec, relations!!.toTypedArray())
+        synchronized(lockR) {
+            if (relationTree0 == null) {
+                relationTree0 = KDTree(relationVec, relations!!.toTypedArray())
+            }
         }
         return relationTree0!!
     }
 
     private var entityTree0: KDTree<String>? = null
+    private val lock0 = Any()
 
     fun getEntityTree(): KDTree<String> {
-        if (entityTree0 == null) {
-            entityTree0 = KDTree(entityVec, entities!!.toTypedArray())
-            return entityTree0!!
-        } else {
-            return entityTree0!!
+        synchronized(lock0) {
+            if (entityTree0 == null) {
+                entityTree0 = KDTree(entityVec, entities!!.toTypedArray())
+            }
         }
+        return entityTree0!!
+
     }
 
     fun arrayAdd(d1: DoubleArray, d2: DoubleArray): DoubleArray {
