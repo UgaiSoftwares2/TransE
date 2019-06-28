@@ -1,10 +1,5 @@
 package com.fujitsu.labs.transe
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 
 class TransUTest {
@@ -76,7 +71,7 @@ class TransUTest {
         var predict = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
         assertEquals(7, predict.size)
         println(predict)
-//        assertEquals("http://ex.com/r2", predict.toList()[0].first)
+//        assertEquals("http://ex.com/D", predict.toList()[0].first)
         /**
          * RELATIONの予測
          */
@@ -101,37 +96,21 @@ class TransUTest {
          */
         var predict = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
         assertEquals(7, predict.size)
-//        assertEquals("http://ex.com/C", predict.toList()[0].first)
+        println(predict)
+        assertEquals("http://ex.com/D", predict.toList()[0].first)
         /**
          * RELATIONの予測
          */
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "relation", exp.score)
         assertEquals(3, predict.size)
-//        assertEquals("http://ex.com/r2", predict.toList()[0].first)
+        println(predict)
+        assertEquals("http://ex.com/r2", predict.toList()[0].first)
         /**
          * HEADの予測
          */
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "head", exp.score)
         assertEquals(7, predict.size)
-//        assertEquals("http://ex.com/C", predict.toList()[0].first)
-    }
-
-    @org.junit.Test
-    fun testppp() {
-        runBlocking {
-            val channel = Channel<Int>(2)
-            launch(Dispatchers.Default) {
-                //Jobの返り値をもらう
-                repeat(5) {
-                    println(channel.receive())
-                    delay(200) //200msの待ちをいれる
-                }
-            }
-            launch(Dispatchers.Default) {
-                for (x in 1..5) channel.send(x * x)
-            }
-        }
-        println("Done!")
+        assertEquals("http://ex.com/C", predict.toList()[0].first)
     }
 
     /**
@@ -152,18 +131,18 @@ class TransUTest {
          */
         var predict = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
         assertEquals(5, predict.size)
-//        assertEquals("http://ex.com/D", predict.toList()[0].first)
+        assertEquals("http://ex.com/D", predict.toList()[0].first)
         /**
          * RELATIONの予測
          */
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "relation", exp.score)
         assertEquals(3, predict.size)
-//        assertEquals("http://ex.com/r2", predict.toList()[0].first)
+        assertEquals("http://ex.com/r2", predict.toList()[0].first)
         /**
          * HEADの予測
          */
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "head", exp.score)
         assertEquals(5, predict.size)
-//        assertEquals("http://ex.com/C", predict.toList()[0].first)
+        assertEquals("http://ex.com/C", predict.toList()[0].first)
     }
 }

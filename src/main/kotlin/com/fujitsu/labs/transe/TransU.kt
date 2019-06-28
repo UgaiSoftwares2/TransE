@@ -59,7 +59,24 @@ class TransU : Embedding {
         val entityTree = getRelationTree()
         val ret: MutableList<Neighbor<DoubleArray, String>> = mutableListOf()
         entityTree.range(vecC, 10.0, ret)
-        val ret0 = ret.associate { it.value to it.distance }.toMutableMap()
+        val ret0 = ret.sortedBy { it.distance }.associate { it.value to it.distance }.toMutableMap()
+        ret0.remove(head)
+        ret0.remove(tail)
+        return ret0
+    }
+
+    /**
+     * ヘッドとテールからリレーションを予測するメソッド.
+     */
+    override fun predictRelation(head: String, tail: String, score: Double): Map<String, Double> {
+        val vecA = entityVec[entity2id[head]!!]
+        val vecR1 = entityVec[entity2id[tail]!!]
+        //    val r = vecA + vecR1
+        val vecC = arraySub(vecR1, vecA)
+        val entityTree = getRelationTree()
+        val ret: MutableList<Neighbor<DoubleArray, String>> = mutableListOf()
+        entityTree.range(vecC, score, ret)
+        val ret0 = ret.sortedBy { it.distance }.associate { it.value to it.distance }.toMutableMap()
         ret0.remove(head)
         ret0.remove(tail)
         return ret0
@@ -76,7 +93,24 @@ class TransU : Embedding {
         val entityTree = getEntityTree()
         val ret: MutableList<Neighbor<DoubleArray, String>> = mutableListOf()
         entityTree.range(vecC, 10.0, ret)
-        val ret0 = ret.associate { it.value to it.distance }.toMutableMap()
+        val ret0 = ret.sortedBy { it.distance }.associate { it.value to it.distance }.toMutableMap()
+        ret0.remove(relation)
+        ret0.remove(tail)
+        return ret0
+    }
+
+    /**
+     * リレーションとテールからヘッドを予測するメソッド.
+     */
+    override fun predictHead(relation: String, tail: String, score: Double): Map<String, Double> {
+        val vecA = entityVec[entity2id[relation]!!]
+        val vecR1 = entityVec[entity2id[tail]!!]
+        //    val r = vecA + vecR1
+        val vecC = arraySub(vecR1, vecA)
+        val entityTree = getEntityTree()
+        val ret: MutableList<Neighbor<DoubleArray, String>> = mutableListOf()
+        entityTree.range(vecC, score, ret)
+        val ret0 = ret.sortedBy { it.distance }.associate { it.value to it.distance }.toMutableMap()
         ret0.remove(relation)
         ret0.remove(tail)
         return ret0
@@ -93,7 +127,24 @@ class TransU : Embedding {
         val entityTree = getEntityTree()
         val ret: MutableList<Neighbor<DoubleArray, String>> = mutableListOf()
         entityTree.range(vecC, 10.0, ret)
-        val ret0 = ret.associate { it.value to it.distance }.toMutableMap()
+        val ret0 = ret.sortedBy { it.distance }.associate { it.value to it.distance }.toMutableMap()
+        ret0.remove(relation)
+        ret0.remove(head)
+        return ret0
+    }
+
+    /**
+     * ヘッドとリレーションからテールを予測するメソッド.
+     */
+    override fun predictTail(head: String, relation: String, score: Double): Map<String, Double> {
+        val vecA = entityVec[entity2id[relation]!!]
+        val vecR1 = entityVec[entity2id[head]!!]
+        //    val r = vecA + vecR1
+        val vecC = arrayAdd(vecA, vecR1)
+        val entityTree = getEntityTree()
+        val ret: MutableList<Neighbor<DoubleArray, String>> = mutableListOf()
+        entityTree.range(vecC, score, ret)
+        val ret0 = ret.sortedBy { it.distance }.associate { it.value to it.distance }.toMutableMap()
         ret0.remove(relation)
         ret0.remove(head)
         return ret0

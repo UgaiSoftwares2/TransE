@@ -6,8 +6,6 @@
 package com.fujitsu.labs.transe
 
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
@@ -46,7 +44,7 @@ class TransE : Embedding {
         val relationTree = getRelationTree()
         val ret: MutableList<Neighbor<DoubleArray, String>> = mutableListOf()
         relationTree.range(vecC, 10.0, ret)
-        val ret0 = ret.associate { it.value to it.distance }.toMutableMap()
+        val ret0 = ret.sortedBy { it.distance }.associate { it.value to it.distance }.toMutableMap()
         return ret0
     }
 
@@ -58,7 +56,7 @@ class TransE : Embedding {
         val relationTree = getRelationTree()
         val ret: MutableList<Neighbor<DoubleArray, String>> = mutableListOf()
         relationTree.range(vecC, score, ret)
-        val ret0 = ret.associate { it.value to it.distance }.toMutableMap()
+        val ret0 = ret.sortedBy { it.distance }.associate { it.value to it.distance }.toMutableMap()
         return ret0
     }
 
@@ -73,7 +71,7 @@ class TransE : Embedding {
         val entityTree = getEntityTree()
         val ret: MutableList<Neighbor<DoubleArray, String>> = mutableListOf()
         entityTree.range(vecC, 10.0, ret)
-        val ret0 = ret.associate { it.value to it.distance }.toMutableMap()
+        val ret0 = ret.sortedBy { it.distance }.associate { it.value to it.distance }.toMutableMap()
         ret0.remove(tail)
         return ret0
     }
@@ -86,7 +84,7 @@ class TransE : Embedding {
         val entityTree = getEntityTree()
         val ret: MutableList<Neighbor<DoubleArray, String>> = mutableListOf()
         entityTree.range(vecC, score, ret)
-        val ret0 = ret.associate { it.value to it.distance }.toMutableMap()
+        val ret0 = ret.sortedBy { it.distance }.associate { it.value to it.distance }.toMutableMap()
         ret0.remove(tail)
         return ret0
     }
@@ -102,13 +100,12 @@ class TransE : Embedding {
         val entityTree = getEntityTree()
         val ret: MutableList<Neighbor<DoubleArray, String>> = mutableListOf()
         entityTree.range(vecC, 10.0, ret)
-        val ret0 = ret.associate { it.value to it.distance }.toMutableMap()
+        val ret0 = ret.sortedBy { it.distance }.associate { it.value to it.distance }.toMutableMap()
         ret0.remove(head)
         return ret0
     }
 
     override fun predictTail(head: String, relation: String, score: Double): Map<String, Double> {
-        println("PredictTail in TransE")
         val vecA = relationVec[relation2id[relation]!!]
         val vecR1 = entityVec[entity2id[head]!!]
         //    val r = vecA + vecR1
@@ -116,7 +113,7 @@ class TransE : Embedding {
         val entityTree = getEntityTree()
         val ret: MutableList<Neighbor<DoubleArray, String>> = mutableListOf()
         entityTree.range(vecC, score, ret)
-        val ret0 = ret.associate { it.value to it.distance }.toMutableMap()
+        val ret0 = ret.sortedBy { it.distance }.associate { it.value to it.distance }.toMutableMap()
         ret0.remove(head)
         return ret0
     }
