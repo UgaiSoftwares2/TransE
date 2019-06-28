@@ -75,12 +75,14 @@ class TransUTest {
          */
         var predict = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
         assertEquals(7, predict.size)
+        println(predict)
 //        assertEquals("http://ex.com/r2", predict.toList()[0].first)
         /**
          * RELATIONの予測
          */
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "relation", exp.score)
         assertEquals(3, predict.size)
+        println(predict)
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "head", exp.score)
         assertEquals(7, predict.size)
     }

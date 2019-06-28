@@ -115,6 +115,7 @@ tasks.getByName<Test>("test") {
     exceptionFormat = TestExceptionFormat.FULL
     showStandardStreams = true
   }
+  maxHeapSize = "12G"
 }
 
 jacoco {

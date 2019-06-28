@@ -1,6 +1,5 @@
 package com.fujitsu.labs.transe
 
-import org.apache.jena.vocabulary.VOID.entities
 import org.nd4j.linalg.api.ndarray.INDArray
 import org.nd4j.linalg.factory.Nd4j
 import smile.neighbor.KDTree
@@ -53,25 +52,25 @@ abstract class Embedding {
     var entities: List<String>? = null
     var relations: List<String>? = null
 
-    private var relationTree0: LSH<String>? = null
-    private val lockR = Any()
+    protected var relationTree0: KDTree<String>? = null
+    protected val lockR = Any()
 
-    fun getRelationTree(): LSH<String> {
+    open fun getRelationTree(): KDTree<String> {
         synchronized(lockR) {
             if (relationTree0 == null) {
-                relationTree0 = LSH(relationVec, relations!!.toTypedArray())
+                relationTree0 = KDTree(relationVec, relations!!.toTypedArray())
             }
         }
         return relationTree0!!
     }
 
-    private var entityTree0: LSH<String>? = null
+    private var entityTree0: KDTree<String>? = null
     private val lock0 = Any()
 
-    fun getEntityTree(): LSH<String> {
+    fun getEntityTree(): KDTree<String> {
         synchronized(lock0) {
             if (entityTree0 == null) {
-                entityTree0 = LSH(entityVec, entities!!.toTypedArray())
+                entityTree0 = KDTree(entityVec, entities!!.toTypedArray())
             }
         }
         return entityTree0!!

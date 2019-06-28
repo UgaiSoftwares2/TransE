@@ -9,6 +9,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
+import smile.neighbor.KDTree
+import smile.neighbor.LSH
 import smile.neighbor.Neighbor
 import kotlin.system.measureTimeMillis
 
@@ -32,6 +34,20 @@ class TransU : Embedding {
         logger.debug(property.toString())
     }
 
+    override fun getRelationTree(): KDTree<String> {
+        synchronized(lockR) {
+            if (relationTree0 == null) {
+                val relVec = Array(relationNum) { DoubleArray(n) }
+                relations!!.forEachIndexed { index, item ->
+                    relVec[index] = entityVec[entity2id[item]!!]
+                }
+                relationTree0 = KDTree(relVec, relations!!.toTypedArray())
+            }
+        }
+        return relationTree0!!
+    }
+
+
     /**
      * ヘッドとテールからリレーションを予測するメソッド.
      */
@@ -40,15 +56,13 @@ class TransU : Embedding {
         val vecR1 = entityVec[entity2id[tail]!!]
         //    val r = vecA + vecR1
         val vecC = arraySub(vecR1, vecA)
-        val entityTree = getEntityTree()
+        val entityTree = getRelationTree()
         val ret: MutableList<Neighbor<DoubleArray, String>> = mutableListOf()
         entityTree.range(vecC, 10.0, ret)
         val ret0 = ret.associate { it.value to it.distance }.toMutableMap()
         ret0.remove(head)
         ret0.remove(tail)
-        return ret0.filter {
-            relations!!.contains(it.key)
-        }
+        return ret0
     }
 
     /**
@@ -65,9 +79,7 @@ class TransU : Embedding {
         val ret0 = ret.associate { it.value to it.distance }.toMutableMap()
         ret0.remove(relation)
         ret0.remove(tail)
-        return ret0.filter {
-            entities!!.contains(it.key)
-        }
+        return ret0
     }
 
     /**
@@ -84,9 +96,7 @@ class TransU : Embedding {
         val ret0 = ret.associate { it.value to it.distance }.toMutableMap()
         ret0.remove(relation)
         ret0.remove(head)
-        return ret0.filter {
-            entities!!.contains(it.key)
-        }
+        return ret0
     }
 
     override fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransU {
