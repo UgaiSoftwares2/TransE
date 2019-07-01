@@ -210,7 +210,7 @@ abstract class Embedding {
         return Math.sqrt(ret)
     }
 
-    protected fun norm(a: DoubleArray) {
+    open protected fun norm(a: DoubleArray) {
         val x = vecLen(a)
         if (x > 1)
             for (ii in a.indices)
