@@ -1,6 +1,8 @@
 package com.fujitsu.labs.transe.example
 
 import com.fujitsu.labs.transe.TransE
+import com.fujitsu.labs.transe.TransE2
+import com.fujitsu.labs.transe.TransU
 import com.fujitsu.labs.transe.TransR
 import com.fujitsu.labs.transe.LoadRDF
 import com.fujitsu.labs.transe.LoadCSV
@@ -24,7 +26,7 @@ fun main(args: Array<String>) {
         addOption("h", false, "display this help")
         addOption("s", true, "save vectors to file")
         addOption("l", true, "load vectors from file")
-        addOption("e", true, "embedding algorithm (default:TransE) TransE or TransR")
+        addOption("e", true, "embedding algorithm (default:TransE) TransE, TransR, TransE2 or TransU")
         addOption("r", true, "format of RDF (default: TURTLE) TURTLE, N-TRIPLES, N3, RDF/XML, CSV or TSV")
         addOption("p", true, "property file")
     }
@@ -51,11 +53,31 @@ fun main(args: Array<String>) {
             }
     logger.info("End RDF Graph Loading...")
     val transE: Embedding =
-            if (cmd.hasOption("e") && cmd.getOptionValue("e").equals("TransR")) {
-                if (cmd.hasOption("p")) {
-                    TransR(cmd.getOptionValue("p"))
+            if (cmd.hasOption("e")) {
+                if (cmd.getOptionValue("e").equals("TransR")) {
+                    if (cmd.hasOption("p")) {
+                        TransR(cmd.getOptionValue("p"))
+                    } else {
+                        TransR()
+                    }
+                } else if (cmd.getOptionValue("e").equals("TransE2")) {
+                    if (cmd.hasOption("p")) {
+                        TransE2(cmd.getOptionValue("p"))
+                    } else {
+                        TransE2()
+                    }
+                } else if (cmd.getOptionValue("e").equals("TransU")) {
+                    if (cmd.hasOption("p")) {
+                        TransU(cmd.getOptionValue("p"))
+                    } else {
+                        TransU()
+                    }
                 } else {
-                    TransR()
+                    if (cmd.hasOption("p")) {
+                        TransE(cmd.getOptionValue("p"))
+                    } else {
+                        TransE()
+                    }
                 }
             } else {
                 if (cmd.hasOption("p")) {
