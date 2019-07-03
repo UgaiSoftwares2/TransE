@@ -40,13 +40,10 @@ fun main(args: Array<String>) {
     logger.info("Start RDF Graph Loading...")
     val csv =
             if (cmd.hasOption("r")) {
-                val lang = cmd.getOptionValue("r")
-                if (lang.equals("CSV")) {
-                    LoadCSV(cmds[0])
-                } else if (lang.equals("TSV")) {
-                    LoadCSV(cmds[0], '\t')
-                } else {
-                    LoadRDF(cmds[0], lang)
+                when (cmd.getOptionValue("r")) {
+                    "CSV" -> LoadCSV(cmds[0])
+                    "TSV" -> LoadCSV(cmds[0], '\t')
+                    else -> LoadRDF(cmds[0], cmd.getOptionValue("r"))
                 }
             } else {
                 LoadRDF(cmds[0])
@@ -54,26 +51,23 @@ fun main(args: Array<String>) {
     logger.info("End RDF Graph Loading...")
     val transE: Embedding =
             if (cmd.hasOption("e")) {
-                if (cmd.getOptionValue("e").equals("TransR")) {
-                    if (cmd.hasOption("p")) {
+                when (cmd.getOptionValue("e")) {
+                    "TransR" -> if (cmd.hasOption("p")) {
                         TransR(cmd.getOptionValue("p"))
                     } else {
                         TransR()
                     }
-                } else if (cmd.getOptionValue("e").equals("TransE2")) {
-                    if (cmd.hasOption("p")) {
+                    "TransE2" -> if (cmd.hasOption("p")) {
                         TransE2(cmd.getOptionValue("p"))
                     } else {
                         TransE2()
                     }
-                } else if (cmd.getOptionValue("e").equals("TransU")) {
-                    if (cmd.hasOption("p")) {
+                    "TransU" -> if (cmd.hasOption("p")) {
                         TransU(cmd.getOptionValue("p"))
                     } else {
                         TransU()
                     }
-                } else {
-                    if (cmd.hasOption("p")) {
+                    else -> if (cmd.hasOption("p")) {
                         TransE(cmd.getOptionValue("p"))
                     } else {
                         TransE()
