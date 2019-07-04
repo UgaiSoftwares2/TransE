@@ -34,7 +34,6 @@ class TransR : Embedding {
 
     constructor() : super() {
         m = n
-        logger.debug(property.toString())
     }
 
     private var relationMatrixMap: Map<String, INDArray> = mapOf()

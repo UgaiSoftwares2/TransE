@@ -39,12 +39,10 @@ fun main(args: Array<String>) {
     val csv =
             if (cmd.hasOption("r")) {
                 val lang = cmd.getOptionValue("r")
-                if (lang.equals("CSV")) {
-                    LoadCSV(cmds[0])
-                } else if (lang.equals("TSV")) {
-                    LoadCSV(cmds[0], '\t')
-                } else {
-                    LoadRDF(cmds[0], lang)
+                when {
+                    lang.equals("CSV") -> LoadCSV(cmds[0])
+                    lang.equals("TSV") -> LoadCSV(cmds[0], '\t')
+                    else -> LoadRDF(cmds[0], lang)
                 }
             } else {
                 LoadRDF(cmds[0])

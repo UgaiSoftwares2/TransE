@@ -29,9 +29,7 @@ class TransE : Embedding {
     private var entityTmp: Array<DoubleArray> = arrayOf()
 
     constructor(fileName: String) : super(fileName)
-    constructor() : super() {
-        logger.debug(property.toString())
-    }
+    constructor() : super()
 
     /**
      * ヘッドとテールからリレーションを予測するメソッド.

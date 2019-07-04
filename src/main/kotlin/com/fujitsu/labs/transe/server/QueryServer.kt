@@ -48,15 +48,6 @@ class QueryServer {
     @Operation(summary = "Query API",
             description = "SPARQL Like Query API")
     @Path("/query")
-    @GET
-    @Produces(MediaType.APPLICATION_JSON)
-    fun getDiseases(@DefaultValue("") @QueryParam("query") query: String): List<String> {
-        return rdf.entities
-    }
-
-    @Operation(summary = "Query API",
-            description = "SPARQL Like Query API")
-    @Path("/query0")
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)

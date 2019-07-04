@@ -1,5 +1,6 @@
 package com.fujitsu.labs.transe
 
+import mu.KotlinLogging
 import org.nd4j.linalg.api.ndarray.INDArray
 import org.nd4j.linalg.factory.Nd4j
 import java.io.FileInputStream
@@ -13,7 +14,7 @@ import java.util.SplittableRandom
 
 abstract class Embedding {
 
-    protected val property = Properties()
+    private val logger = KotlinLogging.logger {}
     protected val l1Flag: Boolean
     /**
      * Dimension
@@ -62,12 +63,20 @@ abstract class Embedding {
         return relationNdMap0
     }
 
+    /**
+     * デフォルトプロパティによる初期化
+     */
     constructor() : this(ClassLoader.getSystemResource("params.properties").openStream())
 
+    /**
+     * 指定されたファイルのプロパティによる初期化
+     */
     constructor(fileName: String) : this(FileInputStream(fileName))
 
     private constructor(stream: InputStream) {
+        val property = Properties()
         property.load(stream)
+        logger.debug(property.toString())
         rate = property.getProperty("rate").toDouble()
         method = property.getProperty("method").toInt()
         margin = property.getProperty("margin").toDouble()
@@ -177,7 +186,7 @@ abstract class Embedding {
     }
 
     /**
-     * 予測したベクトルをファイルに保存する.
+     * 学習したベクトルをファイルに保存する.
      * @param fileName 保存するファイル名.
      */
     fun saveVectors(fileName: String) {
@@ -189,6 +198,9 @@ abstract class Embedding {
         oos.close()
     }
 
+    /**
+     * 学習済みベクトルを読み込む.
+     */
     fun loadVectors(fileName: String) {
         val oos = ObjectInputStream(FileInputStream(fileName))
         var x = oos.readObject()

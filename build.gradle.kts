@@ -1,6 +1,5 @@
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.gradle.jvm.tasks.Jar
-import java.net.URL
 
 repositories {
   mavenCentral()
@@ -38,7 +37,7 @@ dependencies {
 }
 
 plugins {
-  kotlin("jvm") version "1.3.40"
+  kotlin("jvm") version "1.3.41"
   application
   java
   id("org.jetbrains.dokka") version "0.9.18"
