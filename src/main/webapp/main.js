@@ -26,10 +26,6 @@ $(function () {
       var json1 = [];
       json1.push(json00);
       console.log(json1);
-      console.log("Stringify");
-      console.log(JSON.stringify(json1));
-      $('#answer').val("ANSWER ANSWER");
-      $('#predict').val("PREDICT PREDICT");
       $.ajax({ type: 'POST',
 	       contentType: "application/json",
 	       url: 'webapi/query',
