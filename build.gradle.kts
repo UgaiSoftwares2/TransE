@@ -27,13 +27,13 @@ dependencies {
 }
 
 plugins {
-  kotlin("jvm") version "1.3.31"
+  kotlin("jvm") version "1.3.50"
   application
   java
   id("org.jetbrains.dokka") version "0.9.18"
-  id("io.gitlab.arturbosch.detekt") version "1.0.0-RC14"
+  id("io.gitlab.arturbosch.detekt") version "1.0.0"
   id("com.github.sherter.google-java-format") version "0.8"
-  id("com.github.johnrengelman.shadow") version "5.0.0"
+  id("com.github.johnrengelman.shadow") version "5.1.0"
 //  id("org.gretty") version "2.3.1"
 //  checkstyle
 //  war
@@ -105,7 +105,7 @@ tasks.getByName<Test>("test") {
 }
 
 jacoco {
-  toolVersion = "0.8.2"
+  toolVersion = "0.8.4"
 }
 
 tasks.jacocoTestReport {
