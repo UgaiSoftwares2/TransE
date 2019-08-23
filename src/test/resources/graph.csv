@@ -1,0 +1,6 @@
+http://ex.com/A,http://ex.com/r1,http://ex.com/B
+http://ex.com/A,http://ex.com/r1,http://ex.com/C
+http://ex.com/C,http://ex.com/r2,http://ex.com/D
+http://ex.com/B,http://ex.com/r3,http://ex.com/D
+http://aaa.com/B,http://ex.com/r3,http://aaa.com/D
+http://ex.com/D,http://ex.com/r2,http://ex.com/A

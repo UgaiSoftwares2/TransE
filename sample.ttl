@@ -1,0 +1,8 @@
+@prefix : <http://purl.org/net/ns/doas#> .
+<http://ex.com/0> a :JavaScript;
+ :shortdesc "general script to edit RDF/XML graph";
+ :created "2005-06-09";
+ :release [:revision "0.5"; :created "2005-07-09"];
+ :author [:name "M. Kanzaki"; :homepage <http://www.kanzaki.com/> ];
+ :license <http://creativecommons.org/licenses/GPL/2.0/>;
+ :dependencies "none" .

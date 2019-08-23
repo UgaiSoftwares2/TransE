@@ -9,104 +9,56 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
-import org.nd4j.linalg.api.ndarray.INDArray
 import org.nd4j.linalg.ops.transforms.Transforms
-import org.nd4j.linalg.factory.Nd4j
-import java.io.FileInputStream
-import java.io.FileOutputStream
-import java.io.ObjectInputStream
-import java.io.ObjectOutputStream
-import java.util.Properties
+import kotlin.system.measureTimeMillis
 
 /**
  * TransEを用いた学習、予測を行うクラス.
- * @author ugai
+ * @author ugai@fujitsu.com
  */
-class TransE {
+class TransE : Embedding {
 
     private val logger = KotlinLogging.logger {}
-    private val l1Flag: Boolean
 
-    /**
-     * dimension
-     */
-    private val n: Int
-    private val method: Int
-    private val rate: Double
-    private val margin: Double
-
-    /**
-     *  学習がヘッドのエンティティの数/nbatches 回動くので, エンティティの数が少ない場合は nbatches も小さくする
-     */
-    private val nbatches: Int
-    private val nepoch: Int
-
-    private var relationNum: Int = 0
-    private var entityNum: Int = 0
-    private val relation2id: MutableMap<String, Int> = mutableMapOf()
-    private val entity2id: MutableMap<String, Int> = mutableMapOf()
-    private var id2entity: MutableMap<Int, String> = mutableMapOf()
-    private var id2relation: MutableMap<Int, String> = mutableMapOf()
     private val leftEntity: MutableMap<Int, MutableMap<Int, Int>> = mutableMapOf()
     private val rightEntity: MutableMap<Int, MutableMap<Int, Int>> = mutableMapOf()
     private val leftNum: MutableMap<Int, Double?> = mutableMapOf()
     private val rightNum: MutableMap<Int, Double?> = mutableMapOf()
-    private val ok: MutableSet<Triple<Int, Int, Int>> = mutableSetOf()
-    private var res: Double = 0.0
-    private val fbH: MutableList<Int> = mutableListOf()
-    private val fbL: MutableList<Int> = mutableListOf()
-    private val fbR: MutableList<Int> = mutableListOf()
 
-    private var relationVec: Array<DoubleArray> = arrayOf()
-    private var entityVec: Array<DoubleArray> = arrayOf()
     private var relationTmp: Array<DoubleArray> = arrayOf()
     private var entityTmp: Array<DoubleArray> = arrayOf()
-    private var entityNdMap: MutableMap<String, INDArray>? = null
-    private var relationNdMap: MutableMap<String, INDArray>? = null
 
-    init {
-        val property = Properties()
-        property.load(ClassLoader.getSystemResource("params.properties").openStream())
-        rate = property.getProperty("rate").toDouble()
-        method = property.getProperty("method").toInt()
-        margin = property.getProperty("margin").toDouble()
-        n = property.getProperty("n").toInt()
-        l1Flag = property.getProperty("l1Flag").toBoolean()
-        nbatches = property.getProperty("nbatches").toInt()
-        nepoch = property.getProperty("nepoch").toInt()
-        logger.debug(property.toString())
-    }
-
-    fun predict(head: String, relation: String, tail: String, location: String, score: Double): MutableMap<String, Double> {
-        if (location.equals("tail")) {
-            return predictTail(head, relation, score)
-        } else if (location.equals("relation")) {
-            return predictRelation(head, tail, score)
-        } else if (location.equals("head")) {
-            return predictHead(relation, tail, score)
-        } else {
-            return mutableMapOf()
-        }
-    }
+    constructor(fileName: String) : super(fileName)
+    constructor() : super()
 
     /**
      * ヘッドとテールからリレーションを予測するメソッド.
      */
-    fun predictRelation0(head: String, tail: String): MutableMap<String, Double> {
+    override fun predictRelation0(head: String, tail: String): Map<String, Double> {
         val entityMap = getEntityNdMap()
         val relationMap = getRelationNdMap()
         val vecA = entityMap[head]
-        val vecR1 = entityMap[tail]
+        val vecR1 = entityMap[tail]!!
         //    val r = vecA + vecR1
-        val vecC = vecR1!!.sub(vecA)
-        val map = relationMap.asIterable().associate { it.key to Transforms.cosineSim(vecC, relationMap[it.key]!!) }
-        return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMutableMap()
+        val vecC = vecR1.sub(vecA)
+        val map: MutableMap<String, Double> = mutableMapOf()
+        runBlocking {
+            relationMap.forEach {
+                launch(Dispatchers.Default) {
+                    val predict = Transforms.euclideanDistance(vecC, relationMap[it.key]!!)
+                    synchronized(map) {
+                        map[it.key] = predict
+                    }
+                }
+            }
+        }
+        return map.toList().sortedBy { it.second }.associate { it.first to it.second }.toMap()
     }
 
     /**
      * リレーションとテールからヘッドを予測するメソッド.
      */
-    fun predictHead0(relation: String, tail: String): MutableMap<String, Double> {
+    override fun predictHead0(relation: String, tail: String): Map<String, Double> {
         val entityMap = getEntityNdMap()
         val relationMap = getRelationNdMap()
         val vecA = relationMap[relation]
@@ -117,19 +69,20 @@ class TransE {
         runBlocking {
             entityMap.forEach {
                 launch(Dispatchers.Default) {
-                    logger.info("Start(${it.key})")
-                    map[it.key] = Transforms.cosineSim(vecC, entityMap[it.key]!!)
-                    logger.info("End(${it.key})")
+                    val predict = Transforms.euclideanDistance(vecC, entityMap[it.key]!!)
+                    synchronized(map) {
+                        map[it.key] = predict
+                    }
                 }
             }
         }
-        return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMutableMap()
+        return map.toList().sortedBy { it.second }.associate { it.first to it.second }.toMap()
     }
 
     /**
      * ヘッドとリレーションからテールを予測するメソッド.
      */
-    fun predictTail0(head: String, relation: String): MutableMap<String, Double> {
+    override fun predictTail0(head: String, relation: String): Map<String, Double> {
         val entityMap = getEntityNdMap()
         val relationMap = getRelationNdMap()
         val vecA = entityMap[head]
@@ -138,121 +91,19 @@ class TransE {
         val vecC = vecA!!.add(vecR1)
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
-        entityMap.forEach {
-            launch(Dispatchers.Default) {
-                logger.info("Start(${it.key}): Predict Tail")
-                map[it.key] = Transforms.cosineSim(vecC, entityMap[it.key]!!)
-                logger.info("End(${it.key}): Predict Tail")
-        }
-        }
-        }
-            return map.toList().sortedByDescending { it.second }.associate { it.first to it.second }.toMutableMap()
-    }
-
-    /**
-     * ヘッドとリレーションからテールを予測するメソッド.
-     * コサイン類似度が0.7より大きい(45度より近い)ノードを出力.
-     */
-    fun predictTail(head: String, relation: String): MutableMap<String, Double> {
-        return predictTail(head, relation, 0.707)
-    }
-
-    /**
-     * ヘッドとリレーションからテールを予測するメソッド.
-     * @param minScore コサイン類似度がminScoreより大きい場合に出力
-     */
-    fun predictTail(head: String, relation: String, minScore: Double): MutableMap<String, Double> {
-        val r: MutableMap<String, Double> = mutableMapOf()
-        val tails = predictTail0(head, relation)
-        tails.forEach {
-            if (it.value <= minScore) {
-                return r
-            } else {
-                r[it.key] = it.value
+            entityMap.forEach {
+                launch(Dispatchers.Default) {
+                    val predict = Transforms.euclideanDistance(vecC, entityMap[it.key]!!)
+                    synchronized(map) {
+                        map[it.key] = predict
+                    }
+                }
             }
         }
-        return r
+        return map.toList().sortedBy { it.second }.associate { it.first to it.second }.toMap()
     }
 
-    /**
-     * ヘッドとテールからリレーションを予測するメソッド.
-     * @param minScore コサイン類似度がminScoreより大きい場合に出力
-     */
-    fun predictRelation(head: String, tail: String, minScore: Double): MutableMap<String, Double> {
-        val r: MutableMap<String, Double> = mutableMapOf()
-        val heads = predictRelation0(head, tail)
-        heads.forEach {
-            if (it.value <= minScore) {
-                return r
-            } else {
-                r[it.key] = it.value
-            }
-        }
-        return r
-    }
-
-    /**
-     * ヘッドとリレーションからテールを予測するメソッド.
-     * @param minScore コサイン類似度がminScoreより大きい場合に出力
-     */
-    fun predictHead(relation: String, tail: String, minScore: Double): MutableMap<String, Double> {
-        val r: MutableMap<String, Double> = mutableMapOf()
-        val heads = predictHead0(relation, tail)
-        heads.forEach {
-            if (it.value <= minScore) {
-                return r
-            } else {
-                r[it.key] = it.value
-            }
-        }
-        return r
-    }
-
-    fun getEntityNdMap(): MutableMap<String, INDArray> {
-        if (entityNdMap == null) {
-            entityNdMap = id2entity.asIterable().associate { it.value to Nd4j.create(entityVec[it.key]) }.toMutableMap()
-        }
-        return entityNdMap as MutableMap<String, INDArray>
-    }
-
-    fun getRelationNdMap(): Map<String, INDArray> {
-        if (relationNdMap == null) {
-            relationNdMap = id2relation.asIterable().associate { it.value to Nd4j.create(relationVec[it.key]) }.toMutableMap()
-        }
-        return relationNdMap as MutableMap<String, INDArray>
-    }
-
-    fun saveVectors(fileName: String) {
-        val oos = ObjectOutputStream(FileOutputStream(fileName))
-        oos.writeObject(entityVec)
-        oos.writeObject(relationVec)
-        oos.writeObject(id2entity)
-        oos.writeObject(id2relation)
-        oos.close()
-    }
-
-    fun loadVectors(fileName: String) {
-        val oos = ObjectInputStream(FileInputStream(fileName))
-        var x = oos.readObject()
-        when (x) {
-            is Array<*> -> entityVec = x as Array<DoubleArray>
-        }
-        x = oos.readObject()
-        when (x) {
-            is Array<*> -> relationVec = x as Array<DoubleArray>
-        }
-        x = oos.readObject()
-        when (x) {
-            is MutableMap<*, *> -> id2entity = x as MutableMap<Int, String>
-        }
-        x = oos.readObject()
-        when (x) {
-            is MutableMap<*, *> -> id2relation = x as MutableMap<Int, String>
-        }
-        oos.close()
-    }
-
-    fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransE {
+    override fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransE {
         runBlocking {
             launch(Dispatchers.Default) {
                 for (i in 0 until entities.size) {
@@ -271,36 +122,29 @@ class TransE {
         }
 
         for (triple in triples) {
-            runBlocking {
-                launch(Dispatchers.Default) {
-                    if (!leftEntity.containsKey(relation2id[triple.third])) {
-                        leftEntity[relation2id[triple.third]!!] = mutableMapOf()
-                    }
-                    if (!leftEntity[relation2id[triple.third]]!!.containsKey(entity2id[triple.first])) {
-                        leftEntity[relation2id[triple.third]]!!.set(entity2id[triple.first]!!, 0)
-                    }
-                    leftEntity[relation2id[triple.third]]!!.set(entity2id[triple.first]!!,
-                            leftEntity[relation2id[triple.third]]!!.get(entity2id[triple.first])!! + 1)
-                }
-                launch(Dispatchers.Default) {
-                    if (!rightEntity.containsKey(relation2id[triple.third]))
-                        rightEntity.put(relation2id[triple.third]!!, mutableMapOf())
-                    if (!rightEntity[relation2id[triple.third]]!!.containsKey(entity2id[triple.second])) {
-                        rightEntity[relation2id[triple.third]]!!.set(entity2id[triple.second]!!, 0)
-                    }
-                    rightEntity[relation2id[triple.third]]!!.put(entity2id[triple.second]!!,
-                            rightEntity[relation2id[triple.third]]!!.get(entity2id[triple.second])!! + 1)
-                }
+            if (!leftEntity.containsKey(relation2id[triple.third])) {
+                leftEntity[relation2id[triple.third]!!] = mutableMapOf()
             }
+            if (!leftEntity[relation2id[triple.third]]!!.containsKey(entity2id[triple.first])) {
+                leftEntity[relation2id[triple.third]]!!.set(entity2id[triple.first]!!, 0)
+            }
+            leftEntity[relation2id[triple.third]]!!.set(entity2id[triple.first]!!,
+                    leftEntity[relation2id[triple.third]]!!.get(entity2id[triple.first])!! + 1)
+            if (!rightEntity.containsKey(relation2id[triple.third]))
+                rightEntity.put(relation2id[triple.third]!!, mutableMapOf())
+            if (!rightEntity[relation2id[triple.third]]!!.containsKey(entity2id[triple.second])) {
+                rightEntity[relation2id[triple.third]]!!.set(entity2id[triple.second]!!, 0)
+            }
+            rightEntity[relation2id[triple.third]]?.put(entity2id[triple.second]!!,
+                    rightEntity[relation2id[triple.third]]!!.get(entity2id[triple.second])!! + 1)
             add(entity2id[triple.first]!!, entity2id[triple.second]!!, relation2id[triple.third]!!)
         }
         runBlocking {
             launch(Dispatchers.Default) {
-
                 for (i in 0 until relationNum) {
                     var sum1 = 0.0
                     var sum2 = 0.0
-                    for ((key, value) in leftEntity[i]!!) {
+                    for (value in leftEntity[i]!!.values) {
                         sum1++
                         sum2 += value
                     }
@@ -311,7 +155,7 @@ class TransE {
                 for (i in 0 until relationNum) {
                     var sum1 = 0.0
                     var sum2 = 0.0
-                    for ((key, value) in rightEntity[i]!!) {
+                    for (value in rightEntity[i]!!.values) {
                         sum1++
                         sum2 += value
                     }
@@ -324,19 +168,31 @@ class TransE {
         return this
     }
 
-    fun run() {
-        relationVec = Array(relationNum) { DoubleArray(n) }
-        for (i in 0 until relationNum) {
-            for (ii in 0 until n)
-                relationVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
-            norm(relationVec[i])
+    override fun run() {
+        logger.info("Start Initializing")
+        var timeElapsed = measureTimeMillis {
+            relationVec = Array(relationNum) { DoubleArray(n) }
+            entityVec = Array(entityNum) { DoubleArray(n) }
+            runBlocking {
+                launch(Dispatchers.Default) {
+                    for (i in 0 until relationNum) {
+                        for (ii in 0 until n) {
+                            relationVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
+                        }
+                        norm(relationVec[i])
+                    }
+                }
+                launch(Dispatchers.Default) {
+                    for (i in 0 until entityNum) {
+                        for (ii in 0 until n) {
+                            entityVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
+                        }
+                        norm(entityVec[i])
+                    }
+                }
+            }
         }
-        entityVec = Array(entityNum) { DoubleArray(n) }
-        for (i in 0 until entityNum) {
-            for (ii in 0 until n)
-                entityVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
-            norm(entityVec[i])
-        }
+        logger.info("End Initializing (${timeElapsed}ms)")
         bfgs()
     }
 
@@ -344,7 +200,7 @@ class TransE {
         logger.info("Start BFGS")
         res = 0.0
         val batchsize = fbH.size / nbatches
-        logger.debug("batchsize: $batchsize")
+        logger.info("batchsize: $batchsize")
         for (epoch in 0 until nepoch) {
             res = 0.0
             for (batch in 0 until nbatches) {
@@ -366,10 +222,20 @@ class TransE {
                             j = randMax(entityNum)
                         trainKb(fbH[i], fbL[i], fbR[i], j, fbL[i], fbR[i])
                     }
-                    norm(relationTmp[fbR[i]])
-                    norm(entityTmp[fbH[i]])
-                    norm(entityTmp[fbL[i]])
-                    norm(entityTmp[j])
+                    runBlocking {
+                        launch(Dispatchers.Default) {
+                            norm(relationTmp[fbR[i]])
+                        }
+                        launch(Dispatchers.Default) {
+                            norm(entityTmp[fbH[i]])
+                        }
+                        launch(Dispatchers.Default) {
+                            norm(entityTmp[fbL[i]])
+                        }
+                        launch(Dispatchers.Default) {
+                            norm(entityTmp[j])
+                        }
+                    }
                 }
                 relationVec = relationTmp
                 entityVec = entityTmp
@@ -390,76 +256,35 @@ class TransE {
         return sum
     }
 
-    private fun gradient(e1_a: Int, e2_a: Int, rel_a: Int, e1_b: Int, e2_b: Int, rel_b: Int) = runBlocking {
+    private fun gradient(e1A: Int, e2A: Int, relA: Int, e1B: Int, e2B: Int, relB: Int) {
         for (ii in 0 until n) {
-            launch(Dispatchers.Default) {
-                var x = 2.0 * (entityVec[e2_a][ii] - entityVec[e1_a][ii] - relationVec[rel_a][ii])
-                if (l1Flag)
-                    if (x > 0)
-                        x = 1.0
-                    else
-                        x = -1.0
-                relationTmp[rel_a][ii] -= -1.0 * rate * x
-                entityTmp[e1_a][ii] -= -1.0 * rate * x
-                entityTmp[e2_a][ii] += -1.0 * rate * x
-                x = 2.0 * (entityVec[e2_b][ii] - entityVec[e1_b][ii] - relationVec[rel_b][ii])
-                if (l1Flag)
-                    if (x > 0)
-                        x = 1.0
-                    else
-                        x = -1.0
-                relationTmp[rel_b][ii] -= rate * x
-                entityTmp[e1_b][ii] -= rate * x
-                entityTmp[e2_b][ii] += rate * x
-            }
+            var x = 2.0 * (entityVec[e2A][ii] - entityVec[e1A][ii] - relationVec[relA][ii])
+            if (l1Flag)
+                if (x > 0)
+                    x = 1.0
+                else
+                    x = -1.0
+            relationTmp[relA][ii] -= -1.0 * rate * x
+            entityTmp[e1A][ii] -= -1.0 * rate * x
+            entityTmp[e2A][ii] += -1.0 * rate * x
+            x = 2.0 * (entityVec[e2B][ii] - entityVec[e1B][ii] - relationVec[relB][ii])
+            if (l1Flag)
+                if (x > 0)
+                    x = 1.0
+                else
+                    x = -1.0
+            relationTmp[relB][ii] -= rate * x
+            entityTmp[e1B][ii] -= rate * x
+            entityTmp[e2B][ii] += rate * x
         }
     }
 
-    private fun trainKb(e1_a: Int, e2_a: Int, rel_a: Int, e1_b: Int, e2_b: Int, rel_b: Int) {
-        val sum1 = calcSum(e1_a, e2_a, rel_a)
-        val sum2 = calcSum(e1_b, e2_b, rel_b)
+    private fun trainKb(e1A: Int, e2A: Int, relA: Int, e1B: Int, e2B: Int, relB: Int) {
+        val sum1 = calcSum(e1A, e2A, relA)
+        val sum2 = calcSum(e1B, e2B, relB)
         if (sum1 + margin > sum2) {
             res += margin + sum1 - sum2
-            gradient(e1_a, e2_a, rel_a, e1_b, e2_b, rel_b)
+            gradient(e1A, e2A, relA, e1B, e2B, relB)
         }
-    }
-
-    private fun rand(min: Double, max: Double): Double = min + (max - min) * Math.random()
-
-    private fun normal(x: Double, miu: Double, sigma: Double): Double {
-        return 1.0 / Math.sqrt(2.0 * Math.PI) / sigma * Math.exp(-1.0 * (x - miu) * (x - miu) / (2.0 * sigma * sigma))
-    }
-
-    private fun randn(miu: Double, sigma: Double, min: Double, max: Double): Double {
-        var x: Double
-        var y: Double
-        var dScope: Double
-        do {
-            x = rand(min, max)
-            y = normal(x, miu, sigma)
-            dScope = rand(0.0, normal(miu, miu, sigma))
-        } while (dScope > y)
-        return x
-    }
-
-    private fun vecLen(a: DoubleArray): Double {
-        return Math.sqrt(a.sumByDouble { it })
-    }
-
-    private fun norm(a: DoubleArray) {
-        val x = vecLen(a)
-        if (x > 1)
-            a.forEachIndexed { index, value ->
-                a[index] = value / x
-            }
-    }
-
-    private fun randMax(x: Int): Int = (Math.random() * x).toInt()
-
-    private fun add(e1: Int, e2: Int, r: Int) {
-        fbH.add(e1)
-        fbR.add(r)
-        fbL.add(e2)
-        ok.add(Triple(e1, r, e2))
     }
 }

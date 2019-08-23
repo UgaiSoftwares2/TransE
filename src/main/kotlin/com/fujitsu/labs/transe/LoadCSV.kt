@@ -1,10 +1,9 @@
 package com.fujitsu.labs.transe
-import com.opencsv.CSVReader
-// import org.apache.commons.lang3.tuple.ImmutableTriple
-// import org.apache.commons.lang3.tuple.Triple
+
+import com.opencsv.CSVParserBuilder
+import com.opencsv.CSVReaderBuilder
 import java.io.BufferedReader
 import java.io.FileReader
-import java.io.IOException
 import mu.KotlinLogging
 import org.apache.jena.rdf.model.ModelFactory
 import org.apache.jena.rdf.model.Model
@@ -16,80 +15,60 @@ import org.apache.jena.rdf.model.Model
  * CSVのファイル名を入力として、予測モジュールの入力を作成する
  * @param fileName ファイル名.
  */
-class LoadCSV(fileName: String) {
+class LoadCSV(private val fileName: String, private val separator: Char = ',') : RDFModel {
     private val logger = KotlinLogging.logger {}
-    private val entitySet: MutableSet<String> = mutableSetOf()
-    private val relationSet: MutableSet<String> = mutableSetOf()
-    private val tripleSet: MutableSet<Triple<String, String, String>> = mutableSetOf()
-    private val model: Model = ModelFactory.createDefaultModel()
-
-    init {
-        var fileReader: BufferedReader? = null
-        var csvReader: CSVReader? = null
-
-        try {
-            logger.info("--- Read line by line ---")
-
-            fileReader = BufferedReader(FileReader(fileName))
-            csvReader = CSVReader(fileReader)
-
-            var record: Array<String>?
-
-            record = csvReader.readNext()
-            while (record != null) {
-                logger.debug(record[0] + " | " + record[1] + " | " + record[2])
-                entitySet.add(record[0])
-                entitySet.add(record[2])
-                relationSet.add(record[1])
-                tripleSet.add(Triple(record[0], record[2], record[1]))
-                var head = record[0]
-                if (!head.startsWith("http")) {
-                    head = "http://ex.com/" + head
-                }
-                var relation = record[1]
-                if (!relation.startsWith("http")) {
-                    relation = "http://ex.com/" + relation
-                }
-                var tail = record[2]
-                if (!tail.startsWith("http")) {
-                    tail = "http://ex.com/" + tail
-                }
-
-                model.createResource(head).addProperty(model.createProperty(relation), model.createResource(tail))
-                record = csvReader.readNext()
-            }
-
-            csvReader.close()
-        } catch (e: IOException) {
-            logger.error("Reading CSV Error!")
-            e.printStackTrace()
-        } finally {
-            try {
-                fileReader!!.close()
-                csvReader!!.close()
-            } catch (e: IOException) {
-                logger.error("Closing fileReader/csvParser Error!")
-            }
-        }
-    }
-
     /**
      * エンティティのリストを得る.
      */
-    fun getEntities(): List<String> = entitySet.toList()
+    override val entities: List<String>
+    override val relations: List<String>
+    override val triples: List<Triple<String, String, String>>
+    override val model: Model = ModelFactory.createDefaultModel()
 
-    /**
-     * リレーションのリストを得る.
-     */
-    fun getRelations(): List<String> = relationSet.toList()
+    init {
 
-    /**
-     * 3つ組のリストを得る.
-     */
-    fun getTriples(): List<Triple<String, String, String>> = tripleSet.toList()
+        logger.info("--- Read line by line ---")
+        val entityList: MutableList<String> = mutableListOf()
+        val relationList: MutableList<String> = mutableListOf()
+        val tripleList: MutableList<Triple<String, String, String>> = mutableListOf()
 
-    /**
-     * RDFのモデルを得る.
-     */
-    fun getModel(): Model = model
+        val fileReader = BufferedReader(FileReader(fileName))
+        val parser = CSVParserBuilder()
+                .withSeparator(separator)
+                .withIgnoreQuotations(true)
+                .build()
+        val csvReader = CSVReaderBuilder(fileReader)
+                .withCSVParser(parser)
+                .build()
+
+        var record: Array<String>? = csvReader.readNext()
+        while (record != null) {
+            logger.debug(record[0] + " | " + record[1] + " | " + record[2])
+            entityList.add(record[0])
+            entityList.add(record[2])
+            relationList.add(record[1])
+            tripleList.add(Triple(record[0], record[2], record[1]))
+            var head = record[0]
+            if (!head.startsWith("http")) {
+                head = "http://ex.com/" + head
+            }
+            var relation = record[1]
+            if (!relation.startsWith("http")) {
+                relation = "http://ex.com/" + relation
+            }
+            var tail = record[2]
+            if (!tail.startsWith("http")) {
+                tail = "http://ex.com/" + tail
+            }
+
+            model.createResource(head).addProperty(model.createProperty(relation), model.createResource(tail))
+            record = csvReader.readNext()
+        }
+
+        fileReader.close()
+        csvReader.close()
+        entities = entityList.distinct()
+        relations = relationList.distinct()
+        triples = tripleList.distinct()
+    }
 }

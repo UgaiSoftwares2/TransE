@@ -1,116 +1,123 @@
 package com.fujitsu.labs.transe
+
 import com.opencsv.CSVReader
 import java.io.BufferedReader
 import java.io.FileReader
-import java.io.IOException
 import mu.KotlinLogging
 
 /**
  * CSVからQueryを読み込んで SPARQLの構文を生成する..
  */
-class LoadQuery(fileName: String) {
+class LoadQuery {
+    /**
+     * ロガー
+     */
     private val logger = KotlinLogging.logger {}
-    private var head: String? = null
-    private var relation: String? = null
-    private var tail: String? = null
+
+    /**
+     * CSVから生成された SPARQL 構文
+     */
     private var queryString = ""
-    private val expList: MutableSet<Exp> = mutableSetOf()
 
-    init {
-        var fileReader: BufferedReader? = null
-        var csvReader: CSVReader? = null
+    /**
+     * CSVから生成された予測構文
+     */
+    val exps: MutableList<Exp> = mutableListOf()
 
-        try {
-            logger.info("--- Read line by line ---")
-
-            fileReader = BufferedReader(FileReader(fileName))
-            csvReader = CSVReader(fileReader)
-
-            var record: Array<String>? = csvReader.readNext()
-            while (record != null) {
-                logger.debug(record[0] + " | " + record[1] + " | " + record[2])
-                if (isVar(record[0])) {
-                    val variable = parseVar(record[0])
-                    head = variable.first
-                    relation = record[1]
-                    if (!relation!!.startsWith("http")) {
-                        relation = "ex:" + relation
-                    }
-                    tail = record[2]
-                    if (!tail!!.startsWith("http")) {
-                        tail = "ex:" + tail
-                    }
-                    expList.add(Exp(head!!, record[1], record[2], head!!, "head", variable.second.toDouble()))
-                    queryString = queryString + "?$head $relation $tail .\n"
-                } else if (isVar(record[1])) {
-                    val variable = parseVar(record[1])
-                    relation = variable.first
-                    head = record[0]
-                    if (!head!!.startsWith("http")) {
-                        head = "ex:" + head
-                    }
-                    tail = record[2]
-                    if (!tail!!.startsWith("http")) {
-                        tail = "ex:" + tail
-                    }
-                    expList.add(Exp(record[0], relation!!, record[2], relation!!, "relation", variable.second.toDouble()))
-                    queryString = queryString + "$head ?$relation $tail .\n"
-                } else if (isVar(record[2])) {
-                    val variable = parseVar(record[2])
-                    tail = variable.first
-                    head = record[0]
-                    if (!head!!.startsWith("http")) {
-                        head = "ex:" + head
-                    }
-                    relation = record[1]
-                    if (!relation!!.startsWith("http")) {
-                        relation = "ex:" + relation
-                    }
-                    expList.add(Exp(record[0], record[1], tail!!, tail!!, "tail", variable.second.toDouble()))
-                    queryString = queryString + "$head $relation ?$tail .\n"
-                } else {
-                    head = record[0]
-                    if (!isVar0(head!!) && !head!!.startsWith("http")) {
-                        head = "ex:" + head
-                    }
-                    relation = record[1]
-                    if (!isVar0(relation!!) && !relation!!.startsWith("http")) {
-                        relation = "ex:" + relation
-                    }
-                    tail = record[2]
-                    if (!isVar0(tail!!) && !tail!!.startsWith("http")) {
-                        tail = "ex:" + tail
-                    }
-                    queryString = queryString + "$head $relation $tail .\n"
-                }
-                record = csvReader.readNext()
-            }
-            queryString = "PREFIX ex: <http://ex.com/>\nSELECT * WHERE {\n $queryString}"
-            csvReader.close()
-        } catch (e: IOException) {
-            logger.error("Reading CSV Error!")
-            e.printStackTrace()
-        } finally {
-            try {
-                fileReader!!.close()
-                csvReader!!.close()
-            } catch (e: IOException) {
-                logger.error("Closing fileReader/csvParser Error!")
-            }
+    constructor(triples: List<Triple<String, String, String>>) {
+        triples.forEach { record ->
+            logger.debug(record.first + " | " + record.second + " | " + record.third)
+            addTriple(record.first, record.second, record.third)
+            logger.debug(queryString)
         }
+        queryString = "PREFIX ex: <http://ex.com/>\nSELECT * WHERE {\n $queryString}"
+        logger.debug(queryString)
+    }
+
+    constructor(fileName: String) {
+        logger.info("--- Read line by line ---")
+        var fileReader = BufferedReader(FileReader(fileName))
+        var csvReader = CSVReader(fileReader)
+
+        var record: Array<String>? = csvReader.readNext()
+        while (record != null) {
+            logger.debug(record[0] + " | " + record[1] + " | " + record[2])
+            addTriple(record[0], record[1], record[2])
+            record = csvReader.readNext()
+        }
+        queryString = "PREFIX ex: <http://ex.com/>\nSELECT * WHERE {\n $queryString}"
+        logger.debug(queryString)
+        fileReader.close()
+        csvReader.close()
+    }
+
+    private fun addTriple(first: String, second: String, third: String) {
+        val head: String
+        val relation: String
+        val tail: String
+        if (isVar(first)) {
+            val variable = parseVar(first)
+            head = variable.first
+            relation = fixURI(second)
+            tail = fixURI(third)
+            exps.add(Exp(head, second, third, head, "head", variable.second))
+            queryString = queryString + "?$head $relation $tail .\n"
+        } else if (isVar(second)) {
+            val variable = parseVar(second)
+            relation = variable.first
+            head = fixURI(first)
+            tail = fixURI(third)
+            exps.add(Exp(first, relation, third, relation, "relation", variable.second))
+            queryString = queryString + "$head ?$relation $tail .\n"
+        } else if (isVar(third)) {
+            logger.debug("Third")
+            val variable = parseVar(third)
+            tail = variable.first
+            head = fixURI(first)
+            relation = fixURI(second)
+            exps.add(Exp(first, second, tail, tail, "tail", variable.second))
+            queryString = queryString + "$head $relation ?$tail .\n"
+        } else {
+            head = fixURI0(first)
+            relation = fixURI0(second)
+            tail = fixURI0(third)
+            queryString = queryString + "$head $relation $tail .\n"
+        }
+        logger.debug(queryString)
     }
 
     private fun isVar(str: String): Boolean = str.startsWith("??")
 
     private fun isVar0(str: String): Boolean = str.startsWith("?")
 
-    private fun parseVar(str: String): Pair<String, String> {
-        val regex = """\s*\?\?(\S*)\s*\(([0-9.-]+)\)\s*""".toRegex()
-        val result = regex.matchEntire(str)
-        return Pair(result!!.groupValues[1], result.groupValues[2])
+    private fun parseVar(str: String): Pair<String, Double> {
+        val regex0 = """\s*\?\?(\S*)\s*\(([0-9.-]+)\)\s*""".toRegex()
+        var result = regex0.matchEntire(str)
+        if (result != null) {
+            return Pair(result.groupValues[1], result.groupValues[2].toDouble())
+        } else {
+            result = """\s*\?\?(\S*)\s*""".toRegex().matchEntire(str)
+            return Pair(result!!.groupValues[1], 0.0)
+        }
     }
 
     fun getQueryString() = queryString
 
-    fun getExps() = expList
+    private fun fixURI(str: String): String {
+        if (!str.startsWith("http")) {
+            return "ex:" + str
+        } else {
+            return "<$str>"
+        }
+    }
+
+    private fun fixURI0(str: String): String {
+        if (isVar0(str)) {
+            return str
+        } else if (!str.startsWith("http")) {
+            return "ex:" + str
+        } else {
+            return "<$str>"
+        }
+    }
 }

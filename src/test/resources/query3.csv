@@ -1,0 +1,3 @@
+http://ex.com/C,http://ex.com/r2,??TAIL(1.1)
+??HEAD(1.1),http://ex.com/r2,http://ex.com/A
+http://ex.com/C,??RELATION(1.1),http://ex.com/A

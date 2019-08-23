@@ -10,10 +10,19 @@ import org.apache.jena.rdf.model.ModelFactory
 /**
  * 予測結果で拡張したRDFモデル.
  */
-class ExtendedModel(transE: TransE, val model0: Model, expList: MutableSet<Exp>) {
+class ExtendedModel(private val transE: Embedding, private val model0: Model, private val expList: MutableList<Exp>) {
     private val logger = KotlinLogging.logger {}
-    private val model: Model
-    val predictMap: Map<String, MutableMap<String, Double>>
+
+    /**
+     * 拡張されたモデル
+     */
+    val model: Model
+
+    /**
+     * 予測結果のマップ
+     */
+    val predictMap: Map<String, Map<String, Double>>
+
     init {
         logger.debug("Start Predictions...")
         model = ModelFactory.createDefaultModel().add(model0)
@@ -21,65 +30,43 @@ class ExtendedModel(transE: TransE, val model0: Model, expList: MutableSet<Exp>)
         runBlocking {
             expList.forEach { exp ->
                 launch(Dispatchers.Default) {
-                    logger.info("Start(${exp.valName})")
-                    predictMap[exp.valName] = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
-                    logger.info("End(${exp.valName})")
+                    logger.warn("Start(${exp.valName})")
+                    val predict = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
+                    synchronized(predictMap) {
+                        predictMap[exp.valName] = predict
+                    }
+                    logger.warn("End(${exp.valName})")
                 }
             }
         }
         logger.debug("End Predictions...")
         expList.forEach { exp ->
             if (exp.varLocation.equals("tail")) {
-                var head = exp.head
-                if (!head.startsWith("http")) {
-                    head = "http://ex.com/" + head
-                }
-                var relation = exp.relation
-                if (!relation.startsWith("http")) {
-                    relation = "http://ex.com/" + relation
-                }
+                val head = fixURI(exp.head)
+                val relation = fixURI(exp.relation)
                 predictMap[exp.valName]!!.forEach {
-                    var tail = it.key
-                    if (!tail.startsWith("http")) {
-                        tail = "http://ex.com/" + tail
-                    }
+                    val tail = fixURI(it.key)
                     model.createResource(head).addProperty(model.createProperty(relation), model.createResource(tail))
                 }
             } else if (exp.varLocation.equals("head")) {
-                var tail = exp.tail
-                if (!tail.startsWith("http")) {
-                    tail = "http://ex.com/" + tail
-                }
-                var relation = exp.relation
-                if (!relation.startsWith("http")) {
-                    relation = "http://ex.com/" + relation
-                }
+                val tail = fixURI(exp.tail)
+                val relation = fixURI(exp.relation)
                 predictMap[exp.valName]!!.forEach {
-                    var head = it.key
-                    if (!head.startsWith("http")) {
-                        head = "http://ex.com/" + head
-                    }
+                    val head = fixURI(it.key)
                     model.createResource(head).addProperty(model.createProperty(relation), model.createResource(tail))
                 }
             } else if (exp.varLocation.equals("relation")) {
-                var head = exp.head
-                if (!head.startsWith("http")) {
-                    head = "http://ex.com/" + head
-                }
-                var tail = exp.tail
-                if (!tail.startsWith("http")) {
-                    tail = "http://ex.com/" + tail
-                }
+                val head = fixURI(exp.head)
+                val tail = fixURI(exp.tail)
                 predictMap[exp.valName]!!.forEach {
-                    var relation = it.key
-                    if (!relation.startsWith("http")) {
-                        relation = "http://ex.com/" + relation
-                    }
+                    val relation = fixURI(it.key)
                     model.createResource(head).addProperty(model.createProperty(relation), model.createResource(tail))
                 }
             }
         }
     }
 
-    fun getModel() = model
+    private fun fixURI(str: String): String {
+        return str
+    }
 }
