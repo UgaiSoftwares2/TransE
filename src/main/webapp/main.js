@@ -15,6 +15,30 @@ function j2e () {
 		  })
 }
 
+    function render(json) {
+      // SPARQL 検索の結果の JSON をデバッグ用にコンソールへ表示
+      console.log(json)
+      // HTML の表を生成（クラスは Bootstrap 用のデザイン指定）
+      var table = $("<table>").addClass("table table-bordered table-hover")
+      // SPARQL 検索の変数名を表のヘッダに表示
+      var vars = json.head.vars
+      var row = $("<tr>")
+      $.each(vars, function() {
+        row.append($("<th>").text(this))
+      })
+      table.append(row)
+      // SPARQL 検索の結果を１件ずつ表の行に追加
+      $.each(json.results.bindings, function(i, item) {
+        var row = $("<tr>")
+        $.each(vars, function() {
+          row.append($("<td>").text(item[this].value))
+        })
+        table.append(row)
+      })
+      // 完成した表を HTML に差し込む（クラスは Bootstrap 用の幅指定）
+      $("#result").addClass("span8").append(table)
+    }
+
 $(function () {
     $('#b1').on('click',function() {
       var str1 = $('#from').val();
@@ -34,6 +58,7 @@ $(function () {
 	       }).done(function(data) {
     		   console.log(data);
                    $('#answer').val(JSON.stringify(data.resultset, null, 2));
+                   render(data.resultset);
                    $('#predict').val(JSON.stringify(data.score, null, 2));
 		  })
     });
