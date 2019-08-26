@@ -57,7 +57,8 @@ $(function () {
 	       dataType: "json"
 	       }).done(function(data) {
     		   console.log(data);
-                   $('#answer').val(JSON.stringify(data.resultset, null, 2));
+//                   $('#answer').val(JSON.stringify(data.resultset, null, 2));
+                   $('#result').empty();
                    render(data.resultset);
                    $('#predict').val(JSON.stringify(data.score, null, 2));
 		  })
