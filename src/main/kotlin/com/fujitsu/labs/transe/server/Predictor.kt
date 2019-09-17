@@ -4,7 +4,7 @@ import com.fujitsu.labs.transe.Embedding
 import com.fujitsu.labs.transe.LoadRDF
 import com.fujitsu.labs.transe.TransE
 import mu.KotlinLogging
-import java.util.*
+import java.util.Properties
 
 object Predictor {
     private val logger = KotlinLogging.logger {}
@@ -20,5 +20,4 @@ object Predictor {
         transE.prepare(rdf.entities, rdf.relations, rdf.triples).run()
         logger.info("Loading RDF File in Predictor")
     }
-
 }
