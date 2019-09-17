@@ -124,4 +124,22 @@ class TransETest {
         assertEquals(6, predict.size)
         assertEquals("http://ex.com/C", predict.toList()[0].first)
     }
+
+    @org.junit.Test
+    fun neighboursTest0() {
+        val transE = TransE()
+        val entities = listOf("A", "B", "C", "D")
+        assertEquals(4, entities.size)
+        val relations = listOf("r1", "r2")
+        assertEquals(2, relations.size)
+        val triples = listOf(Triple("A", "B", "r1"), Triple("A", "C", "r1"), Triple("A", "D", "r2"))
+        assertEquals(3, triples.size)
+        transE.prepare(entities, relations, triples).run()
+        val neighbours = transE.getNeighbours("B", 0.0)
+  //      println(neighbours)
+        assertEquals(3, neighbours.size)
+  //      assertEquals("A", neighbours.toList()[0].first)
+
+    }
+
 }
