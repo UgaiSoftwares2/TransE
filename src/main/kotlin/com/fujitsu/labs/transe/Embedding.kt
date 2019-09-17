@@ -1,8 +1,12 @@
 package com.fujitsu.labs.transe
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
 import org.nd4j.linalg.api.ndarray.INDArray
 import org.nd4j.linalg.factory.Nd4j
+import org.nd4j.linalg.ops.transforms.Transforms
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.ObjectInputStream
@@ -114,6 +118,28 @@ abstract class Embedding {
         } else {
             return mapOf()
         }
+    }
+
+    /**
+     * 類似エンティティの検索
+     */
+    fun getNeighbours(node: String, score:Double): Map<String, Double> {
+        val map: MutableMap<String, Double> = mutableMapOf()
+        val vecC = getEntityNdMap()[node]!!
+        val entityMap = getEntityNdMap()
+        runBlocking {
+            entityMap.forEach {
+                launch(Dispatchers.Default) {
+                    val predict = Transforms.euclideanDistance(vecC, entityMap[it.key]!!)
+                    if(predict > score) {
+                        synchronized(map) {
+                            map[it.key] = predict
+                        }
+                    }
+                }
+            }
+        }
+        return map.toList().sortedBy { it.second }.associate { it.first to it.second }.toMap()
     }
 
     /**
