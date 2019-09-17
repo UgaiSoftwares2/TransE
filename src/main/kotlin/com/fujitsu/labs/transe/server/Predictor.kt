@@ -1,0 +1,24 @@
+package com.fujitsu.labs.transe.server
+
+import com.fujitsu.labs.transe.Embedding
+import com.fujitsu.labs.transe.LoadRDF
+import com.fujitsu.labs.transe.TransE
+import mu.KotlinLogging
+import java.util.*
+
+object Predictor {
+    private val logger = KotlinLogging.logger {}
+    val rdf: LoadRDF
+    val transE: Embedding
+
+    init {
+        val property = Properties()
+        property.load(this.javaClass.classLoader.getResource("server.properties").openStream())
+        val rdfFile = property.getProperty("rdfFile")
+        rdf = LoadRDF(rdfFile, property.getProperty("lang"))
+        transE = TransE(this.javaClass.classLoader.getResource("params.properties").path)
+        transE.prepare(rdf.entities, rdf.relations, rdf.triples).run()
+        logger.info("Loading RDF File in Predictor")
+    }
+
+}
