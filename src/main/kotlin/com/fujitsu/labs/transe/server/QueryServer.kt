@@ -29,9 +29,10 @@ import javax.ws.rs.core.MediaType
 @Singleton
 class QueryServer {
     private val logger = KotlinLogging.logger {}
-    val rdf: LoadRDF
-    val transE: Embedding
+    val rdf: LoadRDF = Predictor.rdf
+    val transE: Embedding = Predictor.transE
 
+    /*
     init {
         val property = Properties()
         property.load(this.javaClass.classLoader.getResource("server.properties").openStream())
@@ -41,6 +42,7 @@ class QueryServer {
         transE.prepare(rdf.entities, rdf.relations, rdf.triples).run()
         logger.info("Loading RDF File")
     }
+    */
 
     @Operation(summary = "Query API",
             description = "SPARQL Like Query API")
