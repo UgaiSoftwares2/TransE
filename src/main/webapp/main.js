@@ -49,8 +49,12 @@ $(function () {
       console.log(json00);
       var json1 = [];
       json0.forEach(function(value) {
-//      json1.push(json00);
+//        json1.push(json00);
+      if(! value.startsWith("#")) {
+        if(value.split(',').length === 3) {
         json1.push(value.split(','));
+        }
+      }
       })
       console.log(json1);
       $.ajax({ type: 'POST',
