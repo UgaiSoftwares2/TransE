@@ -48,7 +48,10 @@ $(function () {
       var json00 = json0[0].split(',');
       console.log(json00);
       var json1 = [];
-      json1.push(json00);
+      json0.forEach(function(value) {
+//      json1.push(json00);
+        json1.push(value.split(','));
+      })
       console.log(json1);
       $.ajax({ type: 'POST',
 	       contentType: "application/json",
