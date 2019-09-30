@@ -39,8 +39,8 @@ abstract class Embedding {
     var entityVec: Array<DoubleArray> = arrayOf()
     protected var relationNum: Int = 0
     protected var entityNum: Int = 0
-    protected val relation2id: MutableMap<String, Int> = mutableMapOf()
-    protected val entity2id: MutableMap<String, Int> = mutableMapOf()
+    val relation2id: MutableMap<String, Int> = mutableMapOf()
+    val entity2id: MutableMap<String, Int> = mutableMapOf()
     protected val entity2num: MutableMap<Int, Int> = mutableMapOf()
 
     protected val ok: MutableSet<Triple<Int, Int, Int>> = mutableSetOf()
