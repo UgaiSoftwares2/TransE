@@ -5,6 +5,7 @@ import smile.clustering.KMeans
 import smile.math.Math
 import smile.clustering.HierarchicalClustering
 import smile.clustering.linkage.UPGMALinkage
+import java.io.File
 
 class TransETest {
 
@@ -36,6 +37,31 @@ class TransETest {
         assertEquals(3, triples.size)
         transE.prepare(entities, relations, triples).run()
         val predict = transE.predictTail0("A", "r2")
+        println("transE.predictTail0(\"A\", \"r2\") : ${predict}")
+        assertEquals(4, predict.size)
+        assertEquals("D", predict.toList()[0].first)
+        assertEquals(1, transE.predictTail("A", "r2", 0.1).size)
+        assertEquals(4, transE.predictTail("A", "r1", 2.0).size)
+    }
+
+    @org.junit.Test
+    fun testSaveVectors() {
+        val transE = TransE(ClassLoader.getSystemResource("params0.properties").path)
+        val entities = listOf("A", "B", "C", "D")
+        assertEquals(4, entities.size)
+        val relations = listOf("r1", "r2")
+        assertEquals(2, relations.size)
+        val triples = listOf(Triple("A", "B", "r1"), Triple("A", "C", "r1"), Triple("A", "D", "r2"))
+        assertEquals(3, triples.size)
+        transE.prepare(entities, relations, triples).run()
+        val fileName = "TestModel.bin"
+        val file = File(fileName)
+        if(file.exists()) file.delete()
+        transE.saveVectors(fileName)
+        val newTransE = TransE(ClassLoader.getSystemResource("params0.properties").path)
+        newTransE.loadVectors(fileName)
+        file.delete()
+        val predict = newTransE.predictTail0("A", "r2")
         println("transE.predictTail0(\"A\", \"r2\") : ${predict}")
         assertEquals(4, predict.size)
         assertEquals("D", predict.toList()[0].first)
