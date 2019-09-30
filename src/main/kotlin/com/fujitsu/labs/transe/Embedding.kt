@@ -123,7 +123,7 @@ abstract class Embedding {
     /**
      * 類似エンティティの検索
      */
-    fun getNeighbours(node: String, score:Double): Map<String, Double> {
+    fun getNeighbours(node: String, score: Double): Map<String, Double> {
         val map: MutableMap<String, Double> = mutableMapOf()
         val vecC = getEntityNdMap()[node]!!
         val entityMap = getEntityNdMap()
@@ -131,7 +131,7 @@ abstract class Embedding {
             entityMap.forEach {
                 launch(Dispatchers.Default) {
                     val predict = Transforms.euclideanDistance(vecC, entityMap[it.key]!!)
-                    if(predict > score) {
+                    if (predict > score) {
                         synchronized(map) {
                             map[it.key] = predict
                         }

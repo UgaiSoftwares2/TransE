@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import javax.inject.Singleton
 import com.fujitsu.labs.transe.LoadRDF
 import com.fujitsu.labs.transe.Embedding
-import com.fujitsu.labs.transe.TransE
 import com.fujitsu.labs.transe.LoadQuery
 import com.fujitsu.labs.transe.ExtendedModel
 import io.swagger.v3.oas.annotations.Operation
@@ -13,7 +12,6 @@ import org.apache.jena.query.QueryExecutionFactory
 import org.apache.jena.query.QueryFactory
 import org.apache.jena.query.ResultSetFormatter
 import java.io.ByteArrayOutputStream
-import java.util.Properties
 import javax.ws.rs.POST
 import javax.ws.rs.Path
 import javax.ws.rs.Produces

@@ -20,5 +20,4 @@ object Predictor {
         transE.prepare(rdf.entities, rdf.relations, rdf.triples).run()
         logger.info("Loading RDF File in Predictor")
     }
-
 }
