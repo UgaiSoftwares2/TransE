@@ -4,6 +4,7 @@ import com.fujitsu.labs.transe.Embedding
 import com.fujitsu.labs.transe.LoadRDF
 import com.fujitsu.labs.transe.TransE
 import mu.KotlinLogging
+import java.io.File
 import java.util.Properties
 
 object Predictor {
@@ -16,8 +17,14 @@ object Predictor {
         property.load(this.javaClass.classLoader.getResource("server.properties").openStream())
         val rdfFile = property.getProperty("rdfFile")
         rdf = LoadRDF(rdfFile, property.getProperty("lang"))
+        val vectorFile = property.getProperty("vectorFile")
         transE = TransE(this.javaClass.classLoader.getResource("params.properties").path)
-        transE.prepare(rdf.entities, rdf.relations, rdf.triples).run()
+        val vFile = File(vectorFile)
+        if(vFile.exists()) {
+            transE.loadVectors(vectorFile)
+        } else {
+            transE.prepare(rdf.entities, rdf.relations, rdf.triples).run()
+        }
         logger.info("Loading RDF File in Predictor")
     }
 }
