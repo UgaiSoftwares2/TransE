@@ -30,18 +30,6 @@ class QueryServer {
     val rdf: LoadRDF = Predictor.rdf
     val transE: Embedding = Predictor.transE
 
-    /*
-    init {
-        val property = Properties()
-        property.load(this.javaClass.classLoader.getResource("server.properties").openStream())
-        val rdfFile = property.getProperty("rdfFile")
-        rdf = LoadRDF(rdfFile, property.getProperty("lang"))
-        transE = TransE(this.javaClass.classLoader.getResource("params.properties").path)
-        transE.prepare(rdf.entities, rdf.relations, rdf.triples).run()
-        logger.info("Loading RDF File")
-    }
-    */
-
     @Operation(summary = "Query API",
             description = "SPARQL Like Query API")
     @Path("/query")

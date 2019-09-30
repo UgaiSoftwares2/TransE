@@ -28,6 +28,7 @@ dependencies {
   compile("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.9.8")
   compile("io.swagger.core.v3:swagger-jaxrs2:2.0.8")
   compile("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.0.8")
+  testCompile("com.github.haifengl:smile-core:1.5.3")
   testCompile("junit:junit:4.12")
   testCompile("org.assertj:assertj-core:3.12.2")
   testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.1.0")

@@ -1,6 +1,11 @@
 package com.fujitsu.labs.transe
 
 import org.junit.Assert.assertEquals
+import smile.clustering.KMeans
+import smile.math.Math
+import smile.clustering.HierarchicalClustering
+import smile.clustering.linkage.UPGMALinkage
+import java.io.File
 
 class TransETest {
 
@@ -33,6 +38,31 @@ class TransETest {
         transE.prepare(entities, relations, triples).run()
         val predict = transE.predictTail0("A", "r2")
         println("transE.predictTail0(\"A\", \"r2\") : $predict")
+        assertEquals(4, predict.size)
+        assertEquals("D", predict.toList()[0].first)
+        assertEquals(1, transE.predictTail("A", "r2", 0.1).size)
+        assertEquals(4, transE.predictTail("A", "r1", 2.0).size)
+    }
+
+    @org.junit.Test
+    fun testSaveVectors() {
+        val transE = TransE(ClassLoader.getSystemResource("params0.properties").path)
+        val entities = listOf("A", "B", "C", "D")
+        assertEquals(4, entities.size)
+        val relations = listOf("r1", "r2")
+        assertEquals(2, relations.size)
+        val triples = listOf(Triple("A", "B", "r1"), Triple("A", "C", "r1"), Triple("A", "D", "r2"))
+        assertEquals(3, triples.size)
+        transE.prepare(entities, relations, triples).run()
+        val fileName = "TestModel.bin"
+        val file = File(fileName)
+        if(file.exists()) file.delete()
+        transE.saveVectors(fileName)
+        val newTransE = TransE(ClassLoader.getSystemResource("params0.properties").path)
+        newTransE.loadVectors(fileName)
+        file.delete()
+        val predict = newTransE.predictTail0("A", "r2")
+        println("transE.predictTail0(\"A\", \"r2\") : ${predict}")
         assertEquals(4, predict.size)
         assertEquals("D", predict.toList()[0].first)
         assertEquals(1, transE.predictTail("A", "r2", 0.1).size)
@@ -124,4 +154,65 @@ class TransETest {
         assertEquals(6, predict.size)
         assertEquals("http://ex.com/C", predict.toList()[0].first)
     }
+
+    @org.junit.Test
+    fun clusterTest() {
+        val transE = TransE()
+        val entities = listOf("A", "B", "C", "D")
+        assertEquals(4, entities.size)
+        val relations = listOf("r1", "r2")
+        assertEquals(2, relations.size)
+        val triples = listOf(Triple("A", "B", "r1"), Triple("A", "C", "r1"), Triple("A", "D", "r2"))
+        assertEquals(3, triples.size)
+        transE.prepare(entities, relations, triples).run()
+        val kMeans = KMeans(transE.entityVec, 2)
+        val cluster = kMeans.clusterLabel
+        println(cluster.size)
+        for(i in cluster.indices) {
+            println("${entities[i]}, $i, ${cluster[i]}")
+        }
+    }
+
+    @org.junit.Test
+    fun hierarchicalClusterTest() {
+        val transE = TransE()
+        val entities = listOf("A", "B", "C", "D")
+        assertEquals(4, entities.size)
+        val relations = listOf("r1", "r2")
+        assertEquals(2, relations.size)
+        val triples = listOf(Triple("A", "B", "r1"), Triple("A", "C", "r1"), Triple("A", "D", "r2"))
+        assertEquals(3, triples.size)
+        transE.prepare(entities, relations, triples).run()
+        val proximity : Array<DoubleArray?> = arrayOfNulls(entities.size)
+        for (i in 0 until entities.size) {
+            proximity[i] = DoubleArray(i+1)
+            for (j in 0 until i) proximity[i]!![j] = Math.distance(transE.entityVec[i], transE.entityVec[j])
+        }
+        val linkage = UPGMALinkage(proximity)
+        val hc = HierarchicalClustering(linkage)
+        val y = hc.partition(2)
+
+        println(y.size)
+        for(i in y.indices) {
+            println("${entities[i]}, $i, ${y[i]}")
+        }
+    }
+
+    @org.junit.Test
+    fun neighboursTest0() {
+        val transE = TransE()
+        val entities = listOf("A", "B", "C", "D")
+        assertEquals(4, entities.size)
+        val relations = listOf("r1", "r2")
+        assertEquals(2, relations.size)
+        val triples = listOf(Triple("A", "B", "r1"), Triple("A", "C", "r1"), Triple("A", "D", "r2"))
+        assertEquals(3, triples.size)
+        transE.prepare(entities, relations, triples).run()
+        val neighbours = transE.getNeighbours("B", 0.0)
+  //      println(neighbours)
+        assertEquals(3, neighbours.size)
+  //      assertEquals("A", neighbours.toList()[0].first)
+
+    }
+
 }
