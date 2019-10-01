@@ -212,7 +212,30 @@ class TransETest {
   //      println(neighbours)
         assertEquals(3, neighbours.size)
   //      assertEquals("A", neighbours.toList()[0].first)
+    }
 
+    @org.junit.Test
+    fun classifyTest0() {
+        val transE = TransE()
+        val entities = listOf("A", "B", "C", "D")
+        assertEquals(4, entities.size)
+        val relations = listOf("r1", "r2")
+        assertEquals(2, relations.size)
+        val triples = listOf(Triple("A", "B", "r1"), Triple("A", "C", "r1"), Triple("A", "D", "r2"))
+        assertEquals(3, triples.size)
+        transE.prepare(entities, relations, triples).run()
+        assert(transE.classify("A", "r1","B",10.0))
+    }
+
+    @org.junit.Test
+    fun classifyTest1() {
+        val file = ClassLoader.getSystemResource("graph.csv").path
+        val csv = LoadCSV(file)
+        val transE = TransE(ClassLoader.getSystemResource("params0.properties").path)
+        transE.prepare(csv.entities, csv.relations, csv.triples)
+        transE.run()
+        assert(transE.classify("http://aaa.com/B", "http://ex.com/r1","http://ex.com/C",10.0))
+        assert(!transE.classify("http://ex.com/A", "http://ex.com/r1","http://ex.com/B",0.1))
     }
 
 }
