@@ -80,6 +80,20 @@ class TransE : Embedding {
     }
 
     /**
+    * 3つ組がナレッジグラフに含まれていそうかどうか予測する
+    */
+    override fun classify(head: String, relation: String, tail: String, score: Double): Boolean {
+        val entityMap = getEntityNdMap()
+        val relationMap = getRelationNdMap()
+        val vecH = entityMap[head]
+        val vecR = relationMap[relation]
+        val vecT = entityMap[tail]
+        val distance = Transforms.euclideanDistance(vecT!!,vecH!!.add(vecR))
+        logger.debug("Distance: $distance")
+        return ( distance < score)
+    }
+
+    /**
      * ヘッドとリレーションからテールを予測するメソッド.
      */
     override fun predictTail0(head: String, relation: String): Map<String, Double> {

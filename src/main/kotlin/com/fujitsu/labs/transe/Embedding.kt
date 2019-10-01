@@ -108,6 +108,11 @@ abstract class Embedding {
      */
     abstract fun predictTail0(head: String, relation: String): Map<String, Double>
 
+    /**
+     *　3つ組がナレッジグラフに含まれていそうかどうか予測するメソッド.
+     */
+    abstract fun classify(head: String, relation: String, tail: String, score: Double) : Boolean
+
     fun predict(head: String, relation: String, tail: String, location: String, score: Double): Map<String, Double> {
         if (location.equals("tail")) {
             return predictTail(head, relation, score)
