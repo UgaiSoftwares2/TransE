@@ -122,6 +122,19 @@ class TransR : Embedding {
         return map.toList().sortedBy { it.second }.associate { it.first to it.second }.toMap()
     }
 
+    /**
+     * 3つ組がナレッジグラフに含まれていそうかどうか予測する
+     */
+    override fun classify(head: String, relation: String, tail: String, score: Double): Boolean {
+        val entityMap = getEntityNdMap()
+        val relationMap = getRelationNdMap()
+        val vecH = entityMap[head]
+        val vecR = relationMap[relation]
+        val vecT = entityMap[tail]
+        val relationMatrix = getRelationMatrixMap()[relation]
+        return (vecT!!.distance2(vecH!!.mmul(relationMatrix).add(vecR)) < score)
+    }
+
     override fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransR {
         entityNum = entities.size
         relationNum = relations.size
