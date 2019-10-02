@@ -1,6 +1,5 @@
 package com.fujitsu.labs.transe
 
-import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
 
 class Evaluater {
