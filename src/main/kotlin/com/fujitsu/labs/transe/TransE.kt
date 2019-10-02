@@ -88,9 +88,9 @@ class TransE : Embedding {
         val vecH = entityMap[head]
         val vecR = relationMap[relation]
         val vecT = entityMap[tail]
-        val distance = Transforms.euclideanDistance(vecT!!,vecH!!.add(vecR))
+        val distance = Transforms.euclideanDistance(vecT!!, vecH!!.add(vecR))
         logger.debug("Distance: $distance")
-        return ( distance < score)
+        return (distance < score)
     }
 
     /**
