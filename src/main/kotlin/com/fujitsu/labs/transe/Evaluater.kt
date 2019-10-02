@@ -11,27 +11,55 @@ class Evaluater {
         var ret = 0.0
         var zero = 0
         var skip = 0
-        runBlocking {
+        val entities = transE.entity2id.keys
+        logger.debug("getEntities")
+
+        val relations = transE.relation2id.keys
+        logger.debug("getRelations")
             triples.forEach {
-                launch(Dispatchers.Default) {
-                    if (transE.entity2id.keys.contains(it.first) && transE.entity2id.keys.contains(it.second) && transE.relation2id.keys.contains(it.third)) {
+                    if (entities.contains(it.first) && entities.contains(it.second) && relations.contains(it.third)) {
                         val predict0 = transE.predictTail0(it.first, it.third)
                         val rank = predict0.toList().indexOf(Pair(it.second, predict0[it.second]))
+        logger.debug("Rank = $rank")
                         if (rank == -1) {
-                            synchronized(zero) {
                                 zero++
-                            }
                         } else {
-                            synchronized(ret) {
                                 ret += (rank + 1)
-                            }
                         }
                     } else {
-                        synchronized(skip) {
                             skip++
-                        }
                     }
-                }
+            }
+        logger.info("Self = $zero")
+        logger.info("Skip = $skip")
+        return ret / (triples.size - zero - skip)
+    }
+
+    fun evalHead(triples: List<Triple<String, String, String>>, transE: Embedding): Double {
+        var ret = 0.0
+        var zero = 0
+        var skip = 0
+        val entities = transE.entity2id.keys
+        logger.debug("getEntities")
+
+        val relations = transE.relation2id.keys
+        logger.debug("getRelations")
+        runBlocking {
+            triples.forEach {
+                    if (entities.contains(it.first) && entities.contains(it.second) && relations.contains(it.third)) {
+                        val predict0 = transE.predictHead0(it.third, it.second)
+                        val rank = predict0.toList().indexOf(Pair(it.first, predict0[it.first]))
+        logger.debug("Rank = $rank")
+        logger.debug("${predict0.size} : ${predict0.toList()[0]}")
+        logger.debug("${predict0.size} : ${predict0.toList()[1]}")
+                        if (rank == -1) {
+                                zero++
+                        } else {
+                                ret += (rank + 1)
+                        }
+                    } else {
+                            skip++
+                    }
             }
         }
         logger.info("Self = $zero")
