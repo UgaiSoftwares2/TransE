@@ -6,13 +6,9 @@
 
      git clone http://gitlab.forum.ac2.flab.fujitsu.co.jp/publicsoftware/transe.git
      cd transe
-     java -jar build/libs/transe-all.jar graph.csv query.csv
+     java -jar build/libs/transe-all.jar graph.ttl query.csv
 
-graph.csvは
-
-     head,relation,tail
-
-の列
+graph.ttlは turtle形式の RDF
 
 query.csvは
 
@@ -24,7 +20,7 @@ query.csvは
     ?TAIL,r3,?D
     ??D(-1.1),r2,A
 
-でC,r2につながるテールを予測し、さらにそこからr3を通して, r2,AにつながるDを予測する. 予測する変数は必ず()でスコアをつける。スコアはコサイン距離なので -1.0から1.0の範囲で指定する。45度で0.7くらい。
+でC,r2につながるテールを予測し、さらにそこからr3を通して, r2,AにつながるDを予測する. 予測する変数は必ず()でスコアをつける。スコアはユークリッド距離
 
     java -jar transe-all.jar graph.csv query.csv
     SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
@@ -38,7 +34,9 @@ query.csvは
     Score of TAIL = {D=0.774406373500824, B=0.06217465549707413, C=-0.016086755320429802, A=-0.39560461044311523}
     Score of D = {A=0.6479932069778442, C=0.35318630933761597, B=-0.15827222168445587, D=-0.6884335279464722}
 
-
+その他スイッチは
+    java -jar build/libs/transe-all.jar -h
+で確認してください
 
 動作環境：Windows10とLinuxで確認済み (JDK8) MacOSでも動くはず
 

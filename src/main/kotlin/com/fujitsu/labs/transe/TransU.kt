@@ -12,6 +12,7 @@ import mu.KotlinLogging
 import smile.neighbor.KDTree
 import smile.neighbor.LSH
 import smile.neighbor.Neighbor
+import org.nd4j.linalg.ops.transforms.Transforms
 import kotlin.system.measureTimeMillis
 
 /**
@@ -30,9 +31,7 @@ class TransU : Embedding {
     private var entityTmp: Array<DoubleArray> = arrayOf()
 
     constructor(fileName: String) : super(fileName)
-    constructor() : super() {
-        logger.debug(property.toString())
-    }
+    constructor() : super()
 
     override fun getRelationTree(): KDTree<String> {
         synchronized(lockR) {
@@ -114,6 +113,17 @@ class TransU : Embedding {
         ret0.remove(relation)
         ret0.remove(tail)
         return ret0
+    }
+
+    override fun classify(head: String, relation: String, tail: String, score: Double): Boolean {
+        val entityMap = getEntityNdMap()
+        val relationMap = getRelationNdMap()
+        val vecH = entityMap[head]
+        val vecR = relationMap[relation]
+        val vecT = entityMap[tail]
+        val distance = Transforms.cosineDistance(vecT!!, vecH!!.add(vecR))
+        logger.debug("Distance: $distance")
+        return (distance < score)
     }
 
     /**

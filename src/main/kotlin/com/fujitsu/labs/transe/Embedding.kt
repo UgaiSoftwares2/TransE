@@ -1,7 +1,12 @@
 package com.fujitsu.labs.transe
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import mu.KotlinLogging
 import org.nd4j.linalg.api.ndarray.INDArray
 import org.nd4j.linalg.factory.Nd4j
+import org.nd4j.linalg.ops.transforms.Transforms
 import smile.neighbor.KDTree
 import smile.neighbor.LSH
 import java.io.FileInputStream
@@ -15,7 +20,7 @@ import java.util.SplittableRandom
 
 abstract class Embedding {
 
-    protected val property = Properties()
+    private val logger = KotlinLogging.logger {}
     protected val l1Flag: Boolean
     /**
      * Dimension
@@ -33,11 +38,11 @@ abstract class Embedding {
     protected var id2entity: MutableMap<Int, String> = mutableMapOf()
     protected var id2relation: MutableMap<Int, String> = mutableMapOf()
     protected var relationVec: Array<DoubleArray> = arrayOf()
-    protected var entityVec: Array<DoubleArray> = arrayOf()
+    var entityVec: Array<DoubleArray> = arrayOf()
     protected var relationNum: Int = 0
     protected var entityNum: Int = 0
-    protected val relation2id: MutableMap<String, Int> = mutableMapOf()
-    protected val entity2id: MutableMap<String, Int> = mutableMapOf()
+    val relation2id: MutableMap<String, Int> = mutableMapOf()
+    val entity2id: MutableMap<String, Int> = mutableMapOf()
     protected val entity2num: MutableMap<Int, Int> = mutableMapOf()
 
     protected val ok: MutableSet<Triple<Int, Int, Int>> = mutableSetOf()
@@ -112,12 +117,20 @@ abstract class Embedding {
         return relationNdMap0
     }
 
+    /**
+     * デフォルトプロパティによる初期化
+     */
     constructor() : this(ClassLoader.getSystemResource("params.properties").openStream())
 
+    /**
+     * 指定されたファイルのプロパティによる初期化
+     */
     constructor(fileName: String) : this(FileInputStream(fileName))
 
     private constructor(stream: InputStream) {
+        val property = Properties()
         property.load(stream)
+        logger.debug(property.toString())
         rate = property.getProperty("rate").toDouble()
         method = property.getProperty("method").toInt()
         margin = property.getProperty("margin").toDouble()
@@ -145,6 +158,11 @@ abstract class Embedding {
      */
     abstract fun predictTail0(head: String, relation: String): Map<String, Double>
 
+    /**
+     *　3つ組がナレッジグラフに含まれていそうかどうか予測するメソッド.
+     */
+    abstract fun classify(head: String, relation: String, tail: String, score: Double): Boolean
+
     fun predict(head: String, relation: String, tail: String, location: String, score: Double): Map<String, Double> {
         if (location.equals("tail")) {
             return predictTail(head, relation, score)
@@ -155,6 +173,28 @@ abstract class Embedding {
         } else {
             return mapOf()
         }
+    }
+
+    /**
+     * 類似エンティティの検索
+     */
+    fun getNeighbours(node: String, score: Double): Map<String, Double> {
+        val map: MutableMap<String, Double> = mutableMapOf()
+        val vecC = getEntityNdMap()[node]!!
+        val entityMap = getEntityNdMap()
+        runBlocking {
+            entityMap.forEach {
+                launch(Dispatchers.Default) {
+                    val predict = Transforms.euclideanDistance(vecC, entityMap[it.key]!!)
+                    if (predict > score) {
+                        synchronized(map) {
+                            map[it.key] = predict
+                        }
+                    }
+                }
+            }
+        }
+        return map.toList().sortedBy { it.second }.associate { it.first to it.second }.toMap()
     }
 
     /**
@@ -227,7 +267,7 @@ abstract class Embedding {
     }
 
     /**
-     * 予測したベクトルをファイルに保存する.
+     * 学習したベクトルをファイルに保存する.
      * @param fileName 保存するファイル名.
      */
     fun saveVectors(fileName: String) {
@@ -239,6 +279,9 @@ abstract class Embedding {
         oos.close()
     }
 
+    /**
+     * 学習済みベクトルを読み込む.
+     */
     fun loadVectors(fileName: String) {
         val oos = ObjectInputStream(FileInputStream(fileName))
         var x = oos.readObject()

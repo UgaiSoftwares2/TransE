@@ -11,6 +11,7 @@ import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
 import smile.neighbor.Neighbor
 import smile.math.Math.dot
+import org.nd4j.linalg.ops.transforms.Transforms
 import kotlin.system.measureTimeMillis
 
 /**
@@ -30,9 +31,7 @@ class TransE2 : Embedding {
     private var entityTmp: Array<DoubleArray> = arrayOf()
 
     constructor(fileName: String) : super(fileName)
-    constructor() : super() {
-        logger.debug(property.toString())
-    }
+    constructor() : super()
 
     /**
      * ヘッドとテールからリレーションを予測するメソッド.
@@ -86,6 +85,17 @@ class TransE2 : Embedding {
         val ret0 = ret.sortedBy { it.distance }.associate { it.value to if(it.distance < Math.sqrt(2.0)) Math.sqrt(1- it.distance*it.distance/4) else - Math.sqrt(1- it.distance*it.distance/4)}.toMutableMap()
         ret0.remove(tail)
         return ret0.filter{it.value > score}
+    }
+
+    override fun classify(head: String, relation: String, tail: String, score: Double): Boolean {
+        val entityMap = getEntityNdMap()
+        val relationMap = getRelationNdMap()
+        val vecH = entityMap[head]
+        val vecR = relationMap[relation]
+        val vecT = entityMap[tail]
+        val distance = Transforms.cosineDistance(vecT!!, vecH!!.add(vecR))
+        logger.debug("Distance: $distance")
+        return (distance < score)
     }
 
     /**

@@ -1,23 +1,23 @@
 {
-    "resourcePackages": [
-        "com.fujitsu.labs.transe"
-    ],
-    "prettyPrint" : true,
-    "cacheTTL": 0,
-    "openAPI": {
-        "info": {
-            "version": "1.0",
-            "title": "Swagger TransE API Config File",
-            "description": "OpenAPI 3.0 trial version",
-            "contact": {
-                "email": "ugai@fujitsu.com"
-            }
-        },
+  "resourcePackages": [
+    "com.fujitsu.labs.transe"
+  ],
+  "prettyPrint": true,
+  "cacheTTL": 0,
+  "openAPI": {
+    "info": {
+      "version": "1.0",
+      "title": "Swagger TransE API Config File",
+      "description": "OpenAPI 3.0 trial version",
+      "contact": {
+        "email": "ugai@fujitsu.com"
+      }
+    },
     "servers": [
-        {
-          "url": "http://granados.ling.flab.fujitsu.co.jp:8989/transe/",
-            "variables": {}
-    }
+      {
+        "url": "http://granados.ling.flab.fujitsu.co.jp:8989/transe/",
+        "variables": {}
+      }
     ]
-    }
+  }
 }

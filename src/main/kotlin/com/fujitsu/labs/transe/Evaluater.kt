@@ -14,7 +14,7 @@ class Evaluater {
         runBlocking {
             triples.forEach {
                 launch(Dispatchers.Default) {
-                    if (transE.entities!!.contains(it.first) && transE.entities!!.contains(it.second) && transE.relations!!.contains(it.third)) {
+                    if (transE.entity2id.keys.contains(it.first) && transE.entity2id.keys.contains(it.second) && transE.relation2id.keys.contains(it.third)) {
                         val predict0 = transE.predictTail0(it.first, it.third)
                         val rank = predict0.toList().indexOf(Pair(it.second, predict0[it.second]))
                         if (rank == -1) {

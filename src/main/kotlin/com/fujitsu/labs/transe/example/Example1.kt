@@ -40,10 +40,11 @@ fun main(args: Array<String>) {
     logger.info("Start RDF Graph Loading...")
     val csv =
             if (cmd.hasOption("r")) {
-                when (cmd.getOptionValue("r")) {
-                    "CSV" -> LoadCSV(cmds[0])
-                    "TSV" -> LoadCSV(cmds[0], '\t')
-                    else -> LoadRDF(cmds[0], cmd.getOptionValue("r"))
+                val lang = cmd.getOptionValue("r")
+                when {
+                    lang.equals("CSV") -> LoadCSV(cmds[0])
+                    lang.equals("TSV") -> LoadCSV(cmds[0], '\t')
+                    else -> LoadRDF(cmds[0], lang)
                 }
             } else {
                 LoadRDF(cmds[0])

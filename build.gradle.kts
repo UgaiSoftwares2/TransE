@@ -1,6 +1,5 @@
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.gradle.jvm.tasks.Jar
-import java.net.URL
 
 repositories {
   mavenCentral()
@@ -13,6 +12,8 @@ val ktlintCfg by configurations.creating
 dependencies {
   compile(kotlin("stdlib-jdk8"))
   compile("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.2.2")
+//  compile("org.nd4j:nd4j-cuda-10.1-platform:1.0.0-beta4")
+//  compile("org.nd4j:nd4j-api:1.0.0-beta4")
   compile("org.nd4j:nd4j-native-platform:0.9.1")
   compile("com.github.haifengl:smile-core:1.5.3")
   compile("com.opencsv:opencsv:4.6")
@@ -28,6 +29,7 @@ dependencies {
   compile("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.9.8")
   compile("io.swagger.core.v3:swagger-jaxrs2:2.0.8")
   compile("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.0.8")
+  testCompile("com.github.haifengl:smile-core:1.5.3")
   testCompile("junit:junit:4.12")
   testCompile("org.assertj:assertj-core:3.12.2")
   testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.1.0")
@@ -37,16 +39,15 @@ dependencies {
 }
 
 plugins {
-  kotlin("jvm") version "1.3.40"
+  kotlin("jvm") version "1.3.50"
   application
   java
   id("org.jetbrains.dokka") version "0.9.18"
-  id("io.gitlab.arturbosch.detekt") version "1.0.0-RC14"
+  id("io.gitlab.arturbosch.detekt") version "1.0.0"
   id("com.github.sherter.google-java-format") version "0.8"
-  id("com.github.johnrengelman.shadow") version "5.0.0"
+  id("com.github.johnrengelman.shadow") version "5.1.0"
 //  id("org.gretty") version "2.3.1"
 //  checkstyle
-//  war
   war
   id("org.gretty") version "2.3.1"
   jacoco
