@@ -20,7 +20,7 @@ object Predictor {
         val vectorFile = property.getProperty("vectorFile")
         transE = TransE(this.javaClass.classLoader.getResource("params.properties").path)
         val vFile = File(vectorFile)
-        if(vFile.exists()) {
+        if (vFile.exists()) {
             transE.loadVectors(vectorFile)
         } else {
             transE.prepare(rdf.entities, rdf.relations, rdf.triples).run()
