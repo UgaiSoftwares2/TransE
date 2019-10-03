@@ -1,8 +1,6 @@
 package com.fujitsu.labs.transe.example
 
 import com.fujitsu.labs.transe.TransE
-import com.fujitsu.labs.transe.TransE2
-import com.fujitsu.labs.transe.TransU
 import com.fujitsu.labs.transe.TransR
 import com.fujitsu.labs.transe.LoadRDF
 import com.fujitsu.labs.transe.LoadCSV
@@ -57,16 +55,6 @@ fun main(args: Array<String>) {
                         TransR(cmd.getOptionValue("p"))
                     } else {
                         TransR()
-                    }
-                    "TransE2" -> if (cmd.hasOption("p")) {
-                        TransE2(cmd.getOptionValue("p"))
-                    } else {
-                        TransE2()
-                    }
-                    "TransU" -> if (cmd.hasOption("p")) {
-                        TransU(cmd.getOptionValue("p"))
-                    } else {
-                        TransU()
                     }
                     else -> if (cmd.hasOption("p")) {
                         TransE(cmd.getOptionValue("p"))
