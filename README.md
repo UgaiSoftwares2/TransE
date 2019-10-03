@@ -47,9 +47,9 @@ query.csvは
 
 手元での学習に関する性能比較では master をベースにして, fastTransEが 3倍くらい速いという結果を得ています
 
-- FB15Kの学習時間  (n=50 CPU CORE(thread)=4 CPU=Intel Xeon 3.0GHz) : データをロードする時間を含む。うーん、CPUが欲しい
-  - master : 202秒
-  - coroutine : 148秒
-  - fastTransE : 63秒  
+- FB15Kの学習時間  (n=50 CPU CORE(thread)=16 CPU=Intel Xeon 3.0GHz) : データをロードする時間を含む。うーん、CPUが欲しい
+  - master : 182秒
+  - coroutine : 128秒
+  - fastTransE : 40秒  
 
 https://github.com/thunlp/Fast-TransXで2桁速いと言っていますが、どこの部分を測ったのかわからないです。

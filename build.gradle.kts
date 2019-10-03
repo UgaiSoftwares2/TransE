@@ -11,10 +11,11 @@ val ktlintCfg by configurations.creating
 
 dependencies {
   compile(kotlin("stdlib-jdk8"))
-  compile("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.2.1")
+  compile("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.2.2")
 //  compile("org.nd4j:nd4j-cuda-10.1-platform:1.0.0-beta4")
 //  compile("org.nd4j:nd4j-api:1.0.0-beta4")
   compile("org.nd4j:nd4j-native-platform:0.9.1")
+  compile("com.github.haifengl:smile-core:1.5.3")
   compile("com.opencsv:opencsv:4.6")
   compile("org.apache.jena:jena-core:3.13.0")
   compile("org.apache.jena:jena-arq:3.13.0")
@@ -114,6 +115,7 @@ tasks.getByName<Test>("test") {
     exceptionFormat = TestExceptionFormat.FULL
     showStandardStreams = true
   }
+  maxHeapSize = "12G"
 }
 
 jacoco {

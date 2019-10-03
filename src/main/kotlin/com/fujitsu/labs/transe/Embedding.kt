@@ -7,6 +7,8 @@ import mu.KotlinLogging
 import org.nd4j.linalg.api.ndarray.INDArray
 import org.nd4j.linalg.factory.Nd4j
 import org.nd4j.linalg.ops.transforms.Transforms
+import smile.neighbor.KDTree
+import smile.neighbor.LSH
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.ObjectInputStream
@@ -52,17 +54,65 @@ abstract class Embedding {
     var entityNdMap0: Map<String, INDArray> = mapOf()
     var relationNdMap0: Map<String, INDArray> = mapOf()
     private val srandom = SplittableRandom(System.currentTimeMillis())
+    var entities: List<String>? = null
+    var relations: List<String>? = null
 
-    protected fun getEntityNdMap(): Map<String, INDArray> {
-        if (entityNdMap0.isEmpty()) {
-            entityNdMap0 = id2entity.asIterable().associate { it.value to Nd4j.create(entityVec[it.key]) }.toMap()
+    protected var relationTree0: KDTree<String>? = null
+    protected val lockR = Any()
+
+    open fun getRelationTree(): KDTree<String> {
+        synchronized(lockR) {
+            if (relationTree0 == null) {
+                relationTree0 = KDTree(relationVec, relations!!.toTypedArray())
+            }
+        }
+        return relationTree0!!
+    }
+
+    private var entityTree0: KDTree<String>? = null
+    private val lock0 = Any()
+
+    fun getEntityTree(): KDTree<String> {
+        synchronized(lock0) {
+            if (entityTree0 == null) {
+                entityTree0 = KDTree(entityVec, entities!!.toTypedArray())
+            }
+        }
+        return entityTree0!!
+
+    }
+
+    fun arrayAdd(d1: DoubleArray, d2: DoubleArray): DoubleArray {
+        val ret = DoubleArray(d1.size)
+        for (i in 0 until d1.size) {
+            ret[i] = d1[i] + d2[i]
+        }
+        return ret
+    }
+
+    fun arraySub(d1: DoubleArray, d2: DoubleArray): DoubleArray {
+        val ret = DoubleArray(d1.size)
+        for (i in 0 until d1.size) {
+            ret[i] = d1[i] - d2[i]
+        }
+        return ret
+    }
+
+
+    fun getEntityNdMap(): Map<String, INDArray> {
+        synchronized(entityNdMap0) {
+            if (entityNdMap0.isEmpty()) {
+                entityNdMap0 = id2entity.asIterable().associate { it.value to Nd4j.create(entityVec[it.key]) }.toMap()
+            }
         }
         return entityNdMap0
     }
 
-    protected fun getRelationNdMap(): Map<String, INDArray> {
-        if (relationNdMap0.isEmpty()) {
-            relationNdMap0 = id2relation.asIterable().associate { it.value to Nd4j.create(relationVec[it.key]) }.toMap()
+    fun getRelationNdMap(): Map<String, INDArray> {
+        synchronized(relationNdMap0) {
+            if (relationNdMap0.isEmpty()) {
+                relationNdMap0 = id2relation.asIterable().associate { it.value to Nd4j.create(relationVec[it.key]) }.toMap()
+            }
         }
         return relationNdMap0
     }
@@ -149,29 +199,29 @@ abstract class Embedding {
 
     /**
      * ヘッドとリレーションからテールを予測するメソッド.
-     * @param minScore コサイン類似度がminScoreより大きい場合に出力
+     * @param score コサイン類似度がminScoreより大きい場合に出力
      */
-    fun predictTail(head: String, relation: String, minScore: Double): Map<String, Double> =
+    open fun predictTail(head: String, relation: String, score: Double): Map<String, Double> =
             predictTail0(head, relation).filter {
-                it.value < minScore
+                it.value < score
             }
 
     /**
      * ヘッドとテールからリレーションを予測するメソッド.
-     * @param minScore コサイン類似度がminScoreより大きい場合に出力
+     * @param score コサイン類似度がminScoreより大きい場合に出力
      */
-    private fun predictRelation(head: String, tail: String, minScore: Double): Map<String, Double> =
+    open fun predictRelation(head: String, tail: String, score: Double): Map<String, Double> =
             predictRelation0(head, tail).filter {
-                it.value < minScore
+                it.value < score
             }
 
     /**
      * ヘッドとリレーションからテールを予測するメソッド.
-     * @param minScore コサイン類似度がminScoreより大きい場合に出力
+     * @param score コサイン類似度がminScoreより大きい場合に出力
      */
-    private fun predictHead(relation: String, tail: String, minScore: Double): Map<String, Double> =
+    open fun predictHead(relation: String, tail: String, score: Double): Map<String, Double> =
             predictHead0(relation, tail).filter {
-                it.value < minScore
+                it.value < score
             }
 
     protected fun rand(min: Double, max: Double): Double = min + (max - min) * ThreadLocalRandom.current().nextDouble()
@@ -200,7 +250,7 @@ abstract class Embedding {
         return Math.sqrt(ret)
     }
 
-    protected fun norm(a: DoubleArray) {
+    open protected fun norm(a: DoubleArray) {
         val x = vecLen(a)
         if (x > 1)
             for (ii in a.indices)
