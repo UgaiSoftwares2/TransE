@@ -16,24 +16,24 @@ dependencies {
 //  compile("org.nd4j:nd4j-api:1.0.0-beta4")
   compile("org.nd4j:nd4j-native-platform:0.9.1")
   compile("com.opencsv:opencsv:4.6")
-  compile("org.apache.jena:jena-core:3.11.0")
-  compile("org.apache.jena:jena-arq:3.11.0")
-  compile("io.github.microutils:kotlin-logging:1.6.24")
-  compile("org.slf4j:slf4j-api:1.7.26")
-  compile("org.slf4j:slf4j-log4j12:1.7.26")
-  compile("org.glassfish.jersey.containers:jersey-container-servlet:2.28")
-  compile("org.glassfish.jersey.media:jersey-media-json-jackson:2.28")
-  compile("org.glassfish.jersey.inject:jersey-hk2:2.28")
-  compile("org.glassfish.jersey.media:jersey-media-multipart:2.28")
-  compile("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.9.8")
-  compile("io.swagger.core.v3:swagger-jaxrs2:2.0.8")
-  compile("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.0.8")
+  compile("org.apache.jena:jena-core:3.13.0")
+  compile("org.apache.jena:jena-arq:3.13.0")
+  compile("io.github.microutils:kotlin-logging:1.7.6")
+  compile("org.slf4j:slf4j-api:1.7.28")
+  compile("org.slf4j:slf4j-log4j12:1.7.28")
+  compile("org.glassfish.jersey.containers:jersey-container-servlet:2.29.1")
+  compile("org.glassfish.jersey.media:jersey-media-json-jackson:2.29.1")
+  compile("org.glassfish.jersey.inject:jersey-hk2:2.29.1")
+  compile("org.glassfish.jersey.media:jersey-media-multipart:2.29.1")
+  compile("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.10.0")
+  compile("io.swagger.core.v3:swagger-jaxrs2:2.0.9")
+  compile("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.0.9")
   testCompile("com.github.haifengl:smile-core:1.5.3")
   testCompile("junit:junit:4.12")
-  testCompile("org.assertj:assertj-core:3.12.2")
-  testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.1.0")
+  testCompile("org.assertj:assertj-core:3.13.2")
+  testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.2.0")
   providedCompile("javax:javaee-api:7.0")
-  ktlintCfg("com.pinterest:ktlint:0.32.0")
+  ktlintCfg("com.pinterest:ktlint:0.34.2")
 //  detektPlugins("io.gitlab.arturbosch.detekt:detekt-formatting:1.0.0-RC13")
 }
 
@@ -42,10 +42,9 @@ plugins {
   application
   java
   id("org.jetbrains.dokka") version "0.9.18"
-  id("io.gitlab.arturbosch.detekt") version "1.0.0"
+  id("io.gitlab.arturbosch.detekt") version "1.0.1"
   id("com.github.sherter.google-java-format") version "0.8"
   id("com.github.johnrengelman.shadow") version "5.1.0"
-//  id("org.gretty") version "2.3.1"
 //  checkstyle
   war
   id("org.gretty") version "2.3.1"
