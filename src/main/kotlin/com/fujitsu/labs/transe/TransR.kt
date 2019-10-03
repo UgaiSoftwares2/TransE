@@ -56,7 +56,7 @@ class TransR : Embedding {
         val vecR1 = relationMap[relation]!!
         val rMatrix = erMatrix[relation]!!
         //    val r = a*vecA + vecR1
-        val vecC = vecA.mmul(rMatrix).add(vecR1)
+        var vecC = vecA.mmul(rMatrix).add(vecR1)
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
             entityMap.forEach {
@@ -68,8 +68,6 @@ class TransR : Embedding {
                 }
             }
         }
-        map.remove(head)
-        map.remove(relation)
         return map.toList().sortedBy { it.second }.associate { it.first to it.second }.toMap()
     }
 
@@ -138,8 +136,6 @@ class TransR : Embedding {
     }
 
     override fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransR {
-        this.entities = entities
-        this.relations = relations
         entityNum = entities.size
         relationNum = relations.size
         runBlocking {
@@ -293,10 +289,20 @@ class TransR : Embedding {
                             j = randMax(entityNum)
                         trainKb(fbH[i], fbL[i], fbR[i], j, fbL[i], fbR[i])
                     }
-                    norm(relationTmp[fbR[i]])
-                    norm(entityTmp[fbH[i]])
-                    norm(entityTmp[fbL[i]])
-                    norm(entityTmp[j])
+                    runBlocking {
+                        launch(Dispatchers.Default) {
+                            norm(relationTmp[fbR[i]])
+                        }
+                        launch(Dispatchers.Default) {
+                            norm(entityTmp[fbH[i]])
+                        }
+                        launch(Dispatchers.Default) {
+                            norm(entityTmp[fbL[i]])
+                        }
+                        launch(Dispatchers.Default) {
+                            norm(entityTmp[j])
+                        }
+                    }
                     norm(entityTmp[fbH[i]], aTmp[fbR[i]])
                     norm(entityTmp[fbL[i]], aTmp[fbR[i]])
                     norm(entityTmp[j], aTmp[fbR[i]])
@@ -327,11 +333,17 @@ class TransR : Embedding {
         for (ii in 0 until m) {
             var tmp1 = 0.0
             var tmp2 = 0.0
-            for (jj in 0 until n) {
-                tmp1 += a[rel][jj][ii] * entityVec[e1][jj]
-            }
-            for (jj in 0 until n) {
-                tmp2 += a[rel][jj][ii] * entityVec[e2][jj]
+            runBlocking {
+                launch(Dispatchers.Default) {
+                    for (jj in 0 until n) {
+                        tmp1 += a[rel][jj][ii] * entityVec[e1][jj]
+                    }
+                }
+                launch(Dispatchers.Default) {
+                    for (jj in 0 until n) {
+                        tmp2 += a[rel][jj][ii] * entityVec[e2][jj]
+                    }
+                }
             }
             var x = 2 * (tmp2 - tmp1 - relationVec[rel][ii])
             if (l1Flag)
@@ -339,14 +351,20 @@ class TransR : Embedding {
                     x = 1.0
                 else
                     x = -1.0
-            for (jj in 0 until n) {
-                aTmp[rel][jj][ii] -= belta * rate * x * (entityVec[e1][jj] - entityVec[e2][jj])
-            }
-            for (jj in 0 until n) {
-                entityTmp[e1][jj] -= belta * rate * x * a[rel][jj][ii]
-            }
-            for (jj in 0 until n) {
-                entityTmp[e2][jj] += belta * rate * x * a[rel][jj][ii]
+            runBlocking {
+                launch(Dispatchers.Default) {
+                    for (jj in 0 until n) {
+                        aTmp[rel][jj][ii] -= belta * rate * x * (entityVec[e1][jj] - entityVec[e2][jj])
+                    }
+                }
+                launch(Dispatchers.Default) {
+                    for (jj in 0 until n) {
+                        entityTmp[e1][jj] -= belta * rate * x * a[rel][jj][ii]
+                    }
+                    for (jj in 0 until n) {
+                        entityTmp[e2][jj] += belta * rate * x * a[rel][jj][ii]
+                    }
+                }
             }
             relationTmp[rel][ii] -= belta * rate * x
         }

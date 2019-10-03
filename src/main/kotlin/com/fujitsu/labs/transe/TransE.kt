@@ -118,8 +118,6 @@ class TransE : Embedding {
     }
 
     override fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransE {
-        this.entities = entities
-        this.relations = relations
         runBlocking {
             launch(Dispatchers.Default) {
                 for (i in 0 until entities.size) {
@@ -186,7 +184,7 @@ class TransE : Embedding {
 
     override fun run() {
         logger.info("Start Initializing")
-        val timeElapsed = measureTimeMillis {
+        var timeElapsed = measureTimeMillis {
             relationVec = Array(relationNum) { DoubleArray(n) }
             entityVec = Array(entityNum) { DoubleArray(n) }
             runBlocking {
@@ -223,7 +221,7 @@ class TransE : Embedding {
                 relationTmp = relationVec.clone()
                 entityTmp = entityVec.clone()
                 for (k in 0 until batchsize) {
-                    var i = randMax(fbH.size)
+                    val i = randMax(fbH.size)
                     var j = randMax(entityNum)
                     var pr = 500.0
                     if (method != 0)
@@ -238,10 +236,20 @@ class TransE : Embedding {
                             j = randMax(entityNum)
                         trainKb(fbH[i], fbL[i], fbR[i], j, fbL[i], fbR[i])
                     }
-                    norm(relationTmp[fbR[i]])
-                    norm(entityTmp[fbH[i]])
-                    norm(entityTmp[fbL[i]])
-                    norm(entityTmp[j])
+                    runBlocking {
+                        launch(Dispatchers.Default) {
+                            norm(relationTmp[fbR[i]])
+                        }
+                        launch(Dispatchers.Default) {
+                            norm(entityTmp[fbH[i]])
+                        }
+                        launch(Dispatchers.Default) {
+                            norm(entityTmp[fbL[i]])
+                        }
+                        launch(Dispatchers.Default) {
+                            norm(entityTmp[j])
+                        }
+                    }
                 }
                 relationVec = relationTmp
                 entityVec = entityTmp

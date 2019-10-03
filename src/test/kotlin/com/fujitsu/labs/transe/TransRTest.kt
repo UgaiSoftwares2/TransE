@@ -29,7 +29,7 @@ class TransRTest {
         Assert.assertEquals(3, sampleData.third.size)
         transE.prepare(sampleData.first, sampleData.second, sampleData.third)
         transE.run()
-        Assert.assertEquals(3, transE.predictTail0("http://ex.com/A", "http://ex.com/r2").size)
+        Assert.assertEquals(4, transE.predictTail0("http://ex.com/A", "http://ex.com/r2").size)
         println(transE.predictTail0("http://ex.com/A", "http://ex.com/r2"))
         Assert.assertEquals(4, transE.predictTail("http://ex.com/A", "http://ex.com/r2", 0.7).size)
         println(transE.predictTail("http://ex.com/A", "http://ex.com/r1", -2.0))
@@ -48,7 +48,7 @@ class TransRTest {
          * TAIL の予測
          */
         var predict = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
-        Assert.assertEquals(5, predict.size)
+        Assert.assertEquals(6, predict.size)
         println(predict)
 //        Assert.assertEquals("http://ex.com/C", predict.toList()[0].first)
         /**
@@ -78,7 +78,7 @@ class TransRTest {
          * TAIL の予測
          */
         var predict = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
-        Assert.assertEquals(3, predict.size)
+        Assert.assertEquals(6, predict.size)
         println(predict)
 //        Assert.assertEquals("http://ex.com/C", predict.toList()[0].first)
         /**
@@ -91,7 +91,7 @@ class TransRTest {
          * HEADの予測
          */
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "head", exp.score)
-        Assert.assertEquals(4, predict.size)
+        Assert.assertEquals(6, predict.size)
         Assert.assertEquals("http://ex.com/C", predict.toList()[0].first)
     }
 

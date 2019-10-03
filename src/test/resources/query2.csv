@@ -1,3 +1,3 @@
-http://ex.com/C,http://ex.com/r2,??TAIL(0.0)
+http://ex.com/C,http://ex.com/r2,??TAIL(-1.1)
 ?TAIL,http://ex.com/r3,?D
-??D(0.0),http://ex.com/r2,http://ex.com/A
+??D(-1.1),http://ex.com/r2,http://ex.com/A
