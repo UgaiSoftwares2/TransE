@@ -45,6 +45,33 @@ class TransETest {
     }
 
     @org.junit.Test
+    fun testConstructKG() {
+        val transE = TransE(ClassLoader.getSystemResource("params0.properties").path)
+        val entities = listOf("A", "B", "C", "D")
+        assertEquals(4, entities.size)
+        val relations = listOf("r1", "r2")
+        assertEquals(2, relations.size)
+        val triples = listOf(Triple("A", "B", "r1"), Triple("A", "C", "r1"), Triple("A", "D", "r2"))
+        assertEquals(3, triples.size)
+        transE.prepare(entities, relations, triples).run()
+        val graph = transE.constructKG(0.1)
+        assertEquals(3, graph.size)
+        assertEquals(Triple("A", "r1", "B"), graph[0])
+    }
+
+    @org.junit.Test
+    fun testConstructKG2() {
+        val file = ClassLoader.getSystemResource("graph.csv").path
+        val csv = LoadCSV(file)
+        val transE = TransE(ClassLoader.getSystemResource("params0.properties").path)
+        transE.prepare(csv.entities, csv.relations, csv.triples)
+        transE.run()
+        val graph = transE.constructKG(10.0)
+        assertEquals(108, graph.size)
+        assertEquals(Triple("http://ex.com/A", "http://ex.com/r1", "http://ex.com/A"), graph[0])
+    }
+
+    @org.junit.Test
     fun testSaveVectors() {
         val transE = TransE(ClassLoader.getSystemResource("params0.properties").path)
         val entities = listOf("A", "B", "C", "D")
@@ -82,7 +109,7 @@ class TransETest {
          * TAIL の予測
          */
         var predict = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
-        assertEquals(5, predict.size)
+        assertEquals(6, predict.size)
 //        assertEquals("http://ex.com/C", predict.toList()[0].first)
         /**
          * RELATIONの予測
@@ -90,7 +117,7 @@ class TransETest {
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "relation", exp.score)
         assertEquals(3, predict.size)
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "head", exp.score)
-        assertEquals(5, predict.size)
+        assertEquals(6, predict.size)
     }
 
     @org.junit.Test
