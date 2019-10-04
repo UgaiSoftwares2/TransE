@@ -128,7 +128,7 @@ class EvaluaterTest {
         println(evaluater.evalTail(csv.triples, transE))
     }
 
-    @org.junit.Test
+    // @org.junit.Test
     fun testTransETailTest() {
         val transE = TransE(ClassLoader.getSystemResource("eval.properties").path)
         transE.prepare(trainData.entities, trainData.relations, trainData.triples)
