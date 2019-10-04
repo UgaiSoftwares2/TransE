@@ -80,8 +80,8 @@ class TransE : Embedding {
     }
 
     /**
-    * 3つ組がナレッジグラフに含まれていそうかどうか予測する
-    */
+     * 3つ組がナレッジグラフに含まれていそうかどうか予測する
+     */
     override fun classify(head: String, relation: String, tail: String, score: Double): Boolean {
         val entityMap = getEntityNdMap()
         val relationMap = getRelationNdMap()
@@ -91,6 +91,36 @@ class TransE : Embedding {
         val distance = Transforms.euclideanDistance(vecT!!, vecH!!.add(vecR))
         logger.debug("Distance: $distance")
         return (distance < score)
+    }
+
+    /**
+     * scoreより近いものでナレッジグラフを作成する
+     */
+    fun constructKG(score: Double): List<Triple<String, String, String>> {
+        val ret: MutableList<Triple<String, String, String>> = mutableListOf()
+        val entityMap = getEntityNdMap()
+        val relationMap = getRelationNdMap()
+        runBlocking {
+            entityMap.forEach {
+                launch(Dispatchers.Default) {
+                    val vecH = it.value
+                    for (rel in relationMap) {
+                        val vecR = rel.value
+                        for (tail in entityMap) {
+                            val vecT = tail.value
+                            val distance = Transforms.euclideanDistance(vecT!!, vecH!!.add(vecR))
+                            if (distance < score) {
+                                logger.debug("Distance: $distance")
+                                synchronized(ret) {
+                                    ret.add(Triple(it.key, rel.key, tail.key))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return (ret)
     }
 
     /**
