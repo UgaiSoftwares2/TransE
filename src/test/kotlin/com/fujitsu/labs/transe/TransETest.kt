@@ -63,7 +63,7 @@ class TransETest {
         file.delete()
         val predict = newTransE.predictTail0("A", "r2")
         println("transE.predictTail0(\"A\", \"r2\") : ${predict}")
-        assertEquals(3, predict.size)
+        assertEquals(4, predict.size)
         assertEquals("D", predict.toList()[0].first)
         assertEquals(1, transE.predictTail("A", "r2", 0.1).size)
         assertEquals(4, transE.predictTail("A", "r1", 2.0).size)
@@ -106,7 +106,7 @@ class TransETest {
          * TAIL の予測
          */
         var predict = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
-        assertEquals(5, predict.size)
+        assertEquals(6, predict.size)
         println(predict)
 //        assertEquals("http://ex.com/C", predict.toList()[0].first)
         /**
@@ -140,7 +140,7 @@ class TransETest {
          * TAIL の予測
          */
         var predict = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
-        assertEquals(3, predict.size)
+        assertEquals(6, predict.size)
 //        assertEquals("http://ex.com/D", predict.toList()[0].first)
         /**
          * RELATIONの予測
@@ -152,7 +152,7 @@ class TransETest {
          * HEADの予測
          */
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "head", exp.score)
-        assertEquals(3, predict.size)
+        assertEquals(6, predict.size)
         assertEquals("http://ex.com/C", predict.toList()[0].first)
     }
 
