@@ -1,8 +1,8 @@
 package com.fujitsu.labs.transe
 
+import java.io.StringWriter
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Assert.assertTrue
-import java.io.StringWriter
 
 class LoadCSVTest {
     @org.junit.Test
@@ -51,7 +51,7 @@ class LoadCSVTest {
         println(testData.relations.size)
         testData.entities.forEach {
             val ok = trainData.entities.contains(it)
-            if (!ok) println("${it} : ${ok}")
+            if (!ok) println("$it : $ok")
         }
     }
 }

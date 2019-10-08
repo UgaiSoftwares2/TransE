@@ -5,12 +5,12 @@
  */
 package com.fujitsu.labs.transe
 
+import kotlin.system.measureTimeMillis
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
 import org.nd4j.linalg.ops.transforms.Transforms
-import kotlin.system.measureTimeMillis
 
 /**
  * TransEを用いた学習、予測を行うクラス.

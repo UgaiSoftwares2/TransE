@@ -1,21 +1,21 @@
 package com.fujitsu.labs.transe.example
 
-import com.fujitsu.labs.transe.TransE
-import com.fujitsu.labs.transe.TransR
-import com.fujitsu.labs.transe.LoadRDF
+import com.fujitsu.labs.transe.Embedding
+import com.fujitsu.labs.transe.ExtendedModel
 import com.fujitsu.labs.transe.LoadCSV
 import com.fujitsu.labs.transe.LoadQuery
-import com.fujitsu.labs.transe.ExtendedModel
-import com.fujitsu.labs.transe.Embedding
+import com.fujitsu.labs.transe.LoadRDF
+import com.fujitsu.labs.transe.TransE
+import com.fujitsu.labs.transe.TransR
+import kotlin.system.exitProcess
+import kotlin.system.measureTimeMillis
+import mu.KotlinLogging
+import org.apache.commons.cli.DefaultParser
+import org.apache.commons.cli.HelpFormatter
+import org.apache.commons.cli.Options
 import org.apache.jena.query.QueryExecutionFactory
 import org.apache.jena.query.QueryFactory
 import org.apache.jena.query.ResultSetFormatter
-import mu.KotlinLogging
-import org.apache.commons.cli.HelpFormatter
-import org.apache.commons.cli.Options
-import org.apache.commons.cli.DefaultParser
-import kotlin.system.exitProcess
-import kotlin.system.measureTimeMillis
 
 private val logger = KotlinLogging.logger {}
 
