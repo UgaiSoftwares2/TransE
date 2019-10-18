@@ -1,5 +1,13 @@
 package com.fujitsu.labs.transe
 
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.InputStream
+import java.io.ObjectInputStream
+import java.io.ObjectOutputStream
+import java.util.Properties
+import java.util.SplittableRandom
+import java.util.concurrent.ThreadLocalRandom
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -8,15 +16,6 @@ import org.nd4j.linalg.api.ndarray.INDArray
 import org.nd4j.linalg.factory.Nd4j
 import org.nd4j.linalg.ops.transforms.Transforms
 import smile.neighbor.KDTree
-import smile.neighbor.LSH
-import java.io.FileInputStream
-import java.io.FileOutputStream
-import java.io.ObjectInputStream
-import java.io.ObjectOutputStream
-import java.io.InputStream
-import java.util.Properties
-import java.util.concurrent.ThreadLocalRandom
-import java.util.SplittableRandom
 
 abstract class Embedding {
 
@@ -79,7 +78,6 @@ abstract class Embedding {
             }
         }
         return entityTree0!!
-
     }
 
     fun arrayAdd(d1: DoubleArray, d2: DoubleArray): DoubleArray {
@@ -97,7 +95,6 @@ abstract class Embedding {
         }
         return ret
     }
-
 
     fun getEntityNdMap(): Map<String, INDArray> {
         synchronized(entityNdMap0) {
@@ -250,7 +247,7 @@ abstract class Embedding {
         return Math.sqrt(ret)
     }
 
-    open protected fun norm(a: DoubleArray) {
+    protected open fun norm(a: DoubleArray) {
         val x = vecLen(a)
         if (x > 1)
             for (ii in a.indices)

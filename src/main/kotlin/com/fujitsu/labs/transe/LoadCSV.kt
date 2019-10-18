@@ -5,8 +5,8 @@ import com.opencsv.CSVReaderBuilder
 import java.io.BufferedReader
 import java.io.FileReader
 import mu.KotlinLogging
-import org.apache.jena.rdf.model.ModelFactory
 import org.apache.jena.rdf.model.Model
+import org.apache.jena.rdf.model.ModelFactory
 
 /**
  * CSVからグラフデータを読み込む.
