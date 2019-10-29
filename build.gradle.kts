@@ -34,7 +34,7 @@ dependencies {
   testCompile("org.assertj:assertj-core:3.13.2")
   testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.2.0")
   providedCompile("javax:javaee-api:7.0")
-  ktlintCfg("com.pinterest:ktlint:0.34.2")
+  ktlintCfg("com.pinterest:ktlint:0.35.0")
 //  detektPlugins("io.gitlab.arturbosch.detekt:detekt-formatting:1.0.0-RC13")
 }
 
@@ -42,8 +42,8 @@ plugins {
   kotlin("jvm") version "1.3.50"
   application
   java
-  id("org.jetbrains.dokka") version "0.9.18"
-  id("io.gitlab.arturbosch.detekt") version "1.0.1"
+  id("org.jetbrains.dokka") version "0.10.0"
+  id("io.gitlab.arturbosch.detekt") version "1.1.1"
   id("com.github.sherter.google-java-format") version "0.8"
   id("com.github.johnrengelman.shadow") version "5.1.0"
 //  checkstyle
@@ -89,15 +89,19 @@ val ktlintFormat by tasks.creating(JavaExec::class) {
 
 val dokka by tasks.getting(org.jetbrains.dokka.gradle.DokkaTask::class) {
   outputDirectory = "$buildDir/javadoc"
-  jdkVersion = 8
-  noStdlibLink = true
+  configuration {
+    jdkVersion = 8
+    noStdlibLink = true
+  }
 }
 
 val dokkaJavaDoc by tasks.creating(org.jetbrains.dokka.gradle.DokkaTask::class) {
   outputFormat = "javadoc"
   outputDirectory = "$buildDir/javadoc"
-  jdkVersion = 8
-  noStdlibLink = true
+  configuration {
+    jdkVersion = 8
+    noStdlibLink = true
+  }
 }
 
 val detekt by tasks.getting(io.gitlab.arturbosch.detekt.Detekt::class) {
