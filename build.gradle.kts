@@ -136,7 +136,8 @@ tasks.jacocoTestReport {
 tasks.withType<JacocoReport> {
   dependsOn("test")
   executionData(tasks.withType<Test>())
-  setClassDirectories(files(listOf("build/classes/kotlin/main")))
+//  setClassDirectories(files(listOf("build/classes/kotlin/main")))
+  classDirectories.setFrom(files(listOf("build/classes/kotlin/main")))
   //  sourceDirectories = files(listOf("src/main/java", "src/main/kotlin"))
 }
 
