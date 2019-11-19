@@ -11,7 +11,7 @@ val ktlintCfg by configurations.creating
 
 dependencies {
   compile(kotlin("stdlib-jdk8"))
-  compile("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.2.2")
+  compile("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.3.2")
 //  compile("org.nd4j:nd4j-cuda-10.1-platform:1.0.0-beta4")
 //  compile("org.nd4j:nd4j-api:1.0.0-beta4")
   compile("org.nd4j:nd4j-native-platform:0.9.1")
@@ -39,7 +39,7 @@ dependencies {
 }
 
 plugins {
-  kotlin("jvm") version "1.3.50"
+  kotlin("jvm") version "1.3.60"
   application
   java
   id("org.jetbrains.dokka") version "0.10.0"
