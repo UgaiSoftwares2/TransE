@@ -10,30 +10,30 @@ repositories {
 val ktlintCfg by configurations.creating
 
 dependencies {
-  compile(kotlin("stdlib-jdk8"))
-  compile("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.3.2")
+  implementation(kotlin("stdlib-jdk8"))
+  implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.3.2")
 //  compile("org.nd4j:nd4j-cuda-10.1-platform:1.0.0-beta4")
 //  compile("org.nd4j:nd4j-api:1.0.0-beta4")
-  compile("org.nd4j:nd4j-native-platform:0.9.1")
-  compile("com.github.haifengl:smile-core:1.5.3")
-  compile("com.opencsv:opencsv:5.0")
-  compile("org.apache.jena:jena-core:3.13.1")
-  compile("org.apache.jena:jena-arq:3.13.1")
-  compile("io.github.microutils:kotlin-logging:1.7.7")
-  compile("org.slf4j:slf4j-api:1.7.29")
-  compile("org.slf4j:slf4j-log4j12:1.7.29")
-  compile("org.glassfish.jersey.containers:jersey-container-servlet:2.29.1")
-  compile("org.glassfish.jersey.media:jersey-media-json-jackson:2.29.1")
-  compile("org.glassfish.jersey.inject:jersey-hk2:2.29.1")
-  compile("org.glassfish.jersey.media:jersey-media-multipart:2.29.1")
-  compile("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.10.1")
-  compile("io.swagger.core.v3:swagger-jaxrs2:2.0.10")
-  compile("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.0.10")
-  testCompile("com.github.haifengl:smile-core:1.5.3")
-  testCompile("junit:junit:4.12")
-  testCompile("org.assertj:assertj-core:3.14.0")
+  implementation("org.nd4j:nd4j-native-platform:0.9.1")
+  implementation("com.github.haifengl:smile-core:1.5.3")
+  implementation("com.opencsv:opencsv:5.0")
+  implementation("org.apache.jena:jena-core:3.13.1")
+  implementation("org.apache.jena:jena-arq:3.13.1")
+  implementation("io.github.microutils:kotlin-logging:1.7.7")
+  implementation("org.slf4j:slf4j-api:1.7.29")
+  implementation("org.slf4j:slf4j-log4j12:1.7.29")
+  implementation("org.glassfish.jersey.containers:jersey-container-servlet:2.29.1")
+  implementation("org.glassfish.jersey.media:jersey-media-json-jackson:2.29.1")
+  implementation("org.glassfish.jersey.inject:jersey-hk2:2.29.1")
+  implementation("org.glassfish.jersey.media:jersey-media-multipart:2.29.1")
+  implementation("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.10.1")
+  implementation("io.swagger.core.v3:swagger-jaxrs2:2.0.10")
+  implementation("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.0.10")
+  testImplementation("com.github.haifengl:smile-core:1.5.3")
+  testImplementation("junit:junit:4.12")
+  testImplementation("org.assertj:assertj-core:3.14.0")
   testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.2.0")
-  providedCompile("javax:javaee-api:7.0")
+  compileOnly("javax:javaee-api:7.0")
   ktlintCfg("com.pinterest:ktlint:0.35.0")
 }
 
@@ -44,7 +44,7 @@ plugins {
   id("org.jetbrains.dokka") version "0.10.0"
   id("io.gitlab.arturbosch.detekt") version "1.1.1"
   id("com.github.sherter.google-java-format") version "0.8"
-  id("com.github.johnrengelman.shadow") version "5.1.0"
+  id("com.github.johnrengelman.shadow") version "5.2.0"
 //  checkstyle
   war
   id("org.gretty") version "2.3.1"
