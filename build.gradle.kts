@@ -43,8 +43,8 @@ plugins {
   kotlin("jvm") version "1.3.61"
   application
   java
-  id("org.jetbrains.dokka") version "0.10.0"
-  id("io.gitlab.arturbosch.detekt") version "1.4.0"
+  id("org.jetbrains.dokka") version "0.10.1"
+  id("io.gitlab.arturbosch.detekt") version "1.5.1"
   id("com.github.sherter.google-java-format") version "0.8"
   id("com.github.johnrengelman.shadow") version "5.2.0"
 //  checkstyle
