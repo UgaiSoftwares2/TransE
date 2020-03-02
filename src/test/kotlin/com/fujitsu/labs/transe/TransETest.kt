@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import smile.clustering.HierarchicalClustering
 import smile.clustering.KMeans
 import smile.clustering.linkage.UPGMALinkage
-import smile.math.Math
+import smile.math.distance.EuclideanDistance
 
 class TransETest {
 
@@ -199,6 +199,20 @@ class TransETest {
     }
 
     @org.junit.Test
+    fun clusterTest0() {
+        val file = ClassLoader.getSystemResource("graph.csv").path
+        val csv = LoadCSV(file)
+        val transE = TransE(ClassLoader.getSystemResource("params1.properties").path)
+        transE.prepare(csv.entities, csv.relations, csv.triples).run()
+        val cluster = transE.getCluster(3)
+        println(cluster.centroids.size)
+        assertEquals(cluster.y[0], cluster.predict(transE.entityVec[0]))
+        val mm = transE.getNearestNeighbour(cluster.centroids[0], 5)
+        println("${mm[0].value}=${mm[0].distance}")
+        println("${mm[4].value}=${mm[4].distance}")
+    }
+
+    @org.junit.Test
     fun clusterTest() {
         val transE = TransE()
         val entities = listOf("A", "B", "C", "D")
@@ -208,8 +222,8 @@ class TransETest {
         val triples = listOf(Triple("A", "B", "r1"), Triple("A", "C", "r1"), Triple("A", "D", "r2"))
         assertEquals(3, triples.size)
         transE.prepare(entities, relations, triples).run()
-        val kMeans = KMeans(transE.entityVec, 2)
-        val cluster = kMeans.clusterLabel
+        val kMeans = KMeans.fit(transE.entityVec, 2)
+        val cluster = kMeans.y
         println(cluster.size)
         for (i in cluster.indices) {
             println("${entities[i]}, $i, ${cluster[i]}")
@@ -229,10 +243,10 @@ class TransETest {
         val proximity: Array<DoubleArray?> = arrayOfNulls(entities.size)
         for (i in 0 until entities.size) {
             proximity[i] = DoubleArray(i + 1)
-            for (j in 0 until i) proximity[i]!![j] = Math.distance(transE.entityVec[i], transE.entityVec[j])
+            for (j in 0 until i) proximity[i]!![j] = EuclideanDistance().d(transE.entityVec[i], transE.entityVec[j])
         }
         val linkage = UPGMALinkage(proximity)
-        val hc = HierarchicalClustering(linkage)
+        val hc = HierarchicalClustering.fit(linkage)
         val y = hc.partition(3)
 
         println(y.size)

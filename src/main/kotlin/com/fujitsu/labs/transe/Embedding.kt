@@ -16,6 +16,7 @@ import org.nd4j.linalg.api.ndarray.INDArray
 import org.nd4j.linalg.factory.Nd4j
 import org.nd4j.linalg.ops.transforms.Transforms
 import smile.clustering.KMeans
+import smile.math.distance.EuclideanDistance
 import smile.neighbor.KDTree
 import smile.neighbor.Neighbor
 
@@ -42,8 +43,8 @@ abstract class Embedding {
     var entityVec: Array<DoubleArray> = arrayOf()
     protected var relationNum: Int = 0
     protected var entityNum: Int = 0
-    val relation2id: MutableMap<String, Int> = mutableMapOf()
-    val entity2id: MutableMap<String, Int> = mutableMapOf()
+    var relation2id: MutableMap<String, Int> = mutableMapOf()
+    var entity2id: MutableMap<String, Int> = mutableMapOf()
     protected val entity2num: MutableMap<Int, Int> = mutableMapOf()
 
     protected val ok: MutableSet<Triple<Int, Int, Int>> = mutableSetOf()
@@ -52,11 +53,11 @@ abstract class Embedding {
     protected val fbL: MutableList<Int> = mutableListOf()
     protected val fbR: MutableList<Int> = mutableListOf()
 
-    var entityNdMap0: Map<String, INDArray> = mapOf()
-    var relationNdMap0: Map<String, INDArray> = mapOf()
     private val srandom = SplittableRandom(System.currentTimeMillis())
     var entities: List<String>? = null
     var relations: List<String>? = null
+
+    protected val euc = EuclideanDistance()
 
     protected var relationTree0: KDTree<String>? = null
 
@@ -97,20 +98,6 @@ abstract class Embedding {
             ret[i] = d1[i] - d2[i]
         }
         return ret
-    }
-
-    fun getEntityNdMap(): Map<String, INDArray> {
-        if (entityNdMap0.isEmpty()) {
-            entityNdMap0 = id2entity.asIterable().associate { it.value to Nd4j.create(entityVec[it.key]) }.toMap()
-        }
-        return entityNdMap0
-    }
-
-    fun getRelationNdMap(): Map<String, INDArray> {
-        if (relationNdMap0.isEmpty()) {
-            relationNdMap0 = id2relation.asIterable().associate { it.value to Nd4j.create(relationVec[it.key]) }.toMap()
-        }
-        return relationNdMap0
     }
 
     /**
@@ -176,14 +163,13 @@ abstract class Embedding {
      */
     fun getNeighbours(node: String, score: Double): Map<String, Double> {
         val map: MutableMap<String, Double> = mutableMapOf()
-        val vecC = getEntityNdMap()[node]!!
-        val entityMap = getEntityNdMap()
+        val vecC = entityVec[entity2id[node]!!]
         runBlocking {
-            entityMap.forEach {
+            entityVec.forEachIndexed { index, value ->
                 launch(Dispatchers.Default) {
-                    val predict = Transforms.euclideanDistance(vecC, entityMap[it.key]!!)
+                    val predict = euc.d(vecC, value)
                     if (predict > score) {
-                        map[it.key] = predict
+                        map[id2entity[index]!!] = predict
                     }
                 }
             }
@@ -270,6 +256,8 @@ abstract class Embedding {
         oos.writeObject(relationVec)
         oos.writeObject(id2entity)
         oos.writeObject(id2relation)
+        oos.writeObject(entity2id)
+        oos.writeObject(relation2id)
         oos.close()
     }
 
@@ -293,6 +281,14 @@ abstract class Embedding {
         x = oos.readObject()
         when (x) {
             is MutableMap<*, *> -> id2relation = x as MutableMap<Int, String>
+        }
+        x = oos.readObject()
+        when (x) {
+            is MutableMap<*, *> -> entity2id = x as MutableMap<String, Int>
+        }
+        x = oos.readObject()
+        when (x) {
+            is MutableMap<*, *> -> relation2id = x as MutableMap<String, Int>
         }
         oos.close()
     }

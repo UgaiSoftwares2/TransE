@@ -27,6 +27,8 @@ class TransR : Embedding {
     private var a: Array<Array<DoubleArray>> = arrayOf()
     private var aTmp: Array<Array<DoubleArray>> = arrayOf()
     private var m: Int = 0
+    private var entityNdMap0: Map<String, INDArray> = mapOf()
+    private var relationNdMap0: Map<String, INDArray> = mapOf()
 
     constructor(fileName: String) : super(fileName) {
         m = n
@@ -34,6 +36,20 @@ class TransR : Embedding {
 
     constructor() : super() {
         m = n
+    }
+
+    fun getEntityNdMap(): Map<String, INDArray> {
+        if (entityNdMap0.isEmpty()) {
+            entityNdMap0 = id2entity.asIterable().associate { it.value to Nd4j.create(entityVec[it.key]) }.toMap()
+        }
+        return entityNdMap0
+    }
+
+    fun getRelationNdMap(): Map<String, INDArray> {
+        if (relationNdMap0.isEmpty()) {
+            relationNdMap0 = id2relation.asIterable().associate { it.value to Nd4j.create(relationVec[it.key]) }.toMap()
+        }
+        return relationNdMap0
     }
 
     private var relationMatrixMap: Map<String, INDArray> = mapOf()
