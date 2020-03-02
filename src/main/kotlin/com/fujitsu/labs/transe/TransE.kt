@@ -133,16 +133,16 @@ class TransE : Embedding {
         this.relations = relations
         runBlocking {
             launch(Dispatchers.Default) {
-                for (i in 0 until entities.size) {
-                    entity2id[entities[i]] = i
-                    id2entity[i] = entities[i]
+                entities.forEachIndexed { index, entity ->
+                    entity2id[entity] = index
+                    id2entity[index] = entity
                 }
                 entityNum = entities.size
             }
             launch(Dispatchers.Default) {
-                for (i in 0 until relations.size) {
-                    relation2id[relations[i]] = i
-                    id2relation[i] = relations[i]
+                relations.forEachIndexed { index, relation ->
+                    relation2id[relation] = index
+                    id2relation[index] = relation
                 }
                 relationNum = relations.size
             }
@@ -202,20 +202,20 @@ class TransE : Embedding {
             entityVec = Array(entityNum) { DoubleArray(n) }
             runBlocking {
                 launch(Dispatchers.Default) {
-                    for (i in 0 until relationNum) {
+                    relationVec.forEach {
                         for (ii in 0 until n) {
-                            relationVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
+                            it[ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
                         }
-                        norm(relationVec[i])
+                        norm(it)
                     }
                     logger.info { "Relations initialization is finished." }
                 }
                 launch(Dispatchers.Default) {
-                    for (i in 0 until entityNum) {
+                    entityVec.forEach {
                         for (ii in 0 until n) {
-                            entityVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
+                            it[ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
                         }
-                        norm(entityVec[i])
+                        norm(it)
                     }
                     logger.info { "Entities initialization is finished." }
                 }
