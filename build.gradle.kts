@@ -17,12 +17,12 @@ dependencies {
   compile("org.nd4j:nd4j-native-platform:0.9.1")
   compile("com.github.haifengl:smile-core:2.2.0")
   compile("com.github.haifengl:smile-math:2.2.0")
-  compile("com.opencsv:opencsv:4.6")
-  compile("org.apache.jena:jena-core:3.13.0")
-  compile("org.apache.jena:jena-arq:3.13.0")
-  compile("io.github.microutils:kotlin-logging:1.7.6")
-  compile("org.slf4j:slf4j-api:1.7.28")
-  compile("org.slf4j:slf4j-log4j12:1.7.28")
+  compile("com.opencsv:opencsv:5.1")
+  compile("org.apache.jena:jena-core:3.14.0")
+  compile("org.apache.jena:jena-arq:3.14.0")
+  compile("io.github.microutils:kotlin-logging:1.7.8")
+  compile("org.slf4j:slf4j-api:1.7.30")
+  compile("org.slf4j:slf4j-log4j12:1.7.30")
   compile("org.glassfish.jersey.containers:jersey-container-servlet:2.29.1")
   compile("org.glassfish.jersey.media:jersey-media-json-jackson:2.29.1")
   compile("org.glassfish.jersey.inject:jersey-hk2:2.29.1")
@@ -39,13 +39,13 @@ dependencies {
 }
 
 plugins {
-  kotlin("jvm") version "1.3.50"
+  kotlin("jvm") version "1.3.61"
   application
   java
-  id("org.jetbrains.dokka") version "0.9.18"
-  id("io.gitlab.arturbosch.detekt") version "1.0.1"
+  id("org.jetbrains.dokka") version "0.10.0"
+  id("io.gitlab.arturbosch.detekt") version "1.4.0"
   id("com.github.sherter.google-java-format") version "0.8"
-  id("com.github.johnrengelman.shadow") version "5.1.0"
+  id("com.github.johnrengelman.shadow") version "5.2.0"
 //  checkstyle
   war
   id("org.gretty") version "2.3.1"
@@ -87,6 +87,7 @@ val ktlintFormat by tasks.creating(JavaExec::class) {
 }
 
 
+/*
 val dokka by tasks.getting(org.jetbrains.dokka.gradle.DokkaTask::class) {
   outputDirectory = "$buildDir/javadoc"
   jdkVersion = 8
@@ -104,6 +105,7 @@ val detekt by tasks.getting(io.gitlab.arturbosch.detekt.Detekt::class) {
   input = files("src/main/kotlin","src/test/kotlin")
   config = files(projectDir.resolve("detekt-config.yml"))
 }
+*/
 
 gretty {
   servletContainer = "jetty9.4"
@@ -122,6 +124,7 @@ jacoco {
   toolVersion = "0.8.4"
 }
 
+/*
 tasks.jacocoTestReport {
   reports {
     html.isEnabled = true
@@ -135,6 +138,7 @@ tasks.withType<JacocoReport> {
   setClassDirectories(files(listOf("build/classes/kotlin/main")))
   //  sourceDirectories = files(listOf("src/main/java", "src/main/kotlin"))
 }
+*/
 
 val compileKotlin: org.jetbrains.kotlin.gradle.tasks.KotlinCompile by tasks
 compileKotlin.kotlinOptions.jvmTarget = "1.8"
