@@ -210,6 +210,21 @@ class TransE : Embedding {
                     }
                     logger.info { "Relations initialization is finished." }
                 }
+                val forloop : Int = entityNum / 5000
+                for( i in 0 until forloop+1) {
+                    launch(Dispatchers.Default) {
+                        for (j in i * 5000 until i * 5000 - 1) {
+                            if (j >= entityNum) break
+                            val eV = entityVec[j]
+                            for (ii in 0 until n) {
+                                eV[ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
+                            }
+                            norm(eV)
+                        }
+                        logger.info { "Init($i)" }
+                    }
+                }
+                /*
                 launch(Dispatchers.Default) {
                     entityVec.forEach {
                         for (ii in 0 until n) {
@@ -219,6 +234,7 @@ class TransE : Embedding {
                     }
                     logger.info { "Entities initialization is finished." }
                 }
+                 */
             }
         }
         logger.info("End Initializing (${timeElapsed}ms)")
