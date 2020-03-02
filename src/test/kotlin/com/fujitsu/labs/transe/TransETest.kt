@@ -233,7 +233,7 @@ class TransETest {
         }
         val linkage = UPGMALinkage(proximity)
         val hc = HierarchicalClustering(linkage)
-        val y = hc.partition(2)
+        val y = hc.partition(3)
 
         println(y.size)
         for (i in y.indices) {

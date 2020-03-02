@@ -15,7 +15,9 @@ import mu.KotlinLogging
 import org.nd4j.linalg.api.ndarray.INDArray
 import org.nd4j.linalg.factory.Nd4j
 import org.nd4j.linalg.ops.transforms.Transforms
+import smile.clustering.KMeans
 import smile.neighbor.KDTree
+import smile.neighbor.Neighbor
 
 abstract class Embedding {
 
@@ -57,25 +59,26 @@ abstract class Embedding {
     var relations: List<String>? = null
 
     protected var relationTree0: KDTree<String>? = null
-    protected val lockR = Any()
 
     open fun getRelationTree(): KDTree<String> {
-        synchronized(lockR) {
-            if (relationTree0 == null) {
-                relationTree0 = KDTree(relationVec, relations!!.toTypedArray())
-            }
+        if (relationTree0 == null) {
+            relationTree0 = KDTree(relationVec, relations?.toTypedArray())
         }
         return relationTree0!!
     }
 
-    private var entityTree0: KDTree<String>? = null
-    private val lock0 = Any()
+    fun getCluster(n: Int = 5): KMeans {
+        return KMeans.fit(entityVec, n)
+    }
 
+    fun getNearestNeighbour(predictVec: DoubleArray, topn: Int = 5): Array<Neighbor<DoubleArray, String>> {
+        return getEntityTree().knn(predictVec, topn).reversedArray()
+    }
+
+    private var entityTree0: KDTree<String>? = null
     fun getEntityTree(): KDTree<String> {
-        synchronized(lock0) {
-            if (entityTree0 == null) {
-                entityTree0 = KDTree(entityVec, entities!!.toTypedArray())
-            }
+        if (entityTree0 == null) {
+            entityTree0 = KDTree(entityVec, entities?.toTypedArray())
         }
         return entityTree0!!
     }
@@ -97,19 +100,15 @@ abstract class Embedding {
     }
 
     fun getEntityNdMap(): Map<String, INDArray> {
-        synchronized(entityNdMap0) {
-            if (entityNdMap0.isEmpty()) {
-                entityNdMap0 = id2entity.asIterable().associate { it.value to Nd4j.create(entityVec[it.key]) }.toMap()
-            }
+        if (entityNdMap0.isEmpty()) {
+            entityNdMap0 = id2entity.asIterable().associate { it.value to Nd4j.create(entityVec[it.key]) }.toMap()
         }
         return entityNdMap0
     }
 
     fun getRelationNdMap(): Map<String, INDArray> {
-        synchronized(relationNdMap0) {
-            if (relationNdMap0.isEmpty()) {
-                relationNdMap0 = id2relation.asIterable().associate { it.value to Nd4j.create(relationVec[it.key]) }.toMap()
-            }
+        if (relationNdMap0.isEmpty()) {
+            relationNdMap0 = id2relation.asIterable().associate { it.value to Nd4j.create(relationVec[it.key]) }.toMap()
         }
         return relationNdMap0
     }
@@ -184,9 +183,7 @@ abstract class Embedding {
                 launch(Dispatchers.Default) {
                     val predict = Transforms.euclideanDistance(vecC, entityMap[it.key]!!)
                     if (predict > score) {
-                        synchronized(map) {
-                            map[it.key] = predict
-                        }
+                        map[it.key] = predict
                     }
                 }
             }

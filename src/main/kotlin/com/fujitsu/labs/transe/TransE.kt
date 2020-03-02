@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
 import org.nd4j.linalg.ops.transforms.Transforms
+import smile.math.distance.EuclideanDistance
 
 /**
  * TransEを用いた学習、予測を行うクラス.
@@ -27,6 +28,7 @@ class TransE : Embedding {
 
     private var relationTmp: Array<DoubleArray> = arrayOf()
     private var entityTmp: Array<DoubleArray> = arrayOf()
+    private val euc = EuclideanDistance()
 
     constructor(fileName: String) : super(fileName)
     constructor() : super()
@@ -35,20 +37,15 @@ class TransE : Embedding {
      * ヘッドとテールからリレーションを予測するメソッド.
      */
     override fun predictRelation0(head: String, tail: String): Map<String, Double> {
-        val entityMap = getEntityNdMap()
-        val relationMap = getRelationNdMap()
-        val vecA = entityMap[head]
-        val vecR1 = entityMap[tail]!!
-        //    val r = vecA + vecR1
-        val vecC = vecR1.sub(vecA)
+        val vecAA = entityVec[entity2id[head]!!]
+        val vecRR = entityVec[entity2id[tail]!!]
+        val vecCC = arraySub(vecRR, vecAA)
+        //    val r = Tail - Head
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
-            relationMap.forEach {
+            relationVec.forEachIndexed { index, value ->
                 launch(Dispatchers.Default) {
-                    val predict = Transforms.euclideanDistance(vecC, relationMap[it.key]!!)
-                    synchronized(map) {
-                        map[it.key] = predict
-                    }
+                    map[id2relation[index]!!] = euc.d(vecCC, value)
                 }
             }
         }
@@ -108,7 +105,7 @@ class TransE : Embedding {
                         val vecR = rel.value
                         for (tail in entityMap) {
                             val vecT = tail.value
-                            val distance = Transforms.euclideanDistance(vecT!!, vecH!!.add(vecR))
+                            val distance = Transforms.euclideanDistance(vecT, vecH.add(vecR))
                             if (distance < score) {
                                 logger.debug("Distance: $distance")
                                 synchronized(ret) {
@@ -227,6 +224,7 @@ class TransE : Embedding {
                         }
                         norm(relationVec[i])
                     }
+                    logger.info { "Relations initialization is finished." }
                 }
                 launch(Dispatchers.Default) {
                     for (i in 0 until entityNum) {
@@ -235,6 +233,7 @@ class TransE : Embedding {
                         }
                         norm(entityVec[i])
                     }
+                    logger.info { "Entities initialization is finished." }
                 }
             }
         }
