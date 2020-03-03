@@ -11,7 +11,7 @@ val ktlintCfg by configurations.creating
 
 dependencies {
   compile(kotlin("stdlib-jdk8"))
-  compile("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.2.2")
+  compile("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.3.3")
 //  compile("org.nd4j:nd4j-cuda-10.1-platform:1.0.0-beta4")
 //  compile("org.nd4j:nd4j-api:1.0.0-beta4")
   compile("org.nd4j:nd4j-native-platform:0.9.1")
@@ -28,8 +28,8 @@ dependencies {
   compile("org.glassfish.jersey.inject:jersey-hk2:2.29.1")
   compile("org.glassfish.jersey.media:jersey-media-multipart:2.29.1")
   compile("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.10.0")
-  compile("io.swagger.core.v3:swagger-jaxrs2:2.0.9")
-  compile("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.0.9")
+  compile("io.swagger.core.v3:swagger-jaxrs2:2.1.1")
+  compile("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.1.1")
   testCompile("junit:junit:4.12")
   testCompile("org.assertj:assertj-core:3.13.2")
   testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.2.0")
