@@ -211,9 +211,9 @@ class TransE : Embedding {
                     }
                     logger.info { "Relations initialization is finished." }
                 }
-                for( i in 0 until (entityNum/initbatch)+1) {
+                for (i in 0 until (entityNum / initbatch) + 1) {
                     launch(Dispatchers.Default) {
-                        for (j in i * initbatch until (i+1) * initbatch - 1) {
+                        for (j in i * initbatch until (i + 1) * initbatch - 1) {
                             if (j >= entityNum) break
                             val eV = entityVec[j]
                             for (ii in 0 until n) {

@@ -64,22 +64,33 @@ class TransR : Embedding {
      * ヘッドとリレーションからテールを予測するメソッド.
      */
     override fun predictTail0(head: String, relation: String): Map<String, Double> {
-        val entityMap = getEntityNdMap()
-        val relationMap = getRelationNdMap()
-        val erMatrix = getRelationMatrixMap()
+        val e1Vec = DoubleArray(m)
+        val relationId = relation2id[relation]!!
+        val entityId = entity2id[head]!!
+        val aRelationId = a[relationId]
+        for (ii in 0 until m) {
+            for (jj in 0 until n) {
+                e1Vec[ii] += aRelationId[jj][ii] * entityVec[entityId][jj]
+            }
+        }
+        val vecC = arrayAdd(e1Vec, relationVec[relationId])
 
-        val vecA = entityMap[head]!!
-        val vecR1 = relationMap[relation]!!
-        val rMatrix = erMatrix[relation]!!
         //    val r = a*vecA + vecR1
-        val vecC = vecA.mmul(rMatrix).add(vecR1)
+//        val vecC = vecA.mmul(rMatrix).add(vecR1)
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
-            entityMap.forEach {
+            entityVec.forEachIndexed { index, value ->
                 launch(Dispatchers.Default) {
-                    val predict = Transforms.euclideanDistance(vecC, entityMap[it.key]!!.mmul(rMatrix))
+                    val e2Vec = DoubleArray(m)
+                    val entityVecIndex = entityVec[index]
+                    for (ii in 0 until m) {
+                        for (jj in 0 until n) {
+                            e1Vec[ii] += aRelationId[jj][ii] * entityVecIndex[jj]
+                        }
+                    }
+                    val predict = euc.d(vecC, e2Vec)
                     synchronized(map) {
-                        map[it.key] = predict
+                        map[id2entity[index]!!] = predict
                     }
                 }
             }
@@ -118,6 +129,7 @@ class TransR : Embedding {
      * リレーションとテールからヘッドを予測するメソッド.
      */
     override fun predictHead0(relation: String, tail: String): Map<String, Double> {
+
         val entityMap = getEntityNdMap()
         val relationMap = getRelationNdMap()
         val erMatrix = getRelationMatrixMap()
