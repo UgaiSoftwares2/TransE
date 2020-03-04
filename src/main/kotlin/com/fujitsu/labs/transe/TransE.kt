@@ -27,7 +27,6 @@ class TransE : Embedding {
 
     private var relationTmp: Array<DoubleArray> = arrayOf()
     private var entityTmp: Array<DoubleArray> = arrayOf()
-    private val initbatch = 10000
 
     constructor(fileName: String) : super(fileName)
     constructor() : super()

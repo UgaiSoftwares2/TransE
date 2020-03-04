@@ -55,6 +55,7 @@ abstract class Embedding {
     var relations: List<String>? = null
 
     protected val euc = EuclideanDistance()
+    protected val initbatch = 10000
 
     protected var relationTree0: KDTree<String>? = null
 

@@ -265,28 +265,33 @@ class TransR : Embedding {
         a = Array(relationNum) { Array(n) { DoubleArray(m) } }
         runBlocking {
             launch(Dispatchers.Default) {
-                for (i in 0 until relationNum) {
-                    for (jj in 0 until n) {
+                a.forEach { matrix ->
+                    matrix.forEachIndexed { jj, array ->
                         for (ii in 0 until m) {
                             if (ii == jj)
-                                a[i][jj][ii] = 1.0
+                                array[ii] = 1.0
                             else
-                                a[i][jj][ii] = 0.0
+                                array[ii] = 0.0
                         }
                     }
                 }
             }
             launch(Dispatchers.Default) {
-                for (i in 0 until relationNum) {
+                relationVec.forEach {
                     for (ii in 0 until m)
-                        relationVec[i][ii] = randn(0.0, 1.0 / m.toDouble(), -1.0, 1.0)
+                        it[ii] = randn(0.0, 1.0 / m.toDouble(), -1.0, 1.0)
                 }
             }
-            launch(Dispatchers.Default) {
-                for (i in 0 until entityNum) {
-                    for (ii in 0 until n)
-                        entityVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
-                    norm(entityVec[i])
+            for (i in 0 until (entityNum / initbatch) + 1) {
+                launch(Dispatchers.Default) {
+                    for (j in i * initbatch until (i + 1) * initbatch - 1) {
+                        if (j >= entityNum) break
+                        val eV = entityVec[j]
+                        for (ii in 0 until n) {
+                            eV[ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
+                        }
+                        norm(eV)
+                    }
                 }
             }
         }
