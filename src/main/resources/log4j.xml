@@ -7,11 +7,15 @@
         </layout>
     </appender>
     <logger name="com">
-        <level value="info" />
+        <level value="debug" />
         <appender-ref ref="demo" />
     </logger>
     <logger name="org">
         <level value="error" />
+        <appender-ref ref="demo" />
+    </logger>
+    <logger name="kotlin">
+        <level value="info" />
         <appender-ref ref="demo" />
     </logger>
 </log4j:configuration>

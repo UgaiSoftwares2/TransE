@@ -4,9 +4,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
-import org.nd4j.linalg.api.ndarray.INDArray
-import org.nd4j.linalg.factory.Nd4j
-import org.nd4j.linalg.ops.transforms.Transforms
 
 /**
  * TransRを用いた学習、予測を行うクラス.
@@ -36,34 +33,36 @@ class TransR : Embedding {
         m = n
     }
 
-    private var relationMatrixMap: Map<String, INDArray> = mapOf()
-    fun getRelationMatrixMap(): Map<String, INDArray> {
-        if (relationMatrixMap.isEmpty()) {
-            relationMatrixMap = id2relation.asIterable().associate { it.value to Nd4j.create(a[it.key]) }.toMap()
-        }
-        return relationMatrixMap
-    }
-
     /**
      * ヘッドとリレーションからテールを予測するメソッド.
      */
     override fun predictTail0(head: String, relation: String): Map<String, Double> {
-        val entityMap = getEntityNdMap()
-        val relationMap = getRelationNdMap()
-        val erMatrix = getRelationMatrixMap()
+        val e1Vec = DoubleArray(m)
+        val relationId = relation2id[relation]!!
+        val aRelationId = a[relationId]
+        val headVec = entityVec[entity2id[head]!!]
+        for (ii in 0 until m) {
+            for (jj in 0 until n) {
+                e1Vec[ii] += aRelationId[jj][ii] * headVec[jj]
+            }
+        }
+        val vecC = arrayAdd(e1Vec, relationVec[relationId])
 
-        val vecA = entityMap[head]!!
-        val vecR1 = relationMap[relation]!!
-        val rMatrix = erMatrix[relation]!!
         //    val r = a*vecA + vecR1
-        val vecC = vecA.mmul(rMatrix).add(vecR1)
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
-            entityMap.forEach {
+            entityVec.forEachIndexed { index, value ->
                 launch(Dispatchers.Default) {
-                    val predict = Transforms.euclideanDistance(vecC, entityMap[it.key]!!.mmul(rMatrix))
+                    val e2Vec = DoubleArray(m)
+                    val entityVecIndex = value
+                    for (ii in 0 until m) {
+                        for (jj in 0 until n) {
+                            e2Vec[ii] += aRelationId[jj][ii] * entityVecIndex[jj]
+                        }
+                    }
+                    val predict = euc.d(vecC, e2Vec)
                     synchronized(map) {
-                        map[it.key] = predict
+                        map[id2entity[index]!!] = predict
                     }
                 }
             }
@@ -77,20 +76,27 @@ class TransR : Embedding {
      * ヘッドとテールからリレーションを予測するメソッド.
      */
     override fun predictRelation0(head: String, tail: String): Map<String, Double> {
-        val entityMap = getEntityNdMap()
-        val relationMap = getRelationNdMap()
-        val erMatrix = getRelationMatrixMap()
-        val vecA = entityMap[head]!!
-        val vecR1 = entityMap[tail]!!
-        //    val r = vecA + vecR1
-        val vecC = vecR1.sub(vecA)
+        val headVec = entityVec[entity2id[head]!!]
+        val tailVec = entityVec[entity2id[head]!!]
+
+        // R = T - H
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
-            relationMap.forEach {
+            relationVec.forEachIndexed { index, value ->
                 launch(Dispatchers.Default) {
-                    val predict = Transforms.euclideanDistance(vecC.mmul(erMatrix[it.key]), relationMap[it.key]!!)
+                    val e1Vec = DoubleArray(m)
+                    val e2Vec = DoubleArray(m)
+                    val relationVecIndex = value
+                    val aRelationId = a[index]
+                    for (ii in 0 until m) {
+                        for (jj in 0 until n) {
+                            e1Vec[ii] += aRelationId[jj][ii] * headVec[jj]
+                            e2Vec[ii] += aRelationId[jj][ii] * tailVec[jj]
+                        }
+                    }
+                    val predict = euc.d(arraySub(e2Vec, e1Vec), relationVecIndex)
                     synchronized(map) {
-                        map[it.key] = predict
+                        map[id2relation[index]!!] = predict
                     }
                 }
             }
@@ -102,25 +108,38 @@ class TransR : Embedding {
      * リレーションとテールからヘッドを予測するメソッド.
      */
     override fun predictHead0(relation: String, tail: String): Map<String, Double> {
-        val entityMap = getEntityNdMap()
-        val relationMap = getRelationNdMap()
-        val erMatrix = getRelationMatrixMap()
-        val vecA = relationMap[relation]!!
-        val vecR1 = entityMap[tail]!!
-        val rMatrix = erMatrix[relation]!!
-        //    val r = vecA + vecR1
-        val vecC = vecR1.mmul(rMatrix).sub(vecA)
+        val e1Vec = DoubleArray(m)
+        val relationId = relation2id[relation]!!
+        val aRelationId = a[relationId]
+        val headVec = entityVec[entity2id[tail]!!]
+        for (ii in 0 until m) {
+            for (jj in 0 until n) {
+                e1Vec[ii] += aRelationId[jj][ii] * headVec[jj]
+            }
+        }
+        val vecC = arraySub(e1Vec, relationVec[relationId])
+
+        //    H = a*T - R
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
-            entityMap.forEach {
+            entityVec.forEachIndexed { index, value ->
                 launch(Dispatchers.Default) {
-                    val predict = Transforms.euclideanDistance(vecC, entityMap[it.key]!!.mmul(rMatrix))
+                    val e2Vec = DoubleArray(m)
+                    val entityVecIndex = value
+                    for (ii in 0 until m) {
+                        for (jj in 0 until n) {
+                            e2Vec[ii] += aRelationId[jj][ii] * entityVecIndex[jj]
+                        }
+                    }
+                    val predict = euc.d(vecC, e2Vec)
                     synchronized(map) {
-                        map[it.key] = predict
+                        map[id2entity[index]!!] = predict
                     }
                 }
             }
         }
+        map.remove(tail)
+        map.remove(relation)
         return map.toList().sortedBy { it.second }.associate { it.first to it.second }.toMap()
     }
 
@@ -128,13 +147,19 @@ class TransR : Embedding {
      * 3つ組がナレッジグラフに含まれていそうかどうか予測する
      */
     override fun classify(head: String, relation: String, tail: String, score: Double): Boolean {
-        val entityMap = getEntityNdMap()
-        val relationMap = getRelationNdMap()
-        val vecH = entityMap[head]
-        val vecR = relationMap[relation]
-        val vecT = entityMap[tail]
-        val relationMatrix = getRelationMatrixMap()[relation]
-        return (vecT!!.distance2(vecH!!.mmul(relationMatrix).add(vecR)) < score)
+        val e1Vec = DoubleArray(m)
+        val e2Vec = DoubleArray(m)
+        val relationId = relation2id[relation]!!
+        val aRelationId = a[relationId]
+        val headVec = entityVec[entity2id[head]!!]
+        val tailVec = entityVec[entity2id[tail]!!]
+        for (ii in 0 until m) {
+            for (jj in 0 until n) {
+                e1Vec[ii] += aRelationId[jj][ii] * headVec[jj]
+                e2Vec[ii] += aRelationId[jj][ii] * tailVec[jj]
+            }
+        }
+        return (euc.d(e2Vec, arrayAdd(e1Vec, relationVec[relation2id[relation]!!]))<score)
     }
 
     override fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransR {

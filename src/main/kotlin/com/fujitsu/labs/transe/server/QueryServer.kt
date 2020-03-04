@@ -58,7 +58,7 @@ class QueryServer {
     private fun makeTripleList(query: List<List<String>>): List<Triple<String, String, String>> {
         val list: MutableList<Triple<String, String, String>> = mutableListOf()
         query.forEach {
-            list.add(Triple(it[0], it[1], it[2]))
+            list.add(Triple(it[0].trim(), it[1].trim(), it[2].trim()))
         }
         return list
     }

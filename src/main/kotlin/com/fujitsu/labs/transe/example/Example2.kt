@@ -40,8 +40,8 @@ fun main(args: Array<String>) {
     logger.info("End RDF Graph Loading...")
     val transE: Embedding = TransE()
     val readVector = ReadVector(cmds[0], cmds[1])
-    transE.entityNdMap0 = readVector.entityMap
-    transE.relationNdMap0 = readVector.relationMap
+//    transE.entityNdMap0 = readVector.entityMap
+//    transE.relationNdMap0 = readVector.relationMap
     logger.info("Query CSV Loading...")
     val queryObject = LoadQuery(cmds[3])
     val exps = queryObject.exps

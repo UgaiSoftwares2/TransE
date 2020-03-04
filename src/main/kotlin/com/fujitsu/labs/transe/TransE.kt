@@ -10,7 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
-import org.nd4j.linalg.ops.transforms.Transforms
+import smile.math.distance.EuclideanDistance
 
 /**
  * TransEを用いた学習、予測を行うクラス.
@@ -27,6 +27,7 @@ class TransE : Embedding {
 
     private var relationTmp: Array<DoubleArray> = arrayOf()
     private var entityTmp: Array<DoubleArray> = arrayOf()
+    private val initbatch = 10000
 
     constructor(fileName: String) : super(fileName)
     constructor() : super()
@@ -35,20 +36,15 @@ class TransE : Embedding {
      * ヘッドとテールからリレーションを予測するメソッド.
      */
     override fun predictRelation0(head: String, tail: String): Map<String, Double> {
-        val entityMap = getEntityNdMap()
-        val relationMap = getRelationNdMap()
-        val vecA = entityMap[head]
-        val vecR1 = entityMap[tail]!!
-        //    val r = vecA + vecR1
-        val vecC = vecR1.sub(vecA)
+        val vecAA = entityVec[entity2id[head]!!]
+        val vecRR = entityVec[entity2id[tail]!!]
+        val vecCC = arraySub(vecRR, vecAA)
+        //    val r = Tail - Head
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
-            relationMap.forEach {
+            relationVec.forEachIndexed { index, value ->
                 launch(Dispatchers.Default) {
-                    val predict = Transforms.euclideanDistance(vecC, relationMap[it.key]!!)
-                    synchronized(map) {
-                        map[it.key] = predict
-                    }
+                    map[id2relation[index]!!] = euc.d(vecCC, value)
                 }
             }
         }
@@ -59,20 +55,15 @@ class TransE : Embedding {
      * リレーションとテールからヘッドを予測するメソッド.
      */
     override fun predictHead0(relation: String, tail: String): Map<String, Double> {
-        val entityMap = getEntityNdMap()
-        val relationMap = getRelationNdMap()
-        val vecA = relationMap[relation]
-        val vecR1 = entityMap[tail]
-        //    val r = vecA + vecR1
-        val vecC = vecR1!!.sub(vecA)
+        val vecAA = relationVec[relation2id[relation]!!]
+        val vecRR = entityVec[entity2id[tail]!!]
+        val vecCC = arraySub(vecRR, vecAA)
+        //    val r = Tail - Head
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
-            entityMap.forEach {
+            entityVec.forEachIndexed { index, value ->
                 launch(Dispatchers.Default) {
-                    val predict = Transforms.euclideanDistance(vecC, entityMap[it.key]!!)
-                    synchronized(map) {
-                        map[it.key] = predict
-                    }
+                    map[id2entity[index]!!] = euc.d(vecCC, value)
                 }
             }
         }
@@ -83,12 +74,10 @@ class TransE : Embedding {
      * 3つ組がナレッジグラフに含まれていそうかどうか予測する
      */
     override fun classify(head: String, relation: String, tail: String, score: Double): Boolean {
-        val entityMap = getEntityNdMap()
-        val relationMap = getRelationNdMap()
-        val vecH = entityMap[head]
-        val vecR = relationMap[relation]
-        val vecT = entityMap[tail]
-        val distance = Transforms.euclideanDistance(vecT!!, vecH!!.add(vecR))
+        val vecH = entityVec[entity2id[head]!!]
+        val vecR = relationVec[relation2id[relation]!!]
+        val vecT = entityVec[entity2id[tail]!!]
+        val distance = euc.d(vecT, arrayAdd(vecH, vecR))
         logger.debug("Distance: $distance")
         return (distance < score)
     }
@@ -98,21 +87,16 @@ class TransE : Embedding {
      */
     fun constructKG(score: Double): List<Triple<String, String, String>> {
         val ret: MutableList<Triple<String, String, String>> = mutableListOf()
-        val entityMap = getEntityNdMap()
-        val relationMap = getRelationNdMap()
         runBlocking {
-            entityMap.forEach {
+            entityVec.forEachIndexed { indexH, vecH ->
                 launch(Dispatchers.Default) {
-                    val vecH = it.value
-                    for (rel in relationMap) {
-                        val vecR = rel.value
-                        for (tail in entityMap) {
-                            val vecT = tail.value
-                            val distance = Transforms.euclideanDistance(vecT!!, vecH!!.add(vecR))
+                    relationVec.forEachIndexed { indexR, vecR ->
+                        entityVec.forEachIndexed { indexT, vecT ->
+                            val distance = euc.d(vecT, arrayAdd(vecH, vecR))
                             if (distance < score) {
                                 logger.debug("Distance: $distance")
                                 synchronized(ret) {
-                                    ret.add(Triple(it.key, rel.key, tail.key))
+                                    ret.add(Triple(id2entity[indexH]!!, id2relation[indexR]!!, id2entity[indexT]!!))
                                 }
                             }
                         }
@@ -127,19 +111,17 @@ class TransE : Embedding {
      * ヘッドとリレーションからテールを予測するメソッド.
      */
     override fun predictTail0(head: String, relation: String): Map<String, Double> {
-        val entityMap = getEntityNdMap()
-        val relationMap = getRelationNdMap()
-        val vecA = entityMap[head]
-        val vecR1 = relationMap[relation]
+        val vecA = entityVec[entity2id[head]!!]
+        val vecR1 = relationVec[relation2id[relation]!!]
         //    val r = vecA + vecR1
-        val vecC = vecA!!.add(vecR1)
+        val vecC = arrayAdd(vecA, vecR1)
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
-            entityMap.forEach {
+            entityVec.forEachIndexed { index, value ->
                 launch(Dispatchers.Default) {
-                    val predict = Transforms.euclideanDistance(vecC, entityMap[it.key]!!)
+                    val predict = euc.d(vecC, value)
                     synchronized(map) {
-                        map[it.key] = predict
+                        map[id2entity[index]!!] = predict
                     }
                 }
             }
@@ -152,16 +134,16 @@ class TransE : Embedding {
         this.relations = relations
         runBlocking {
             launch(Dispatchers.Default) {
-                for (i in 0 until entities.size) {
-                    entity2id[entities[i]] = i
-                    id2entity[i] = entities[i]
+                entities.forEachIndexed { index, entity ->
+                    entity2id[entity] = index
+                    id2entity[index] = entity
                 }
                 entityNum = entities.size
             }
             launch(Dispatchers.Default) {
-                for (i in 0 until relations.size) {
-                    relation2id[relations[i]] = i
-                    id2relation[i] = relations[i]
+                relations.forEachIndexed { index, relation ->
+                    relation2id[relation] = index
+                    id2relation[index] = relation
                 }
                 relationNum = relations.size
             }
@@ -221,19 +203,24 @@ class TransE : Embedding {
             entityVec = Array(entityNum) { DoubleArray(n) }
             runBlocking {
                 launch(Dispatchers.Default) {
-                    for (i in 0 until relationNum) {
+                    relationVec.forEach {
                         for (ii in 0 until n) {
-                            relationVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
+                            it[ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
                         }
-                        norm(relationVec[i])
+                        norm(it)
                     }
+                    logger.info { "Relations initialization is finished." }
                 }
-                launch(Dispatchers.Default) {
-                    for (i in 0 until entityNum) {
-                        for (ii in 0 until n) {
-                            entityVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
+                for (i in 0 until (entityNum / initbatch) + 1) {
+                    launch(Dispatchers.Default) {
+                        for (j in i * initbatch until (i + 1) * initbatch - 1) {
+                            if (j >= entityNum) break
+                            val eV = entityVec[j]
+                            for (ii in 0 until n) {
+                                eV[ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
+                            }
+                            norm(eV)
                         }
-                        norm(entityVec[i])
                     }
                 }
             }
