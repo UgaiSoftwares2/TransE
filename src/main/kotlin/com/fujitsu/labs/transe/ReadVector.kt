@@ -5,8 +5,6 @@ import com.opencsv.CSVReaderBuilder
 import java.io.BufferedReader
 import java.io.FileReader
 import mu.KotlinLogging
-import org.nd4j.linalg.api.ndarray.INDArray
-import org.nd4j.linalg.factory.Nd4j
 
 /**
  * CSVからグラフデータを読み込む.
@@ -17,8 +15,6 @@ import org.nd4j.linalg.factory.Nd4j
  */
 class ReadVector(private val entityVector: String, private val relationVector: String, private val separator: Char = ',') {
     private val logger = KotlinLogging.logger {}
-    val entityMap: MutableMap<String, INDArray> = mutableMapOf()
-    val relationMap: MutableMap<String, INDArray> = mutableMapOf()
 
     init {
 
@@ -40,7 +36,6 @@ class ReadVector(private val entityVector: String, private val relationVector: S
             for (i in 1 until record.size) {
                 vec0[i - 1] = record[i].toDouble()
             }
-            entityMap[record[0]] = Nd4j.create(vec0)
             record = csvReader.readNext()
         }
 
@@ -58,7 +53,6 @@ class ReadVector(private val entityVector: String, private val relationVector: S
             for (i in 1 until record.size) {
                 vec0[i - 1] = record[i].toDouble()
             }
-            relationMap[record[0]] = Nd4j.create(vec0)
             record = csvReader.readNext()
         }
 
