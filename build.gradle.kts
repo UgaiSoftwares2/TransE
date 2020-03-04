@@ -1,10 +1,12 @@
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.gradle.jvm.tasks.Jar
+import io.gitlab.arturbosch.detekt.extensions.DetektExtension
 
 repositories {
   mavenCentral()
   maven(url="http://repo.spring.io/plugins-release/")
   maven(url="http://repo.spring.io/libs-milestone/")
+  maven(url="https://plugins.gradle.org/m2/")
 }
 
 val ktlintCfg by configurations.creating
@@ -30,25 +32,26 @@ dependencies {
   compile("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.10.0")
   compile("io.swagger.core.v3:swagger-jaxrs2:2.1.1")
   compile("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.1.1")
-  testCompile("junit:junit:4.12")
+  testCompile("junit:junit:4.13")
   testCompile("org.assertj:assertj-core:3.13.2")
   testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.2.0")
   providedCompile("javax:javaee-api:7.0")
-  ktlintCfg("com.pinterest:ktlint:0.34.2")
+  ktlintCfg("com.pinterest:ktlint:0.36.0")
 //  detektPlugins("io.gitlab.arturbosch.detekt:detekt-formatting:1.0.0-RC13")
 }
 
 plugins {
-  kotlin("jvm") version "1.3.61"
+  kotlin("jvm") version "1.3.70"
   application
   java
   id("org.jetbrains.dokka") version "0.10.0"
-  id("io.gitlab.arturbosch.detekt") version "1.4.0"
+  id("io.gitlab.arturbosch.detekt") version "1.5.1"
   id("com.github.sherter.google-java-format") version "0.8"
   id("com.github.johnrengelman.shadow") version "5.2.0"
 //  checkstyle
   war
-  id("org.gretty") version "2.3.1"
+//  id("org.gretty") version "2.3.1"
+  id("org.gretty") version "3.0.1"
   jacoco
 }
 
@@ -87,25 +90,27 @@ val ktlintFormat by tasks.creating(JavaExec::class) {
 }
 
 
-/*
 val dokka by tasks.getting(org.jetbrains.dokka.gradle.DokkaTask::class) {
   outputDirectory = "$buildDir/javadoc"
-  jdkVersion = 8
-  noStdlibLink = true
+  configuration {
+    jdkVersion = 8
+    noStdlibLink = true
+  }
 }
 
 val dokkaJavaDoc by tasks.creating(org.jetbrains.dokka.gradle.DokkaTask::class) {
   outputFormat = "javadoc"
   outputDirectory = "$buildDir/javadoc"
-  jdkVersion = 8
-  noStdlibLink = true
+  configuration {
+    jdkVersion = 8
+    noStdlibLink = true
+  }
 }
 
-val detekt by tasks.getting(io.gitlab.arturbosch.detekt.Detekt::class) {
+detekt {
   input = files("src/main/kotlin","src/test/kotlin")
-  config = files(projectDir.resolve("detekt-config.yml"))
+//  config = files(projectDir.resolve("detekt-config.yml"))
 }
-*/
 
 gretty {
   servletContainer = "jetty9.4"
@@ -124,7 +129,6 @@ jacoco {
   toolVersion = "0.8.4"
 }
 
-/*
 tasks.jacocoTestReport {
   reports {
     html.isEnabled = true
@@ -135,10 +139,10 @@ tasks.jacocoTestReport {
 tasks.withType<JacocoReport> {
   dependsOn("test")
   executionData(tasks.withType<Test>())
-  setClassDirectories(files(listOf("build/classes/kotlin/main")))
+  classDirectories.setFrom(files(listOf("build/classes/kotlin/main")))
+  // setClassDirectories(files(listOf("build/classes/kotlin/main")))
   //  sourceDirectories = files(listOf("src/main/java", "src/main/kotlin"))
 }
-*/
 
 val compileKotlin: org.jetbrains.kotlin.gradle.tasks.KotlinCompile by tasks
 compileKotlin.kotlinOptions.jvmTarget = "1.8"
