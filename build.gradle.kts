@@ -16,7 +16,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.3.3")
 //  compile("org.nd4j:nd4j-cuda-10.1-platform:1.0.0-beta4")
 //  compile("org.nd4j:nd4j-api:1.0.0-beta4")
-    implementation("org.nd4j:nd4j-native-platform:0.9.1")
+//    implementation("org.nd4j:nd4j-native-platform:0.9.1")
     implementation("com.github.haifengl:smile-core:2.2.0")
     implementation("com.github.haifengl:smile-math:2.2.0")
     implementation("com.opencsv:opencsv:5.1")
