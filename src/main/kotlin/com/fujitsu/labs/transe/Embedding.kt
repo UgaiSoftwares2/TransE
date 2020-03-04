@@ -169,7 +169,9 @@ abstract class Embedding {
                 launch(Dispatchers.Default) {
                     val predict = euc.d(vecC, value)
                     if (predict > score) {
-                        map[id2entity[index]!!] = predict
+                        synchronized(map) {
+                            map[id2entity[index]!!] = predict
+                        }
                     }
                 }
             }
