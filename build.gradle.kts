@@ -4,51 +4,53 @@ import io.gitlab.arturbosch.detekt.extensions.DetektExtension
 
 repositories {
   mavenCentral()
-  jcenter()
-//  maven(url="http://repo.spring.io/plugins-release/")
-//  maven(url="http://repo.spring.io/libs-milestone/")
+  maven(url="http://repo.spring.io/plugins-release/")
+  maven(url="http://repo.spring.io/libs-milestone/")
+  maven(url="https://plugins.gradle.org/m2/")
 }
 
 val ktlintCfg by configurations.creating
 
 dependencies {
-  implementation(kotlin("stdlib-jdk8"))
-  implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.3.2")
+  compile(kotlin("stdlib-jdk8"))
+  compile("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.3.3")
 //  compile("org.nd4j:nd4j-cuda-10.1-platform:1.0.0-beta4")
 //  compile("org.nd4j:nd4j-api:1.0.0-beta4")
-  implementation("org.nd4j:nd4j-native-platform:0.9.1")
-  implementation("com.github.haifengl:smile-core:1.5.3")
-  implementation("com.opencsv:opencsv:5.0")
-  implementation("org.apache.jena:jena-core:3.14.0")
-  implementation("org.apache.jena:jena-arq:3.14.0")
-  implementation("io.github.microutils:kotlin-logging:1.7.8")
-  implementation("org.slf4j:slf4j-api:1.7.30")
-  implementation("org.slf4j:slf4j-log4j12:1.7.30")
-  implementation("org.glassfish.jersey.containers:jersey-container-servlet:2.30")
-  implementation("org.glassfish.jersey.media:jersey-media-json-jackson:2.30")
-  implementation("org.glassfish.jersey.inject:jersey-hk2:2.30")
-  implementation("org.glassfish.jersey.media:jersey-media-multipart:2.30")
-  implementation("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.10.1")
-  implementation("io.swagger.core.v3:swagger-jaxrs2:2.1.1")
-  implementation("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.1.1")
-  testImplementation("com.github.haifengl:smile-core:1.5.3")
-  testImplementation("junit:junit:4.13")
-  testImplementation("org.assertj:assertj-core:3.14.0")
+  compile("org.nd4j:nd4j-native-platform:0.9.1")
+  compile("com.github.haifengl:smile-core:2.2.0")
+  compile("com.github.haifengl:smile-math:2.2.0")
+  compile("com.opencsv:opencsv:5.1")
+  compile("org.apache.jena:jena-core:3.14.0")
+  compile("org.apache.jena:jena-arq:3.14.0")
+  compile("io.github.microutils:kotlin-logging:1.7.8")
+  compile("org.slf4j:slf4j-api:1.7.30")
+  compile("org.slf4j:slf4j-log4j12:1.7.30")
+  compile("org.glassfish.jersey.containers:jersey-container-servlet:2.29.1")
+  compile("org.glassfish.jersey.media:jersey-media-json-jackson:2.29.1")
+  compile("org.glassfish.jersey.inject:jersey-hk2:2.29.1")
+  compile("org.glassfish.jersey.media:jersey-media-multipart:2.29.1")
+  compile("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.10.0")
+  compile("io.swagger.core.v3:swagger-jaxrs2:2.1.1")
+  compile("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.1.1")
+  testCompile("junit:junit:4.13")
+  testCompile("org.assertj:assertj-core:3.13.2")
   testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.2.0")
-  compileOnly("javax:javaee-api:7.0")
+  providedCompile("javax:javaee-api:7.0")
   ktlintCfg("com.pinterest:ktlint:0.36.0")
+//  detektPlugins("io.gitlab.arturbosch.detekt:detekt-formatting:1.0.0-RC13")
 }
 
 plugins {
-  kotlin("jvm") version "1.3.61"
+  kotlin("jvm") version "1.3.70"
   application
   java
-  id("org.jetbrains.dokka") version "0.10.1"
+  id("org.jetbrains.dokka") version "0.10.0"
   id("io.gitlab.arturbosch.detekt") version "1.5.1"
   id("com.github.sherter.google-java-format") version "0.8"
   id("com.github.johnrengelman.shadow") version "5.2.0"
 //  checkstyle
   war
+//  id("org.gretty") version "2.3.1"
   id("org.gretty") version "3.0.1"
   jacoco
 }
@@ -107,7 +109,7 @@ val dokkaJavaDoc by tasks.creating(org.jetbrains.dokka.gradle.DokkaTask::class) 
 
 detekt {
   input = files("src/main/kotlin","src/test/kotlin")
-  config = files(projectDir.resolve("detekt-config.yml"))
+//  config = files(projectDir.resolve("detekt-config.yml"))
 }
 
 gretty {
@@ -137,8 +139,8 @@ tasks.jacocoTestReport {
 tasks.withType<JacocoReport> {
   dependsOn("test")
   executionData(tasks.withType<Test>())
-//  setClassDirectories(files(listOf("build/classes/kotlin/main")))
   classDirectories.setFrom(files(listOf("build/classes/kotlin/main")))
+  // setClassDirectories(files(listOf("build/classes/kotlin/main")))
   //  sourceDirectories = files(listOf("src/main/java", "src/main/kotlin"))
 }
 
