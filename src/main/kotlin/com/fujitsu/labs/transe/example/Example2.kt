@@ -29,7 +29,7 @@ fun main(args: Array<String>) {
         exitProcess(0)
     }
     val cmds = cmd.args
-    logger.info("Start RDF Graph Loading... ${cmds[2]}")
+    logger.info("Start RDF Graph Loading... ${cmds[0]}")
     val rdf =
             if (cmd.hasOption("r")) {
                 LoadRDF(cmds[0], cmd.getOptionValue("r"))
@@ -41,10 +41,10 @@ fun main(args: Array<String>) {
     transE.loadVectors(cmds[1])
     logger.info("Query Loading...")
     val queryString = StringBuilder()
-    val reader = BufferedReader(InputStreamReader(FileInputStream(cmds[3]), "UTF-8"))
+    val reader = BufferedReader(InputStreamReader(FileInputStream(cmds[2]), "UTF-8"))
     var s = reader.readLine()
     while(s!=null) {
-        queryString.append(s)
+        queryString.append(s).append("\n")
         s = reader.readLine()
     }
     reader.close()

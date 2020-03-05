@@ -1,6 +1,7 @@
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.gradle.jvm.tasks.Jar
-import io.gitlab.arturbosch.detekt.extensions.DetektExtension
+import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
+
 
 repositories {
     mavenCentral()
@@ -102,6 +103,14 @@ val dokkaJavaDoc by tasks.creating(org.jetbrains.dokka.gradle.DokkaTask::class) 
     configuration {
         jdkVersion = 8
         noStdlibLink = true
+    }
+}
+
+tasks.withType<ShadowJar> {
+    minimize {
+       exclude(dependency("log4j:.*:.*"))
+       exclude(dependency("org.apache.jena:.*:.*"))
+       exclude(dependency("org.slf4j:.*:.*"))
     }
 }
 
