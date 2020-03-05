@@ -6,6 +6,7 @@ import smile.clustering.HierarchicalClustering
 import smile.clustering.KMeans
 import smile.clustering.linkage.UPGMALinkage
 import smile.math.distance.EuclideanDistance
+import smile.neighbor.Neighbor
 
 class TransETest {
 
@@ -265,6 +266,9 @@ class TransETest {
         val triples = listOf(Triple("A", "B", "r1"), Triple("A", "C", "r1"), Triple("A", "D", "r2"))
         assertEquals(3, triples.size)
         transE.prepare(entities, relations, triples).run()
+        println(transE.predictTail("A", "r1", 0.121))
+        println(transE.predictTail00("A", "r1", 0.121))
+        println(transE.predictTail00n("A", "r1", 4))
         val neighbours = transE.getNeighbours("B", 0.0)
         //      println(neighbours)
         assertEquals(3, neighbours.size)

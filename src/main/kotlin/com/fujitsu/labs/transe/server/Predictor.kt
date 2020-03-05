@@ -25,6 +25,7 @@ object Predictor {
         } else {
             transE.prepare(rdf.entities, rdf.relations, rdf.triples).run()
         }
+        val tree = transE.getEntityTree()
         logger.info("Loading RDF File in Predictor")
     }
 }

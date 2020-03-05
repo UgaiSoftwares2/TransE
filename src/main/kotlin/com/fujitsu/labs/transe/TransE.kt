@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
 import smile.math.distance.EuclideanDistance
+import smile.neighbor.Neighbor
 
 /**
  * TransEを用いた学習、予測を行うクラス.
@@ -127,6 +128,26 @@ class TransE : Embedding {
         }
         return map.toList().sortedBy { it.second }.associate { it.first to it.second }.toMap()
     }
+
+    fun predictTail00(head: String, relation: String, score: Double): Map<String, Double> {
+        val vecA = entityVec[entity2id[head]!!]
+        val vecR1 = relationVec[relation2id[relation]!!]
+        //    val r = vecA + vecR1
+        val vecC = arrayAdd(vecA, vecR1)
+        val afo : MutableList<Neighbor<DoubleArray, String>> = mutableListOf()
+        getEntityTree().range(vecC, score, afo)
+        return afo.sortedBy { it.distance }.associate { it.value to it.distance }.toMap()
+    }
+
+    fun predictTail00n(head: String, relation: String, num: Int): Map<String, Double> {
+        val vecA = entityVec[entity2id[head]!!]
+        val vecR1 = relationVec[relation2id[relation]!!]
+        //    val r = vecA + vecR1
+        val vecC = arrayAdd(vecA, vecR1)
+        val afo = getEntityTree().knn(vecC, num)
+        return afo.sortedBy { it.distance }.associate { it.value to it.distance }.toMap()
+    }
+
 
     override fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransE {
         this.entities = entities

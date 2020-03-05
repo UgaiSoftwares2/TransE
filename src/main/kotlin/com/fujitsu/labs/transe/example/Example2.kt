@@ -4,7 +4,6 @@ import com.fujitsu.labs.transe.Embedding
 import com.fujitsu.labs.transe.ExtendedModel
 import com.fujitsu.labs.transe.LoadQuery
 import com.fujitsu.labs.transe.LoadRDF
-import com.fujitsu.labs.transe.ReadVector
 import com.fujitsu.labs.transe.TransE
 import kotlin.system.exitProcess
 import mu.KotlinLogging
@@ -39,7 +38,6 @@ fun main(args: Array<String>) {
             }
     logger.info("End RDF Graph Loading...")
     val transE: Embedding = TransE()
-    val readVector = ReadVector(cmds[0], cmds[1])
 //    transE.entityNdMap0 = readVector.entityMap
 //    transE.relationNdMap0 = readVector.relationMap
     logger.info("Query CSV Loading...")
