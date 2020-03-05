@@ -1,8 +1,6 @@
 package com.fujitsu.labs.transe.example
 
 import com.fujitsu.labs.transe.Embedding
-import com.fujitsu.labs.transe.ExtendedModel
-import com.fujitsu.labs.transe.LoadQuery
 import com.fujitsu.labs.transe.LoadRDF
 import com.fujitsu.labs.transe.TransE
 import kotlin.system.exitProcess
@@ -13,44 +11,46 @@ import org.apache.commons.cli.Options
 import org.apache.jena.query.QueryExecutionFactory
 import org.apache.jena.query.QueryFactory
 import org.apache.jena.query.ResultSetFormatter
+import java.io.BufferedReader
+import java.io.FileInputStream
+import java.io.InputStreamReader
 
 private val logger = KotlinLogging.logger {}
 
 fun main(args: Array<String>) {
     val options = Options().apply {
         addOption("h", false, "display this help")
-        addOption("l", true, "load vectors from file")
-        addOption("r", true, "format of RDF (default: TURTLE) TURTLE, N-TRIPLES, N3, RDF/XML, CSV or TSV")
+        addOption("r", true, "format of RDF (default: TURTLE) TURTLE, N-TRIPLES, N3, RDF/XML")
     }
     val cmd = DefaultParser().parse(options, args)
     if (cmd.hasOption("h")) {
         val formatter = HelpFormatter()
-        formatter.printHelp("TransE [OPTIONS] entityMap.csv relationMap.csv rdf.ttl query.csv", options)
+        formatter.printHelp("TransE [OPTIONS] rdf.ttl rdf.bin query.sparql", options)
         exitProcess(0)
     }
     val cmds = cmd.args
     logger.info("Start RDF Graph Loading... ${cmds[2]}")
-    val csv =
+    val rdf =
             if (cmd.hasOption("r")) {
-                LoadRDF(cmds[2], cmd.getOptionValue("r"))
+                LoadRDF(cmds[0], cmd.getOptionValue("r"))
             } else {
-                LoadRDF(cmds[2])
+                LoadRDF(cmds[0])
             }
     logger.info("End RDF Graph Loading...")
     val transE: Embedding = TransE()
-//    transE.entityNdMap0 = readVector.entityMap
-//    transE.relationNdMap0 = readVector.relationMap
-    logger.info("Query CSV Loading...")
-    val queryObject = LoadQuery(cmds[3])
-    val exps = queryObject.exps
-    val extendedModel = ExtendedModel(transE, csv.model, exps)
-    val query = QueryFactory.create(queryObject.getQueryString())
+    transE.loadVectors(cmds[1])
+    logger.info("Query Loading...")
+    val queryString = StringBuilder()
+    val reader = BufferedReader(InputStreamReader(FileInputStream(cmds[3]), "UTF-8"))
+    var s = reader.readLine()
+    while(s!=null) {
+        queryString.append(s)
+        s = reader.readLine()
+    }
+    reader.close()
+    val query = QueryFactory.create(queryString.toString())
     logger.info("Start Query Execution...")
-    val resultSet = QueryExecutionFactory.create(query, extendedModel.model).execSelect()
+    val resultSet = QueryExecutionFactory.create(query, rdf.model).execSelect()
     logger.info("End Query Execution...")
     ResultSetFormatter.out(System.out, resultSet, query)
-    exps.forEach { exp ->
-        print("Score of " + exp.valName + " = ")
-        println(extendedModel.predictMap[exp.valName])
-    }
 }

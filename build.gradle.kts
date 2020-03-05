@@ -37,7 +37,6 @@ dependencies {
     testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.2.0")
     providedCompile("javax:javaee-api:7.0")
     ktlintCfg("com.pinterest:ktlint:0.36.0")
-//  detektPlugins("io.gitlab.arturbosch.detekt:detekt-formatting:1.0.0-RC13")
 }
 
 plugins {
@@ -50,7 +49,6 @@ plugins {
     id("com.github.johnrengelman.shadow") version "5.2.0"
 //  checkstyle
     war
-//  id("org.gretty") version "2.3.1"
     id("org.gretty") version "3.0.1"
     jacoco
 }
@@ -140,8 +138,6 @@ tasks.withType<JacocoReport> {
     dependsOn("test")
     executionData(tasks.withType<Test>())
     classDirectories.setFrom(files(listOf("build/classes/kotlin/main")))
-    // setClassDirectories(files(listOf("build/classes/kotlin/main")))
-    //  sourceDirectories = files(listOf("src/main/java", "src/main/kotlin"))
 }
 
 val compileKotlin: org.jetbrains.kotlin.gradle.tasks.KotlinCompile by tasks

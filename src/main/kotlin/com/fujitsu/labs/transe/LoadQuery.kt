@@ -1,9 +1,11 @@
 package com.fujitsu.labs.transe
 
 import com.opencsv.CSVReader
-import java.io.BufferedReader
-import java.io.FileReader
 import mu.KotlinLogging
+import java.io.BufferedReader
+import java.io.FileInputStream
+import java.io.InputStreamReader
+
 
 /**
  * CSVからQueryを読み込んで SPARQLの構文を生成する..
@@ -36,7 +38,7 @@ class LoadQuery {
 
     constructor(fileName: String) {
         logger.info("--- Read line by line ---")
-        var fileReader = BufferedReader(FileReader(fileName))
+        var fileReader = BufferedReader(InputStreamReader(FileInputStream(fileName), "UTF-8"))
         var csvReader = CSVReader(fileReader)
 
         var record: Array<String>? = csvReader.readNext()

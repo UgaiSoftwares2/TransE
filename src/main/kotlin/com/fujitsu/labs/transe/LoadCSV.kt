@@ -7,6 +7,8 @@ import java.io.FileReader
 import mu.KotlinLogging
 import org.apache.jena.rdf.model.Model
 import org.apache.jena.rdf.model.ModelFactory
+import java.io.FileInputStream
+import java.io.InputStreamReader
 
 /**
  * CSVからグラフデータを読み込む.
@@ -32,7 +34,7 @@ class LoadCSV(private val fileName: String, private val separator: Char = ',') :
         val relationList: MutableList<String> = mutableListOf()
         val tripleList: MutableList<Triple<String, String, String>> = mutableListOf()
 
-        val fileReader = BufferedReader(FileReader(fileName))
+        val fileReader = BufferedReader(InputStreamReader(FileInputStream(fileName), "UTF-8"))
         val parser = CSVParserBuilder()
                 .withSeparator(separator)
                 .withIgnoreQuotations(true)
