@@ -14,6 +14,8 @@ import org.apache.jena.query.ResultSetFormatter
 import java.io.BufferedReader
 import java.io.FileInputStream
 import java.io.InputStreamReader
+import smile.clustering.KMeans
+import smile.neighbor.KDTree
 
 private val logger = KotlinLogging.logger {}
 
@@ -50,7 +52,32 @@ fun main(args: Array<String>) {
     reader.close()
     val query = QueryFactory.create(queryString.toString())
     logger.info("Start Query Execution...")
+    val eList : MutableList<DoubleArray> = mutableListOf()
+    val idList : MutableList<String> = mutableListOf()
     val resultSet = QueryExecutionFactory.create(query, rdf.model).execSelect()
     logger.info("End Query Execution...")
-    ResultSetFormatter.out(System.out, resultSet, query)
+    resultSet.forEach {
+        println(it.getResource("patient").uri)
+        idList.add(it.getResource("patient").uri)
+        eList.add(transE.entityVec[transE.entity2id[it.getResource("patient").uri]!!])
+    }
+    val eArray : Array<DoubleArray> = eList.toTypedArray()
+        val kMeans = KMeans.fit(eArray, 3)
+println(kMeans.predict(transE.entityVec[transE.entity2id["http://pavo.ling.flab.fujitsu.co.jp/Reaction/AB-04000603"]!!]))
+        val cluster = kMeans.y
+        println(cluster.size)
+//        for (i in cluster.indices) {
+//            println("${idList[i]}, $i, ${cluster[i]}")
+//        }
+    val kdtree = KDTree(eArray, idList?.toTypedArray())
+    kMeans.centroids.forEach {
+    val knn = kdtree.knn(it, 1)
+    knn.forEach { k ->
+        println("Index: ${k.index}, Key: ${k.key}, Value: ${k.value}, Distance: ${k.distance}")
+    }
+    }
+
+
+
+//    ResultSetFormatter.out(System.out, resultSet, query)
 }
