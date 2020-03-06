@@ -42,6 +42,13 @@ fun main(args: Array<String>) {
     predict.disease = reaction["disease"]
     predict.reaction = reaction["reaction"]
     predict.tenki = reaction["tenki"]
+    predict.drugs = ex.getDrugs(inputId, rdf.model)
+    val patients = ex.getPatients(inputId, rdf.model)
+    val patientsList : MutableList<Person> = mutableListOf()
+    patients.forEach {
+        patientsList.add(Person(ex.getProfile(it, rdf.model), ex.getDrugs(it, rdf.model)))
+    }
+    predict.cluster = patientsList
     val mapper = ObjectMapper()
     mapper.setSerializationInclusion(JsonInclude.Include.NON_NULL)
 //    val json = mapper.writeValueAsString(predict)
@@ -118,4 +125,60 @@ class Example3 {
         }
         return profile
     }
+
+    fun getDrugs(id: String, model: Model): List<String> {
+        val queryString = """
+            PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+            prefix patient: <http://pavo.ling.flab.fujitsu.co.jp/Reaction/>
+            prefix pont: <http://pavo.ling.flab.fujitsu.co.jp/Reaction/ontology/>
+            prefix ont: <http://pavo.ling.flab.fujitsu.co.jp/Reaction/Ontology/>
+            prefix reaction: <http://pavo.ling.flab.fujitsu.co.jp/Reaction/Reaction/>
+            prefix drug: <http://pavo.ling.flab.fujitsu.co.jp/Reaction/GivenDrug/>
+            SELECT ?drug
+            WHERE {
+             ?ddrug ont:case patient:AB-04000603 .
+             ?ddrug ont:drug ?drug0 .
+             ?drug0 rdfs:label ?drug .
+             }
+            } 
+       """.trimIndent()
+        val resultSet = QueryExecutionFactory.create(queryString, model).execSelect()
+        val drugList: MutableList<String> = mutableListOf()
+        logger.info("End getDrugs Query Execution...")
+        resultSet.forEach {
+            drugList.add(it.getLiteral("drug").string)
+        }
+        return drugList
+    }
+
+    fun getPatients(id: String, model: Model): List<String> {
+        val queryString = """
+            PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+            prefix patient: <http://pavo.ling.flab.fujitsu.co.jp/Reaction/>
+            prefix pont: <http://pavo.ling.flab.fujitsu.co.jp/Reaction/ontology/>
+            prefix ont: <http://pavo.ling.flab.fujitsu.co.jp/Reaction/Ontology/>
+            prefix reaction: <http://pavo.ling.flab.fujitsu.co.jp/Reaction/Reaction/>
+            prefix drug: <http://pavo.ling.flab.fujitsu.co.jp/Reaction/GivenDrug/>
+            SELECT ?patient
+            WHERE {
+             ?drug ont:case patient:$id .
+             ?drug ont:reaction ?o .
+             ?drug2 ont:reaction ?o .
+             ?drug2 ont:case ?patient .
+             ?hist ont:case patient:$id .
+             ?hist a ont:History .
+             ?hist ont:disease ?disease .
+             ?hist1 ont:disease ?disease .
+             ?hist1 ont:case ?patient .
+            } 
+       """.trimIndent()
+        val resultSet = QueryExecutionFactory.create(queryString, model).execSelect()
+        val drugList: MutableList<String> = mutableListOf()
+        logger.info("End getPatients Query Execution...")
+        resultSet.forEach {
+            drugList.add(it.getLiteral("patient").string)
+        }
+        return drugList
+    }
+
 }
