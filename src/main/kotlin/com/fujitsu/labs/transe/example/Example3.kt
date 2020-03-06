@@ -136,10 +136,9 @@ class Example3 {
             prefix drug: <http://pavo.ling.flab.fujitsu.co.jp/Reaction/GivenDrug/>
             SELECT ?drug
             WHERE {
-             ?ddrug ont:case patient:AB-04000603 .
+             ?ddrug ont:case patient:$id .
              ?ddrug ont:drug ?drug0 .
              ?drug0 rdfs:label ?drug .
-             }
             } 
        """.trimIndent()
         val resultSet = QueryExecutionFactory.create(queryString, model).execSelect()
@@ -164,12 +163,13 @@ class Example3 {
              ?drug ont:case patient:$id .
              ?drug ont:reaction ?o .
              ?drug2 ont:reaction ?o .
-             ?drug2 ont:case ?patient .
-             ?hist ont:case patient:$id .
-             ?hist a ont:History .
-             ?hist ont:disease ?disease .
-             ?hist1 ont:disease ?disease .
-             ?hist1 ont:case ?patient .
+             ?drug2 ont:case ?patient0 .
+#             ?hist ont:case patient:$id .
+#             ?hist a ont:History .
+#             ?hist ont:disease ?disease .
+#             ?hist1 ont:disease ?disease .
+#             ?hist1 ont:case ?patient0 .
+             ?patient0  pont:Identity ?patient .
             } 
        """.trimIndent()
         val resultSet = QueryExecutionFactory.create(queryString, model).execSelect()

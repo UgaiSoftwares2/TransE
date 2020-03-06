@@ -166,7 +166,7 @@ abstract class Embedding {
             entityVec.forEachIndexed { index, value ->
                 launch(Dispatchers.Default) {
                     val predict = euc.d(vecC, value)
-                    if (predict > score) {
+                    if (predict < score) {
                         synchronized(map) {
                             map[id2entity[index]!!] = predict
                         }
