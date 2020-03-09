@@ -152,7 +152,7 @@ class Example3 {
              ?ddrug ont:case patient:$id .
              ?ddrug ont:drug ?drug0 .
              ?drug0 rdfs:label ?drug .
-            }
+            } 
        """.trimIndent()
         val resultSet = QueryExecutionFactory.create(queryString, model).execSelect()
         val drugList: MutableList<String> = mutableListOf()
@@ -189,7 +189,7 @@ class Example3 {
         val drugList: MutableList<String> = mutableListOf()
         logger.info("End getPatients Query Execution...")
         resultSet.forEach {
-            drugList.add(it.getResource("patient").uri)
+            drugList.add(it.getLiteral("patient").string)
         }
         return drugList
     }
