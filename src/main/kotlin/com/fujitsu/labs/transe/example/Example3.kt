@@ -2,7 +2,9 @@ package com.fujitsu.labs.transe.example
 
 import com.fasterxml.jackson.annotation.JsonInclude
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.fujitsu.labs.transe.Embedding
 import com.fujitsu.labs.transe.LoadRDF
+import com.fujitsu.labs.transe.TransE
 import mu.KotlinLogging
 import org.apache.commons.cli.DefaultParser
 import org.apache.commons.cli.HelpFormatter
@@ -16,6 +18,7 @@ private val logger = KotlinLogging.logger {}
 fun main(args: Array<String>) {
     val ex = Example3()
 //    val inputId = "http://pavo.ling.flab.fujitsu.co.jp/Reaction/AB-04000603"
+    val prefix = "http://pavo.ling.flab.fujitsu.co.jp/Reaction/"
     val inputId = "AB-04000014"
     val options = Options().apply {
         addOption("h", false, "display this help")
@@ -49,6 +52,11 @@ fun main(args: Array<String>) {
         patientsList.add(Person(ex.getProfile(it, rdf.model), ex.getDrugs(it, rdf.model)))
     }
     predict.cluster = patientsList
+    logger.info("Vector Loading...")
+    val transE: Embedding = TransE()
+    transE.loadVectors(cmds[1])
+    predict.pTenki = transE.predictTail(reaction["rid"]!!, "http://pavo.ling.flab.fujitsu.co.jp/Reaction/Ontology/tenki", 0.45)
+    predict.pReaction = transE.predictTail(reaction["rid"]!!, "http://pavo.ling.flab.fujitsu.co.jp/Reaction/Ontology/reaction", 0.45)
     val mapper = ObjectMapper()
     mapper.setSerializationInclusion(JsonInclude.Include.NON_NULL)
 //    val json = mapper.writeValueAsString(predict)
@@ -100,13 +108,13 @@ class Example3 {
             prefix ont: <http://pavo.ling.flab.fujitsu.co.jp/Reaction/Ontology/>
             prefix reaction: <http://pavo.ling.flab.fujitsu.co.jp/Reaction/Reaction/>
             prefix drug: <http://pavo.ling.flab.fujitsu.co.jp/Reaction/GivenDrug/>
-            SELECT ?reaction ?tenki ?disease
+            SELECT ?reaction ?tenki ?disease ?rid
             WHERE {
-             ?drug ont:case patient:$id .
-             ?drug ont:reaction ?o .
+             ?rid ont:case patient:$id .
+             ?rid ont:reaction ?o .
              ?o rdfs:label ?reaction .
              OPTIONAL {
-              ?drug ont:tenki ?o2 .
+              ?rid ont:tenki ?o2 .
               ?o2 rdfs:label ?tenki .
              }
              OPTIONAL {
@@ -121,7 +129,12 @@ class Example3 {
         logger.info("End getProfile Query Execution...")
         val pData = resultSet.next()
         pData.varNames().forEach {
-            profile[it] = pData.getLiteral(it).string
+            profile[it] =
+            when {
+                pData.get(it).isLiteral -> pData.getLiteral(it).string
+                pData.get(it).isResource -> pData.getResource(it).uri
+                else -> ""
+            }
         }
         return profile
     }
@@ -136,11 +149,10 @@ class Example3 {
             prefix drug: <http://pavo.ling.flab.fujitsu.co.jp/Reaction/GivenDrug/>
             SELECT ?drug
             WHERE {
-             ?ddrug ont:case patient:AB-04000603 .
+             ?ddrug ont:case patient:$id .
              ?ddrug ont:drug ?drug0 .
              ?drug0 rdfs:label ?drug .
-             }
-            } 
+            }
        """.trimIndent()
         val resultSet = QueryExecutionFactory.create(queryString, model).execSelect()
         val drugList: MutableList<String> = mutableListOf()
@@ -169,14 +181,15 @@ class Example3 {
              ?hist a ont:History .
              ?hist ont:disease ?disease .
              ?hist1 ont:disease ?disease .
-             ?hist1 ont:case ?patient .
+             ?hist1 ont:case ?patient0 .
+             ?patient0  pont:Identity ?patient .
             } 
        """.trimIndent()
         val resultSet = QueryExecutionFactory.create(queryString, model).execSelect()
         val drugList: MutableList<String> = mutableListOf()
         logger.info("End getPatients Query Execution...")
         resultSet.forEach {
-            drugList.add(it.getLiteral("patient").string)
+            drugList.add(it.getResource("patient").uri)
         }
         return drugList
     }

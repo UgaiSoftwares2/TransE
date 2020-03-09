@@ -8,8 +8,8 @@ class Predict(id: String) {
     var reaction: String? = null
     var tenki: String? = null
     var disease: String? = null
-    var pReaction: String? = null
-    var pTenki: String? = null
+    var pReaction: Map<String, Double>? = null
+    var pTenki: Map<String, Double>? = null
     var cluster: List<Person>? = null
 
     init {
