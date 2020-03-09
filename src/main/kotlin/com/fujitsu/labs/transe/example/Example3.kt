@@ -53,10 +53,13 @@ fun main(args: Array<String>) {
     }
     predict.cluster = patientsList
     logger.info("Vector Loading...")
-    val transE: Embedding = TransE()
+    val transE: TransE = TransE()
     transE.loadVectors(cmds[1])
-    predict.pTenki = transE.predictTail(reaction["rid"]!!, "http://pavo.ling.flab.fujitsu.co.jp/Reaction/Ontology/tenki", 0.45)
-    predict.pReaction = transE.predictTail(reaction["rid"]!!, "http://pavo.ling.flab.fujitsu.co.jp/Reaction/Ontology/reaction", 0.45)
+    logger.info { "${reaction["rid"]!!}" }
+//    predict.pTenki = transE.predictTail(reaction["rid"]!!, "http://pavo.ling.flab.fujitsu.co.jp/Reaction/Ontology/tenki", 0.8)
+    predict.pTenki = transE.predictTail00n(reaction["rid"]!!, "http://pavo.ling.flab.fujitsu.co.jp/Reaction/Ontology/tenki", 5)
+//    predict.pReaction = transE.predictTail(reaction["rid"]!!, "http://pavo.ling.flab.fujitsu.co.jp/Reaction/Ontology/reaction", 0.8)
+    predict.pReaction = transE.predictTail00n(reaction["rid"]!!, "http://pavo.ling.flab.fujitsu.co.jp/Reaction/Ontology/reaction", 5)
     val mapper = ObjectMapper()
     mapper.setSerializationInclusion(JsonInclude.Include.NON_NULL)
 //    val json = mapper.writeValueAsString(predict)
@@ -176,12 +179,12 @@ class Example3 {
              ?drug ont:case patient:$id .
              ?drug ont:reaction ?o .
              ?drug2 ont:reaction ?o .
-             ?drug2 ont:case ?patient .
-             ?hist ont:case patient:$id .
-             ?hist a ont:History .
-             ?hist ont:disease ?disease .
-             ?hist1 ont:disease ?disease .
-             ?hist1 ont:case ?patient0 .
+             ?drug2 ont:case ?patient0 .
+#             ?hist ont:case patient:$id .
+#             ?hist a ont:History .
+#             ?hist ont:disease ?disease .
+#             ?hist1 ont:disease ?disease .
+#             ?hist1 ont:case ?patient0 .
              ?patient0  pont:Identity ?patient .
             } 
        """.trimIndent()
