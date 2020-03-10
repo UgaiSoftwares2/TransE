@@ -1,10 +1,7 @@
 package com.fujitsu.labs.transe.server
 
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.fujitsu.labs.transe.Embedding
-import com.fujitsu.labs.transe.ExtendedModel
-import com.fujitsu.labs.transe.LoadQuery
-import com.fujitsu.labs.transe.LoadRDF
+import com.fujitsu.labs.transe.*
 import com.fujitsu.labs.transe.reaction.Cluster
 import com.fujitsu.labs.transe.reaction.Person
 import com.fujitsu.labs.transe.reaction.Predict
@@ -29,7 +26,7 @@ import javax.ws.rs.*
 class QueryServer {
     private val logger = KotlinLogging.logger {}
     val rdf: LoadRDF = Predictor.rdf
-    val transE: Embedding = Predictor.transE
+    val transE: TransE = Predictor.transE
 
     @Operation(summary = "Query API",
             description = "SPARQL Like Query API")
@@ -73,8 +70,8 @@ class QueryServer {
         val patients = ex.getPatients(id)
         val patientsList : MutableList<Person> = mutableListOf()
         logger.info("Vector Loading...")
-        predict.pTenki = transE.predictTail(reaction["rid"]!!, "http://pavo.ling.flab.fujitsu.co.jp/Reaction/Ontology/tenki", 0.45)
-        predict.pReaction = transE.predictTail(reaction["rid"]!!, "http://pavo.ling.flab.fujitsu.co.jp/Reaction/Ontology/reaction", 0.45)
+        predict.pTenki = transE.predictTail00n(reaction["rid"]!!, "http://pavo.ling.flab.fujitsu.co.jp/Reaction/Ontology/tenki", 5)
+        predict.pReaction = transE.predictTail00n(reaction["rid"]!!, "http://pavo.ling.flab.fujitsu.co.jp/Reaction/Ontology/reaction", 5)
         val cluster = Cluster(patients, transE)
         cluster.cluster().forEach {
             patientsList.add(Person(ex.getProfile(it), ex.getDrugs(it)))
