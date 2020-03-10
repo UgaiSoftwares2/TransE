@@ -1,4 +1,4 @@
-package com.fujitsu.labs.transe.example
+package com.fujitsu.labs.transe.reaction
 
 data class Person(val profile: Map<String, String>, val drugs: List<String>)
 
