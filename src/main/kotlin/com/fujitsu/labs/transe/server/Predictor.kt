@@ -10,7 +10,7 @@ import mu.KotlinLogging
 object Predictor {
     private val logger = KotlinLogging.logger {}
     val rdf: LoadRDF
-    val transE: Embedding
+    val transE: TransE
 
     init {
         val property = Properties()

@@ -130,7 +130,7 @@ class ReactionQueries(private val model: Model) {
              ?drug ont:case patient:$id .
              ?drug ont:reaction ?o .
              ?drug2 ont:reaction ?o .
-             ?drug2 ont:case ?patient .
+             ?drug2 ont:case ?patient0 .
              ?hist ont:case patient:$id .
              ?hist a ont:History .
              ?hist ont:disease ?disease .
