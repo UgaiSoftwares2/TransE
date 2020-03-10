@@ -1,9 +1,10 @@
-$(function () {
+function getProfile(id) {
       $.ajax({ type: 'GET',
 	       contentType: "application/json",
-	       url: 'webapi/reaction/AB-04000014',
+	       url: 'webapi/reaction/' + id,
 	       }).done(function(data) {
     		   console.log(data);
+		   $("#profile").empty();
                    $("#profile").append("<tbody>");
                    $("#profile").append("<tr><th>Id</th><td>" + data["profile"]["id"] + "</td></tr>");
                    $("#profile").append("<tr><th>Weight</th><td>" + data["profile"]["weight"] + "</td></tr>");
@@ -23,4 +24,15 @@ $(function () {
                    $("#reaction").append("<tr><th>Tenki</th><td>" + data["tenki"] + "</td></tr>");
                    $("#reaction").append("</tbody>");
 	          })
+}
+
+$(function () {
+    getProfile('AB-04000014');
+    $("#find").on('click', function() {
+         if($("#idText").val() === '') {
+         getProfile($("#idSelect option:selected").val());
+         } else {
+         getProfile($("#idText").val());
+         }
+     });
 });

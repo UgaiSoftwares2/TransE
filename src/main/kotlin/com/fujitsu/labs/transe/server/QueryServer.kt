@@ -53,14 +53,19 @@ class QueryServer {
         return "{ \"resultset\": ${st.toString("UTF-8")}, \"score\": $json }"
     }
 
+    val cache : MutableMap<String, Predict> = mutableMapOf()
+
     @Operation(summary = "API for Prediction of Reaction",
             description = "API for Prediction of Reaction")
     @Path("/reaction/{id}")
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     fun getReaction(@PathParam("id") id: String): Predict {
+        var predict = cache[id]
+        if(predict != null) return predict
         val ex = ReactionQueries(rdf.model)
-        val predict = Predict(id)
+        predict = Predict(id)
+        cache[id] = predict
         predict.profile = ex.getProfile(id)
         val reaction = ex.getReaction(id)
         predict.disease = reaction["disease"]
@@ -70,8 +75,12 @@ class QueryServer {
         val patients = ex.getPatients(id)
         val patientsList : MutableList<Person> = mutableListOf()
         logger.info("Vector Loading...")
-        predict.pTenki = transE.predictTail00n(reaction["rid"]!!, "http://pavo.ling.flab.fujitsu.co.jp/Reaction/Ontology/tenki", 5)
-        predict.pReaction = transE.predictTail00n(reaction["rid"]!!, "http://pavo.ling.flab.fujitsu.co.jp/Reaction/Ontology/reaction", 5)
+        predict.pTenki = transE.predictTail00n(reaction["rid"]!!, "http://pavo.ling.flab.fujitsu.co.jp/Reaction/Ontology/tenki", 5).map {
+                 it.key.replace("http://pavo.ling.flab.fujitsu.co.jp/Reaction/Reaction/","") to it.value
+        }.toMap()
+        predict.pReaction = transE.predictTail00n(reaction["rid"]!!, "http://pavo.ling.flab.fujitsu.co.jp/Reaction/Ontology/reaction", 5).map {
+                 it.key.replace("http://pavo.ling.flab.fujitsu.co.jp/Reaction/Reaction/","") to it.value
+        }.toMap()
         val cluster = Cluster(patients, transE)
         cluster.cluster().forEach {
             patientsList.add(Person(ex.getProfile(it), ex.getDrugs(it)))

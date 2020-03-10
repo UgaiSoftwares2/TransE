@@ -12,7 +12,6 @@
     />
     <script src="lib/fontawesome-all.js"></script>
     <script src="lib/jquery-3.3.1.min.js"></script>
-    <script src="main-profile.js"></script>
 
     <title>Reaction Predict</title>
 </head>
@@ -25,6 +24,21 @@
         </a>
     </header>
     <div class="container" style="margin-top: 64px;">
+<div>
+<form>
+  <div class="form-group">
+    <input type="text" class="form-control" id="idText">
+    <select class="form-control" id="idSelect">
+      <option>AB-04000014</option>
+      <option>AB-04007244</option>
+      <option>AB-04019433</option>
+      <option>AB-04008617</option>
+      <option>AB-04021334</option>
+    </select>
+  </div>
+<button type="button" class="btn btn-primary mb-2" id="find">Find</button>
+</form>
+</div>
 <div>
 <nav class="nav nav-pills nav-fill">
   <a class="nav-item nav-link active" href="#">Profile</a>
@@ -61,5 +75,6 @@
 </div>
     </div>
 </div>
+<script src="main-profile.js"></script>
 </body>
 </html>
