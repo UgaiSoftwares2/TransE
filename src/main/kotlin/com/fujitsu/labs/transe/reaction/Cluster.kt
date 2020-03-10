@@ -1,7 +1,6 @@
-package com.fujitsu.labs.transe.example
+package com.fujitsu.labs.transe.reaction
 
 import com.fujitsu.labs.transe.Embedding
-import com.fujitsu.labs.transe.TransE
 import smile.clustering.KMeans
 import smile.neighbor.KDTree
 
@@ -21,7 +20,7 @@ class Cluster(patients: List<String>, private val transE : Embedding) {
 
         val kdtree = KDTree(eArray, idList.toTypedArray())
         kMeans.centroids.forEach {
-            ret.add(kdtree.nearest(it).value)
+            ret.add(kdtree.nearest(it).value.replace(prefix,""))
         }
     }
 
