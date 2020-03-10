@@ -11,6 +11,7 @@ class Predict(id: String) {
     var pReaction: Map<String, Double>? = null
     var pTenki: Map<String, Double>? = null
     var cluster: List<Person>? = null
+    var group : Int? = null
 
     init {
     }

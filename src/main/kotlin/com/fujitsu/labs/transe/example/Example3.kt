@@ -11,6 +11,8 @@ import org.apache.commons.cli.HelpFormatter
 import org.apache.commons.cli.Options
 import org.apache.jena.query.QueryExecutionFactory
 import org.apache.jena.rdf.model.Model
+import smile.clustering.KMeans
+import smile.neighbor.KDTree
 import kotlin.system.exitProcess
 
 private val logger = KotlinLogging.logger {}
@@ -48,10 +50,6 @@ fun main(args: Array<String>) {
     predict.drugs = ex.getDrugs(inputId, rdf.model)
     val patients = ex.getPatients(inputId, rdf.model)
     val patientsList : MutableList<Person> = mutableListOf()
-    patients.forEach {
-        patientsList.add(Person(ex.getProfile(it, rdf.model), ex.getDrugs(it, rdf.model)))
-    }
-    predict.cluster = patientsList
     logger.info("Vector Loading...")
     val transE: TransE = TransE()
     transE.loadVectors(cmds[1])
@@ -60,6 +58,12 @@ fun main(args: Array<String>) {
     predict.pTenki = transE.predictTail00n(reaction["rid"]!!, "http://pavo.ling.flab.fujitsu.co.jp/Reaction/Ontology/tenki", 5)
 //    predict.pReaction = transE.predictTail(reaction["rid"]!!, "http://pavo.ling.flab.fujitsu.co.jp/Reaction/Ontology/reaction", 0.8)
     predict.pReaction = transE.predictTail00n(reaction["rid"]!!, "http://pavo.ling.flab.fujitsu.co.jp/Reaction/Ontology/reaction", 5)
+    val cluster = Cluster(patients, transE)
+    cluster.cluster().forEach {
+        patientsList.add(Person(ex.getProfile(it, rdf.model), ex.getDrugs(it, rdf.model)))
+    }
+    predict.cluster = patientsList
+    predict.group = cluster.predict(inputId)
     val mapper = ObjectMapper()
     mapper.setSerializationInclusion(JsonInclude.Include.NON_NULL)
 //    val json = mapper.writeValueAsString(predict)
@@ -93,6 +97,7 @@ class Example3 {
               }
             }
         """.trimIndent()
+        logger.info { "$queryString" }
         val resultSet = QueryExecutionFactory.create(queryString, model).execSelect()
         val profile: MutableMap<String, String> = mutableMapOf()
         logger.info("End getProfile Query Execution...")
