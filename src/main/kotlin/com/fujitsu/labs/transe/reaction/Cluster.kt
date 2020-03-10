@@ -11,9 +11,11 @@ class Cluster(patients: List<String>, private val transE : Embedding) {
     init {
         val eList: MutableList<DoubleArray> = mutableListOf()
         val idList: MutableList<String> = mutableListOf()
+        println( patients )
         patients.forEach {
             eList.add(transE.entityVec[transE.entity2id["${prefix}${it}"]!!])
             idList.add("${prefix}${it}")
+            println("${it}")
         }
         val eArray: Array<DoubleArray> = eList.toTypedArray()
         kMeans = KMeans.fit(eArray, 3)
