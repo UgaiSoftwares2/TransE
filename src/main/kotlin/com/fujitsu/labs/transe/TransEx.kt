@@ -27,7 +27,7 @@ class TransEx : Embedding {
 
     private var relationTmp: Array<DoubleArray> = arrayOf()
     private var entityTmp: Array<DoubleArray> = arrayOf()
-    private var trainData: MutableMap<Triple<Int, Int, Int>, Boolean> = mutableMapOf()
+    var trainData: MutableMap<Triple<Int, Int, Int>, Boolean> = mutableMapOf()
 
     constructor(fileName: String) : super(fileName)
     constructor() : super()
@@ -291,13 +291,13 @@ class TransEx : Embedding {
 
     private fun trainKb(e1A: Int, e2A: Int, relA: Int, flag: Boolean?) {
         val sum1 = calcSum(e1A, e2A, relA)
-        if(flag!!) {
-            res = res + sum1
-        } else {
-            res = res + (margin-sum1)
-        }
-        if (flag!! && sum1 < margin) {
+        if ((flag!! && sum1 > 0.005) || (!flag!! && sum1 < margin)) {
             gradient(e1A, e2A, relA, flag)
+            if(flag!!) {
+                res = res + sum1
+            } else {
+                res = res + (margin-sum1)
+            }
         }
     }
 }
