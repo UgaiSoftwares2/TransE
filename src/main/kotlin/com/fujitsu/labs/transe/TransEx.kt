@@ -44,7 +44,10 @@ class TransEx : Embedding {
         runBlocking {
             relationVec.forEachIndexed { index, value ->
                 launch(Dispatchers.Default) {
-                    map[id2relation[index]!!] = euc.d(vecCC, value)
+                    val distance = euc.d(vecCC, value)
+                    synchronized(map) {
+                        map[id2relation[index]!!] = distance
+                    }
                 }
             }
         }
@@ -58,15 +61,15 @@ class TransEx : Embedding {
         val vecAA = relationVec[relation2id[relation]!!]
         val vecRR = entityVec[entity2id[tail]!!]
         val vecCC = arraySub(vecRR, vecAA)
-        //    val r = Tail - Head
+        //    val Head = Tail - Relation
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
             entityVec.forEachIndexed { index, value ->
                 launch(Dispatchers.Default) {
-                   val distance = euc.d(vecCC, value)
-                   synchronized(map) {
-                    map[id2entity[index]!!] = distance
-                   }
+                    val distance = euc.d(vecCC, value)
+                    synchronized(map) {
+                        map[id2entity[index]!!] = distance
+                    }
                 }
             }
         }
@@ -95,11 +98,13 @@ class TransEx : Embedding {
                 launch(Dispatchers.Default) {
                     relationVec.forEachIndexed { indexR, vecR ->
                         entityVec.forEachIndexed { indexT, vecT ->
-                            val distance = euc.d(vecT, arrayAdd(vecH, vecR))
-                            if (distance < score) {
-                                logger.debug("Distance: $distance")
-                                synchronized(ret) {
-                                    ret.add(Triple(id2entity[indexH]!!, id2relation[indexR]!!, id2entity[indexT]!!))
+                            if (indexT != indexH) {
+                                val distance = euc.d(vecT, arrayAdd(vecH, vecR))
+                                if (distance < score) {
+                                    logger.debug("Distance: $distance")
+                                    synchronized(ret) {
+                                        ret.add(Triple(id2entity[indexH]!!, id2relation[indexR]!!, id2entity[indexT]!!))
+                                    }
                                 }
                             }
                         }
@@ -116,7 +121,7 @@ class TransEx : Embedding {
     override fun predictTail0(head: String, relation: String): Map<String, Double> {
         val vecA = entityVec[entity2id[head]!!]
         val vecR1 = relationVec[relation2id[relation]!!]
-        //    val r = vecA + vecR1
+        //    val Tail = Head + Relation
         val vecC = arrayAdd(vecA, vecR1)
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
@@ -294,12 +299,12 @@ class TransEx : Embedding {
 
     private fun trainKb(e1A: Int, e2A: Int, relA: Int, flag: Boolean?) {
         val sum1 = calcSum(e1A, e2A, relA)
-        if ((flag!! && sum1 > 0.005) || (!flag!! && sum1 < margin)) {
+        if ((flag!! && sum1 > 0.005) || (!flag && sum1 < margin)) {
             gradient(e1A, e2A, relA, flag)
-            if(flag!!) {
+            if (flag) {
                 res = res + sum1
             } else {
-                res = res + (margin-sum1)
+                res = res + (margin - sum1)
             }
         }
     }

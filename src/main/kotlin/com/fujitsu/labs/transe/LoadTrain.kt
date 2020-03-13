@@ -20,8 +20,9 @@ class LoadTrain(private val fileName: String, private val separator: Char = ',',
                 private val relation2id: MutableMap<String, Int>) {
     private val logger = KotlinLogging.logger {}
 
-    val trainData : MutableMap<Triple<Int, Int, Int>, Boolean> = mutableMapOf()
-    val unknownData : MutableList<Triple<Int, Int, Int>> = mutableListOf()
+    val trainData: MutableMap<Triple<Int, Int, Int>, Boolean> = mutableMapOf()
+    val unknownData: MutableList<Triple<Int, Int, Int>> = mutableListOf()
+
     init {
 
         logger.info("--- Read line by line ---")
@@ -36,23 +37,28 @@ class LoadTrain(private val fileName: String, private val separator: Char = ',',
 
         var record: Array<String>? = csvReader.readNext()
         while (record != null) {
-          logger.debug ("${record[0]} | ${record[1]} | ${record[2]} | ${record[3]}")
-            when(record[0]) {
-              "○" -> {
-                 trainData[Triple(entity2id[record[1]]!!, relation2id[record[3]]!!, entity2id[record[2]]!!)] = true }
-              "×" -> { trainData[Triple(entity2id[record[1]]!!, relation2id[record[3]]!!, entity2id[record[2]]!!)] = false }
-              "T" -> {
-                 trainData[Triple(entity2id[record[1]]!!, relation2id[record[2]]!!, entity2id[record[3]]!!)] = true }
-              "F" -> {
-                 trainData[Triple(entity2id[record[1]]!!, relation2id[record[2]]!!, entity2id[record[3]]!!)] = false }
-              else -> {
-                 if(record.size == 4) {
-                 unknownData.add(Triple(entity2id[record[1]]!!, relation2id[record[3]]!!, entity2id[record[2]]!!))
-                 } else if(record.size == 3) {
-                 unknownData.add(Triple(entity2id[record[0]]!!, relation2id[record[2]]!!, entity2id[record[1]]!!))
-                 }
-                
-              }
+            logger.debug("${record[0]} | ${record[1]} | ${record[2]} | ${record[3]}")
+            when (record[0]) {
+                "○" -> {
+                    trainData[Triple(entity2id[record[1]]!!, relation2id[record[3]]!!, entity2id[record[2]]!!)] = true
+                }
+                "×" -> {
+                    trainData[Triple(entity2id[record[1]]!!, relation2id[record[3]]!!, entity2id[record[2]]!!)] = false
+                }
+                "T" -> {
+                    trainData[Triple(entity2id[record[1]]!!, relation2id[record[2]]!!, entity2id[record[3]]!!)] = true
+                }
+                "F" -> {
+                    trainData[Triple(entity2id[record[1]]!!, relation2id[record[2]]!!, entity2id[record[3]]!!)] = false
+                }
+                else -> {
+                    if (record.size == 4) {
+                        unknownData.add(Triple(entity2id[record[1]]!!, relation2id[record[3]]!!, entity2id[record[2]]!!))
+                    } else if (record.size == 3) {
+                        unknownData.add(Triple(entity2id[record[0]]!!, relation2id[record[2]]!!, entity2id[record[1]]!!))
+                    }
+
+                }
             }
             record = csvReader.readNext()
         }

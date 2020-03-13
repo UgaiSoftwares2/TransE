@@ -91,14 +91,14 @@ fun main(args: Array<String>) {
         val triple: Triple<Int, Int, Int> = it
         val predict = transE.predictHead0(transE.id2relation[triple.second]!!, transE.id2entity[triple.third]!!)
         val pindex = predict.keys.indexOf(transE.id2entity[triple.first]!!) + 1
-            unknownNum++
-            if (pindex == 1) {
-                unknownHitOne++
-            }
-            if (pindex <= 10) {
-                unknownHitTen++
-            }
-            unknownMRR += (1.0 / pindex)
+        unknownNum++
+        if (pindex == 1) {
+            unknownHitOne++
+        }
+        if (pindex <= 10) {
+            unknownHitTen++
+        }
+        unknownMRR += (1.0 / pindex)
     }
     println("unknownNum: $unknownNum")
     println("unknownHitOne: ${100.0 * unknownHitOne / unknownNum}")

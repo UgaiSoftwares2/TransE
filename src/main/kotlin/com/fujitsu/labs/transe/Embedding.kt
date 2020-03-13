@@ -21,6 +21,7 @@ abstract class Embedding {
 
     private val logger = KotlinLogging.logger {}
     protected val l1Flag: Boolean
+
     /**
      * Dimension
      */

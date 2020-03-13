@@ -17,6 +17,7 @@ import org.apache.jena.rdf.model.ModelFactory
  */
 class LoadCSV(private val fileName: String, private val separator: Char = ',') : RDFModel {
     private val logger = KotlinLogging.logger {}
+
     /**
      * エンティティのリストを得る.
      */

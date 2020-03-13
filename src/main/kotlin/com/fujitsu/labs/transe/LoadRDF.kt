@@ -6,14 +6,17 @@ import org.apache.jena.rdf.model.ModelFactory
 
 class LoadRDF(private val fileName: String, private val lang: String = "TURTLE") : RDFModel {
     private val logger = KotlinLogging.logger {}
+
     /**
      * リレーションのリストを得る.
      */
     override val relations: List<String>
+
     /**
      * エンティティのリストを得る.
      */
     override val entities: List<String>
+
     /**
      * 3つ組のリストを得る.
      */

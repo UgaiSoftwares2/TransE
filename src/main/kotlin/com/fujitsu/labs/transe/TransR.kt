@@ -159,7 +159,7 @@ class TransR : Embedding {
                 e2Vec[ii] += aRelationId[jj][ii] * tailVec[jj]
             }
         }
-        return (euc.d(e2Vec, arrayAdd(e1Vec, relationVec[relation2id[relation]!!]))<score)
+        return (euc.d(e2Vec, arrayAdd(e1Vec, relationVec[relation2id[relation]!!])) < score)
     }
 
     override fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransR {
