@@ -52,7 +52,7 @@ fun main(args: Array<String>) {
         val triple: Triple<Int, Int, Int> = it.key
         val predict = transE.predictHead0(transE.id2relation[triple.second]!!, transE.id2entity[triple.third]!!)
         val pindex = predict.keys.indexOf(transE.id2entity[triple.first]!!) + 1
-        if (it.value) {
+        if (it.value == 1) {
             positiveNum++
             if (pindex == 1) {
                 positiveHitOne++
@@ -61,7 +61,7 @@ fun main(args: Array<String>) {
                 positiveHitTen++
             }
             positiveMRR += (1.0 / pindex)
-        } else {
+        } else if(it.value == 0){
             negativeNum++
             if (pindex == 1) {
                 negativeHitOne++

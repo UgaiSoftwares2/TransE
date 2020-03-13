@@ -27,7 +27,7 @@ class TransEx : Embedding {
 
     private var relationTmp: Array<DoubleArray> = arrayOf()
     private var entityTmp: Array<DoubleArray> = arrayOf()
-    var trainData: MutableMap<Triple<Int, Int, Int>, Boolean> = mutableMapOf()
+    var trainData: MutableMap<Triple<Int, Int, Int>, Int> = mutableMapOf()
 
     constructor(fileName: String) : super(fileName)
     constructor() : super()
@@ -244,13 +244,36 @@ class TransEx : Embedding {
         logger.info("batchsize: $batchsize")
         for (epoch in 0 until nepoch) {
             res = 0.0
-            trainData.keys.shuffled().forEach {
+            trainData.toList().shuffled().forEach {
                 relationTmp = relationVec.clone()
                 entityTmp = entityVec.clone()
-                trainKb(it.first, it.third, it.second, trainData[it])
-                norm(relationTmp[it.second])
-                norm(entityTmp[it.first])
-                norm(entityTmp[it.third])
+                if (it.second == 2) {
+                    var j = randMax(entityNum)
+                    if (randMax(2) == 0) {
+                        while (ok.contains(Triple(it.first.first, it.first.second, j)) || j == it.first.first) {
+                            j = randMax(entityNum)
+                        }
+                        logger.debug("Learn O0 : ${j}")
+                        trainKb(it.first.first, it.first.third, it.first.second, 1)
+                        trainKb(it.first.first, j, it.first.second, 0)
+                    } else {
+                        while (ok.contains(Triple(j, it.first.second, it.first.third)) || j == it.first.third) {
+                            j = randMax(entityNum)
+                        }
+                        logger.debug("Learn O1 : ${j}")
+                        trainKb(it.first.first, it.first.third, it.first.second, 1)
+                        trainKb(j, it.first.third, it.first.second, 0)
+                    }
+                    norm(relationTmp[it.first.second])
+                    norm(entityTmp[it.first.first])
+                    norm(entityTmp[it.first.third])
+                    norm(entityTmp[j])
+                } else {
+                    trainKb(it.first.first, it.first.third, it.first.second, it.second)
+                    norm(relationTmp[it.first.second])
+                    norm(entityTmp[it.first.first])
+                    norm(entityTmp[it.first.third])
+                }
             }
             relationVec = relationTmp
             entityVec = entityTmp
@@ -297,15 +320,14 @@ class TransEx : Embedding {
     }
 
 
-    private fun trainKb(e1A: Int, e2A: Int, relA: Int, flag: Boolean?) {
+    private fun trainKb(e1A: Int, e2A: Int, relA: Int, flag: Int) {
         val sum1 = calcSum(e1A, e2A, relA)
-        if ((flag!! && sum1 > 0.005) || (!flag && sum1 < margin)) {
-            gradient(e1A, e2A, relA, flag)
-            if (flag) {
-                res = res + sum1
-            } else {
-                res = res + (margin - sum1)
-            }
+        if (flag == 1 && sum1 > 0.005) {
+            gradient(e1A, e2A, relA, true)
+            res = res + sum1
+        } else if (flag == 0 && sum1 < margin) {
+            gradient(e1A, e2A, relA, false)
+            res = res + (margin - sum1)
         }
     }
 }

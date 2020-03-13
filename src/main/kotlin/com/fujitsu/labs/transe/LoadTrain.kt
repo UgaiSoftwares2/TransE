@@ -20,7 +20,7 @@ class LoadTrain(private val fileName: String, private val separator: Char = ',',
                 private val relation2id: MutableMap<String, Int>) {
     private val logger = KotlinLogging.logger {}
 
-    val trainData: MutableMap<Triple<Int, Int, Int>, Boolean> = mutableMapOf()
+    val trainData: MutableMap<Triple<Int, Int, Int>, Int> = mutableMapOf()
     val unknownData: MutableList<Triple<Int, Int, Int>> = mutableListOf()
 
     init {
@@ -40,16 +40,19 @@ class LoadTrain(private val fileName: String, private val separator: Char = ',',
             logger.debug("${record[0]} | ${record[1]} | ${record[2]} | ${record[3]}")
             when (record[0]) {
                 "○" -> {
-                    trainData[Triple(entity2id[record[1]]!!, relation2id[record[3]]!!, entity2id[record[2]]!!)] = true
+                    trainData[Triple(entity2id[record[1]]!!, relation2id[record[3]]!!, entity2id[record[2]]!!)] = 1
                 }
                 "×" -> {
-                    trainData[Triple(entity2id[record[1]]!!, relation2id[record[3]]!!, entity2id[record[2]]!!)] = false
+                    trainData[Triple(entity2id[record[1]]!!, relation2id[record[3]]!!, entity2id[record[2]]!!)] = 0
                 }
                 "T" -> {
-                    trainData[Triple(entity2id[record[1]]!!, relation2id[record[2]]!!, entity2id[record[3]]!!)] = true
+                    trainData[Triple(entity2id[record[1]]!!, relation2id[record[2]]!!, entity2id[record[3]]!!)] = 1
                 }
                 "F" -> {
-                    trainData[Triple(entity2id[record[1]]!!, relation2id[record[2]]!!, entity2id[record[3]]!!)] = false
+                    trainData[Triple(entity2id[record[1]]!!, relation2id[record[2]]!!, entity2id[record[3]]!!)] = 0
+                }
+                "O" -> {
+                    trainData[Triple(entity2id[record[1]]!!, relation2id[record[2]]!!, entity2id[record[3]]!!)] = 2
                 }
                 else -> {
                     if (record.size == 4) {
