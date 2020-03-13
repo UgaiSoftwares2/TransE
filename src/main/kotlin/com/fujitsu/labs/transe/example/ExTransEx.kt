@@ -57,7 +57,7 @@ fun main(args: Array<String>) {
         }
         logger.info("End Preparing (${timeElapsed}ms)")
         logger.info("Train CSV Loading...")
-        transE.trainData = LoadTrain(cmds[1],',',transE.entity2id, transE.relation2id).trainData
+        transE.trainData = LoadTrain(cmds[1],'\t',transE.entity2id, transE.relation2id).trainData
         timeElapsed = measureTimeMillis {
             transE.run()
         }
@@ -73,7 +73,7 @@ fun main(args: Array<String>) {
             val triples = csv.triples
             transE.prepare(entities, relations, triples)
             logger.info("Start Learning")
-            transE.trainData = LoadTrain(cmds[1],',',transE.entity2id, transE.relation2id).trainData
+            transE.trainData = LoadTrain(cmds[1],'\t',transE.entity2id, transE.relation2id).trainData
             val timeElapsed = measureTimeMillis {
                 transE.run()
             }
