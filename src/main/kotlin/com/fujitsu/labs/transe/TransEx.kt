@@ -63,7 +63,10 @@ class TransEx : Embedding {
         runBlocking {
             entityVec.forEachIndexed { index, value ->
                 launch(Dispatchers.Default) {
-                    map[id2entity[index]!!] = euc.d(vecCC, value)
+                   val distance = euc.d(vecCC, value)
+                   synchronized(map) {
+                    map[id2entity[index]!!] = distance
+                   }
                 }
             }
         }

@@ -34,8 +34,8 @@ abstract class Embedding {
      */
     protected val nbatches: Int
     protected val nepoch: Int
-    protected var id2entity: MutableMap<Int, String> = mutableMapOf()
-    protected var id2relation: MutableMap<Int, String> = mutableMapOf()
+    var id2entity: MutableMap<Int, String> = mutableMapOf()
+    var id2relation: MutableMap<Int, String> = mutableMapOf()
     protected var relationVec: Array<DoubleArray> = arrayOf()
     var entityVec: Array<DoubleArray> = arrayOf()
     protected var relationNum: Int = 0
