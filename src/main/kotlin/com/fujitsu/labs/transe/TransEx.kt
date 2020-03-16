@@ -240,43 +240,49 @@ class TransEx : Embedding {
     private fun bfgs() {
         logger.info("Start BFGS")
         res = 0.0
-        val batchsize = fbH.size / nbatches
+        val sizeOfTriple = trainData.size
+        val trainList = trainData.toList()
+        val batchsize = sizeOfTriple / nbatches
         logger.info("batchsize: $batchsize")
         for (epoch in 0 until nepoch) {
             res = 0.0
-            trainData.toList().shuffled().forEach {
+            for (batch in 0 until nbatches) {
                 relationTmp = relationVec.clone()
                 entityTmp = entityVec.clone()
-                if (it.second == 2) {
-                    var j = randMax(entityNum)
-                    if (randMax(2) == 0) {
-                        while (ok.contains(Triple(it.first.first, it.first.second, j)) || j == it.first.first) {
-                            j = randMax(entityNum)
+                for (k in 0 until batchsize) {
+                    var i = randMax(sizeOfTriple)
+                    val target = trainList[i]
+                    if (target.second == 2) {
+                        var j = randMax(entityNum)
+                        if (randMax(2) == 0) {
+                            while (ok.contains(Triple(target.first.first, target.first.second, j)) || j == target.first.first) {
+                                j = randMax(entityNum)
+                            }
+                            logger.debug("Learn O0 : ${j}")
+                            trainKb(target.first.first, target.first.third, target.first.second, 1)
+                            trainKb(target.first.first, j, target.first.second, 0)
+                        } else {
+                            while (ok.contains(Triple(j, target.first.second, target.first.third)) || j == target.first.third) {
+                                j = randMax(entityNum)
+                            }
+                            logger.debug("Learn O1 : ${j}")
+                            trainKb(target.first.first, target.first.third, target.first.second, 1)
+                            trainKb(j, target.first.third, target.first.second, 0)
                         }
-                        logger.debug("Learn O0 : ${j}")
-                        trainKb(it.first.first, it.first.third, it.first.second, 1)
-                        trainKb(it.first.first, j, it.first.second, 0)
+                        norm(relationTmp[target.first.second])
+                        norm(entityTmp[target.first.first])
+                        norm(entityTmp[target.first.third])
+                        norm(entityTmp[j])
                     } else {
-                        while (ok.contains(Triple(j, it.first.second, it.first.third)) || j == it.first.third) {
-                            j = randMax(entityNum)
-                        }
-                        logger.debug("Learn O1 : ${j}")
-                        trainKb(it.first.first, it.first.third, it.first.second, 1)
-                        trainKb(j, it.first.third, it.first.second, 0)
+                        trainKb(target.first.first, target.first.third, target.first.second, target.second)
+                        norm(relationTmp[target.first.second])
+                        norm(entityTmp[target.first.first])
+                        norm(entityTmp[target.first.third])
                     }
-                    norm(relationTmp[it.first.second])
-                    norm(entityTmp[it.first.first])
-                    norm(entityTmp[it.first.third])
-                    norm(entityTmp[j])
-                } else {
-                    trainKb(it.first.first, it.first.third, it.first.second, it.second)
-                    norm(relationTmp[it.first.second])
-                    norm(entityTmp[it.first.first])
-                    norm(entityTmp[it.first.third])
                 }
+                relationVec = relationTmp
+                entityVec = entityTmp
             }
-            relationVec = relationTmp
-            entityVec = entityTmp
             logger.info("epoch:$epoch $res")
         }
     }
