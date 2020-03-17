@@ -4,9 +4,11 @@ import com.opencsv.CSVParserBuilder
 import com.opencsv.CSVReaderBuilder
 import java.io.*
 import kotlin.system.exitProcess
+import mu.KotlinLogging
 
 
 fun main(args: Array<String>) {
+    val logger = KotlinLogging.logger {}
     if(args.size == 0) {
         println("command orig.tsv diff.tsv")
         exitProcess(0)
@@ -16,6 +18,8 @@ fun main(args: Array<String>) {
     val target = executer.annotationLoad(args[1])
     target.forEach {
         val index = orig.indexOf(it)
+//        logger.info{it}
+//        logger.info{index}
         if(index >= 0) {
             orig.removeAt(index)
         }
@@ -27,6 +31,7 @@ fun main(args: Array<String>) {
 }
 
 class TripleDiff {
+    val logger0 = KotlinLogging.logger {}
 
     fun tsvLoad(fileName: String) : MutableList<Triple<String, String, String>> {
         val ret: MutableList<Triple<String, String, String>> = mutableListOf()
@@ -41,7 +46,10 @@ class TripleDiff {
 
         var record: Array<String>? = csvReader.readNext()
         while (record != null) {
-            ret.add(Triple(record[0], record[1], record[2]))
+
+            val tri = Triple(record[0], record[2], record[1])
+//            logger0.info { tri }
+            ret.add(tri)
             record = csvReader.readNext()
         }
         fileReader.close()
@@ -64,7 +72,8 @@ class TripleDiff {
 
         var record: Array<String>? = csvReader.readNext()
         while (record != null) {
-            ret.add(Triple(record[1], record[2], record[3]))
+            val tri = Triple(record[1], record[2], record[3])
+            ret.add(tri)
             record = csvReader.readNext()
         }
         fileReader.close()

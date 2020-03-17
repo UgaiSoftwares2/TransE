@@ -48,7 +48,7 @@ fun main(args: Array<String>) {
     var positiveMRR = 0.0
     var negativeMRR = 0.0
     logger.info("Evaluation started...")
-    evalData.forEach {
+    evalData.filter { it.value == 1 || it.value == 0 }.forEach {
         val triple: Triple<Int, Int, Int> = it.key
         val predict = transE.predictHead0(transE.id2relation[triple.second]!!, transE.id2entity[triple.third]!!)
         val pindex = predict.keys.indexOf(transE.id2entity[triple.first]!!) + 1
