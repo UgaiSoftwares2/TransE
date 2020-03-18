@@ -37,7 +37,7 @@ abstract class Embedding {
     protected val nepoch: Int
     var id2entity: MutableMap<Int, String> = mutableMapOf()
     var id2relation: MutableMap<Int, String> = mutableMapOf()
-    protected var relationVec: Array<DoubleArray> = arrayOf()
+    var relationVec: Array<DoubleArray> = arrayOf()
     var entityVec: Array<DoubleArray> = arrayOf()
     protected var relationNum: Int = 0
     protected var entityNum: Int = 0
@@ -238,7 +238,7 @@ abstract class Embedding {
                 a[ii] /= x
     }
 
-    protected fun randMax(x: Int): Int = (srandom.nextDouble() * x).toInt()
+    protected fun randMax(x: Int): Int = srandom.nextInt(x)
 
     protected fun add(e1: Int, e2: Int, r: Int) {
         fbH.add(e1)

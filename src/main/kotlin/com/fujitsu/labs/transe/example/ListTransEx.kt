@@ -1,0 +1,65 @@
+package com.fujitsu.labs.transe.example
+
+import com.fujitsu.labs.transe.*
+import kotlin.system.exitProcess
+import kotlin.system.measureTimeMillis
+import mu.KotlinLogging
+import org.apache.commons.cli.DefaultParser
+import org.apache.commons.cli.HelpFormatter
+import org.apache.commons.cli.Options
+import org.apache.jena.query.QueryExecutionFactory
+import org.apache.jena.query.QueryFactory
+import org.apache.jena.query.ResultSetFormatter
+import smile.math.distance.EuclideanDistance
+
+private val logger = KotlinLogging.logger {}
+
+fun main(args: Array<String>) {
+    val euc = EuclideanDistance()
+    val options = Options().apply {
+        addOption("h", false, "display this help")
+        addOption("r", true, "format of RDF (default: TURTLE) TURTLE, N-TRIPLES, N3, RDF/XML, CSV or TSV")
+        addOption("p", true, "property file")
+    }
+    val cmd = DefaultParser().parse(options, args)
+    if (args.size == 0 || cmd.hasOption("h")) {
+        val formatter = HelpFormatter()
+        formatter.printHelp("TransEx [OPTIONS] vector.bin evalData.csv", options)
+        exitProcess(0)
+    }
+    val cmds = cmd.args
+    logger.info("Start RDF Graph Loading...")
+    logger.info("End RDF Graph Loading...")
+    val transE: TransEx =
+            if (cmd.hasOption("p")) {
+                TransEx(cmd.getOptionValue("p"))
+            } else {
+                TransEx()
+            }
+    logger.info("Vector Loading...")
+    transE.loadVectors(cmds[0])
+    logger.info("Evaluation Data Loading...")
+    val tData = LoadTrain(cmds[1], '\t', transE.entity2id, transE.relation2id)
+    logger.info("List generation started...")
+    val mapLocal : MutableMap<String, Double> = mutableMapOf()
+    tData.unknownData.forEach {
+        val triple: Triple<Int, Int, Int> = it
+        val vecAA = transE.relationVec[triple.second]
+        val vecRR = transE.entityVec[triple.third]
+        val vecCC = arraySub(vecRR, vecAA)
+        val distance = euc.d(vecCC, transE.entityVec[triple.first])
+        mapLocal[transE.id2entity[triple.first]!!] = distance
+    }
+    mapLocal.toList().sortedBy { it.second }.take(50).forEach {
+        println("${it.first}\t${it.second}")
+    }
+
+}
+
+fun arraySub(d1: DoubleArray, d2: DoubleArray): DoubleArray {
+    val ret = DoubleArray(d1.size)
+    for (i in 0 until d1.size) {
+        ret[i] = d1[i] - d2[i]
+    }
+    return ret
+}
