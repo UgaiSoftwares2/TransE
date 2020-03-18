@@ -39,6 +39,9 @@ class LoadTrain(private val fileName: String, private val separator: Char = ',',
         while (record != null) {
             logger.debug("${record[0]} | ${record[1]} | ${record[2]} | ${record[3]}")
             when (record[0]) {
+                "〇" -> {
+                    trainData[Triple(entity2id[record[1]]!!, relation2id[record[3]]!!, entity2id[record[2]]!!)] = 1
+                }
                 "○" -> {
                     trainData[Triple(entity2id[record[1]]!!, relation2id[record[3]]!!, entity2id[record[2]]!!)] = 1
                 }
