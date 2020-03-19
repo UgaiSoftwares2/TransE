@@ -63,12 +63,13 @@ class TransEx : Embedding {
         val vecCC = arraySub(vecRR, vecAA)
         //    val Head = Tail - Relation
         val map: MutableMap<String, Double> = mutableMapOf()
+
         runBlocking {
-            relationVec.forEachIndexed { index, value ->
+            entityVec.forEachIndexed { index, value ->
                 launch(Dispatchers.Default) {
                     val distance = euc.d(vecCC, value)
                     synchronized(map) {
-                        map[id2entity[index]!!] = distance
+                       map[id2entity[index]!!] = distance
                     }
                 }
             }
