@@ -2,6 +2,7 @@ package com.fujitsu.labs.transe.example
 
 import com.fujitsu.labs.transe.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlin.system.exitProcess
@@ -50,6 +51,7 @@ fun main(args: Array<String>) {
     var negativeHitTen = 0
     var positiveMRR = 0.0
     var negativeMRR = 0.0
+    var lock = 0
     logger.info("Evaluation started...")
     evalData.filter { it.value == 1 || it.value == 0 }.forEach {
         val triple: Triple<Int, Int, Int> = it.key
@@ -90,7 +92,15 @@ fun main(args: Array<String>) {
     var unknownHitTen = 0
     var unknownMRR = 0.0
     logger.info("Evaluation Unknown started...")
+    val channelOne = Channel<Int>(10)
+    val channelTen = Channel<Int>(10)
+    val channelMRR = Channel<Int>(10)
     runBlocking {
+        launch(Dispatchers.Default) {
+            for(x in channelOne) {
+                unknownHitOne ++
+            }
+        }
         tData.unknownData.forEach {
             launch(Dispatchers.Default) {
                 val triple: Triple<Int, Int, Int> = it
@@ -100,9 +110,7 @@ fun main(args: Array<String>) {
                     unknownNum++
                 }
                 if (pindex == 1) {
-                    synchronized(unknownHitOne) {
-                        unknownHitOne++
-                    }
+                    channelOne.send(1)
                 }
                 if (pindex <= 10) {
                     synchronized(unknownHitTen) {

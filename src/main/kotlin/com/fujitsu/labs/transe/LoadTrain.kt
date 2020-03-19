@@ -38,23 +38,23 @@ class LoadTrain(private val fileName: String, private val separator: Char = ',',
         var record: Array<String>? = csvReader.readNext()
         while (record != null) {
             logger.debug("${record[0]} | ${record[1]} | ${record[2]} | ${record[3]}")
-            when (record[0]) {
-                "〇" -> {
+            when  {
+                record[0].startsWith("〇") -> {
                     trainData[Triple(entity2id[record[1]]!!, relation2id[record[3]]!!, entity2id[record[2]]!!)] = 1
                 }
-                "○" -> {
+                record[0].startsWith("○") -> {
                     trainData[Triple(entity2id[record[1]]!!, relation2id[record[3]]!!, entity2id[record[2]]!!)] = 1
                 }
-                "×" -> {
+                record[0].startsWith("×") -> {
                     trainData[Triple(entity2id[record[1]]!!, relation2id[record[3]]!!, entity2id[record[2]]!!)] = 0
                 }
-                "T" -> {
+                record[0].startsWith("T" )-> {
                     trainData[Triple(entity2id[record[1]]!!, relation2id[record[2]]!!, entity2id[record[3]]!!)] = 1
                 }
-                "F" -> {
+                record[0].startsWith("F" )-> {
                     trainData[Triple(entity2id[record[1]]!!, relation2id[record[2]]!!, entity2id[record[3]]!!)] = 0
                 }
-                "O" -> {
+                record[0].startsWith("O" )-> {
                     trainData[Triple(entity2id[record[1]]!!, relation2id[record[2]]!!, entity2id[record[3]]!!)] = 2
                 }
                 else -> {
