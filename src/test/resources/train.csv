@@ -1,5 +1,5 @@
-T,http://ex.com/A,http://ex.com/r1,http://ex.com/B
-F,http://ex.com/A,http://ex.com/r1,http://ex.com/C
+O,http://ex.com/A,http://ex.com/r1,http://ex.com/B
+O,http://ex.com/A,http://ex.com/r1,http://ex.com/C
 T,http://ex.com/C,http://ex.com/r2,http://ex.com/D
 F,http://ex.com/B,http://ex.com/r3,http://ex.com/D
 T,http://aaa.com/B,http://ex.com/r3,http://aaa.com/D
