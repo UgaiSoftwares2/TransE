@@ -1,6 +1,9 @@
 package com.fujitsu.labs.transe.example
 
 import com.fujitsu.labs.transe.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlin.system.exitProcess
 import kotlin.system.measureTimeMillis
 import mu.KotlinLogging
@@ -87,18 +90,30 @@ fun main(args: Array<String>) {
     var unknownHitTen = 0
     var unknownMRR = 0.0
     logger.info("Evaluation Unknown started...")
-    tData.unknownData.forEach {
-        val triple: Triple<Int, Int, Int> = it
-        val predict = transE.predictHead0(transE.id2relation[triple.second]!!, transE.id2entity[triple.third]!!)
-        val pindex = predict.keys.indexOf(transE.id2entity[triple.first]!!) + 1
-        unknownNum++
-        if (pindex == 1) {
-            unknownHitOne++
+    runBlocking {
+        tData.unknownData.forEach {
+            launch(Dispatchers.Default) {
+                val triple: Triple<Int, Int, Int> = it
+                val predict = transE.predictHead0(transE.id2relation[triple.second]!!, transE.id2entity[triple.third]!!)
+                val pindex = predict.keys.indexOf(transE.id2entity[triple.first]!!) + 1
+                synchronized(unknownNum) {
+                    unknownNum++
+                }
+                if (pindex == 1) {
+                    synchronized(unknownHitOne) {
+                        unknownHitOne++
+                    }
+                }
+                if (pindex <= 10) {
+                    synchronized(unknownHitTen) {
+                        unknownHitTen++
+                    }
+                }
+                synchronized(unknownMRR) {
+                    unknownMRR += (1.0 / pindex)
+                }
+            }
         }
-        if (pindex <= 10) {
-            unknownHitTen++
-        }
-        unknownMRR += (1.0 / pindex)
     }
     println("unknownNum: $unknownNum")
     println("unknownHitOne: ${100.0 * unknownHitOne / unknownNum}")
