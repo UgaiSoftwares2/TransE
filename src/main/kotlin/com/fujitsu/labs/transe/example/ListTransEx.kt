@@ -50,13 +50,13 @@ fun main(args: Array<String>) {
         val distance = euc.d(vecCC, transE.entityVec[triple.first])
         mapLocal[it] = distance
     }
-    mapLocal.toList().sortedBy { it.second }.take(50).forEach {
-        println("${it.first.first}\t${it.first.third}\t${it.first.second}\t${it.second}")
-    }
-    mapLocal.toList().sortedByDescending { it.second }.take(50).forEach {
-        println("${it.first.first}\t${it.first.third}\t${it.first.second}\t${it.second}")
+    mapLocal.toList().sortedBy { it.second }.take(100).forEach {
+        println("${transE.id2entity[it.first.first]}\t${transE.id2entity[it.first.third]}\t${transE.id2relation[it.first.second]}\t${it.second}\tT")
     }
 
+    mapLocal.toList().sortedByDescending { it.second }.take(100).forEach {
+        println("${transE.id2entity[it.first.first]}\t${transE.id2entity[it.first.third]}\t${transE.id2relation[it.first.second]}\t${it.second}\tF")
+    }
 }
 
 fun arraySub(d1: DoubleArray, d2: DoubleArray): DoubleArray {
