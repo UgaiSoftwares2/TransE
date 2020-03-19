@@ -9,8 +9,6 @@ import kotlin.system.measureTimeMillis
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import mu.KotlinLogging
 import smile.math.distance.EuclideanDistance
 
@@ -65,13 +63,13 @@ class TransEx : Embedding {
         val vecCC = arraySub(vecRR, vecAA)
         //    val Head = Tail - Relation
         val map: MutableMap<String, Double> = mutableMapOf()
-        val mutex = Mutex()
+
         runBlocking {
-            relationVec.forEachIndexed { index, value ->
+            entityVec.forEachIndexed { index, value ->
                 launch(Dispatchers.Default) {
                     val distance = euc.d(vecCC, value)
-                    mutex.withLock {
-                        map[id2entity[index]!!] = distance
+                    synchronized(map) {
+                       map[id2entity[index]!!] = distance
                     }
                 }
             }

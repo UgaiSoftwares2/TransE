@@ -2,7 +2,6 @@ package com.fujitsu.labs.transe.example
 
 import com.fujitsu.labs.transe.*
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlin.system.exitProcess
@@ -51,7 +50,6 @@ fun main(args: Array<String>) {
     var negativeHitTen = 0
     var positiveMRR = 0.0
     var negativeMRR = 0.0
-    var lock = 0
     logger.info("Evaluation started...")
     evalData.filter { it.value == 1 || it.value == 0 }.forEach {
         val triple: Triple<Int, Int, Int> = it.key
@@ -92,37 +90,20 @@ fun main(args: Array<String>) {
     var unknownHitTen = 0
     var unknownMRR = 0.0
     logger.info("Evaluation Unknown started...")
-    val channelOne = Channel<Int>(10)
-    val channelTen = Channel<Int>(10)
-    val channelMRR = Channel<Int>(10)
-    runBlocking {
-        launch(Dispatchers.Default) {
-            for(x in channelOne) {
-                unknownHitOne ++
-            }
-        }
         tData.unknownData.forEach {
-            launch(Dispatchers.Default) {
                 val triple: Triple<Int, Int, Int> = it
                 val predict = transE.predictHead0(transE.id2relation[triple.second]!!, transE.id2entity[triple.third]!!)
                 val pindex = predict.keys.indexOf(transE.id2entity[triple.first]!!) + 1
-                synchronized(unknownNum) {
                     unknownNum++
-                }
                 if (pindex == 1) {
-                    channelOne.send(1)
+                    unknownHitOne++
                 }
                 if (pindex <= 10) {
-                    synchronized(unknownHitTen) {
                         unknownHitTen++
-                    }
                 }
-                synchronized(unknownMRR) {
                     unknownMRR += (1.0 / pindex)
-                }
-            }
         }
-    }
+
     println("unknownNum: $unknownNum")
     println("unknownHitOne: ${100.0 * unknownHitOne / unknownNum}")
     println("unknownHitTen: ${100.0 * unknownHitTen / unknownNum}")
