@@ -63,21 +63,12 @@ class TransEx : Embedding {
         val vecCC = arraySub(vecRR, vecAA)
         //    val Head = Tail - Relation
         val map: MutableMap<String, Double> = mutableMapOf()
-        val entityNum = entityVec.size
-//        logger.info("Entity Num : ${entityNum}")
-        val localBatch = 10000
         runBlocking {
-            for (i in 0 until (entityNum / localBatch) + 1) {
+            relationVec.forEachIndexed { index, value ->
                 launch(Dispatchers.Default) {
-//                    logger.info("local eval start")
-                    val mapLocal: MutableMap<String, Double> = mutableMapOf()
-                    for (j in i * initbatch until (i + 1) * localBatch - 1) {
-                        if (j >= entityNum) break
-                        val distance = euc.d(vecCC, entityVec[j])
-                        mapLocal[id2entity[j]!!] = distance
-                    }
+                    val distance = euc.d(vecCC, value)
                     synchronized(map) {
-                        map.putAll(mapLocal)
+                        map[id2entity[index]!!] = distance
                     }
                 }
             }

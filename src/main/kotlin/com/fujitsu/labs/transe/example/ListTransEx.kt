@@ -41,17 +41,20 @@ fun main(args: Array<String>) {
     logger.info("Evaluation Data Loading...")
     val tData = LoadTrain(cmds[1], '\t', transE.entity2id, transE.relation2id)
     logger.info("List generation started...")
-    val mapLocal : MutableMap<String, Double> = mutableMapOf()
+    val mapLocal : MutableMap<Triple<Int, Int, Int>, Double> = mutableMapOf()
     tData.unknownData.forEach {
         val triple: Triple<Int, Int, Int> = it
         val vecAA = transE.relationVec[triple.second]
         val vecRR = transE.entityVec[triple.third]
         val vecCC = arraySub(vecRR, vecAA)
         val distance = euc.d(vecCC, transE.entityVec[triple.first])
-        mapLocal[transE.id2entity[triple.first]!!] = distance
+        mapLocal[it] = distance
     }
     mapLocal.toList().sortedBy { it.second }.take(50).forEach {
-        println("${it.first}\t${it.second}")
+        println("${it.first.first}\t${it.first.third}\t${it.first.second}\t${it.second}")
+    }
+    mapLocal.toList().sortedByDescending { it.second }.take(50).forEach {
+        println("${it.first.first}\t${it.first.third}\t${it.first.second}\t${it.second}")
     }
 
 }
