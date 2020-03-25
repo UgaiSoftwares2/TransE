@@ -10,7 +10,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
-import smile.math.distance.EuclideanDistance
 
 /**
  * TransEを用いた学習、予測を行うクラス.
@@ -288,15 +287,14 @@ class TransEx : Embedding {
         }
     }
 
-
     private fun trainKb(e1A: Int, e2A: Int, relA: Int, flag: Boolean?) {
         val sum1 = calcSum(e1A, e2A, relA)
         if ((flag!! && sum1 > 0.005) || (!flag!! && sum1 < margin)) {
             gradient(e1A, e2A, relA, flag)
-            if(flag!!) {
+            if (flag!!) {
                 res = res + sum1
             } else {
-                res = res + (margin-sum1)
+                res = res + (margin - sum1)
             }
         }
     }

@@ -10,7 +10,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
-import smile.math.distance.EuclideanDistance
 
 /**
  * TransEを用いた学習、予測を行うクラス.

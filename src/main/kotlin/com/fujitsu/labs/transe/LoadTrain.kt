@@ -2,11 +2,10 @@ package com.fujitsu.labs.transe
 
 import com.opencsv.CSVParserBuilder
 import com.opencsv.CSVReaderBuilder
-import mu.KotlinLogging
 import java.io.BufferedReader
 import java.io.FileInputStream
 import java.io.InputStreamReader
-
+import mu.KotlinLogging
 
 /**
  * CSVからグラフデータを読み込む.
@@ -15,12 +14,15 @@ import java.io.InputStreamReader
  * CSVのファイル名を入力として、予測モジュールの入力を作成する
  * @param fileName ファイル名.
  */
-class LoadTrain(private val fileName: String, private val separator: Char = ',',
-                private val entity2id: MutableMap<String, Int>,
-                private val relation2id: MutableMap<String, Int>) {
+class LoadTrain(
+    private val fileName: String,
+    private val separator: Char = ',',
+    private val entity2id: MutableMap<String, Int>,
+    private val relation2id: MutableMap<String, Int>
+) {
     private val logger = KotlinLogging.logger {}
 
-    val trainData : MutableMap<Triple<Int, Int, Int>, Boolean> = mutableMapOf()
+    val trainData: MutableMap<Triple<Int, Int, Int>, Boolean> = mutableMapOf()
     init {
 
         logger.info("--- Read line by line ---")
@@ -35,9 +37,9 @@ class LoadTrain(private val fileName: String, private val separator: Char = ',',
 
         var record: Array<String>? = csvReader.readNext()
         while (record != null) {
-            logger.debug(record[0] + " | " + record[1] + " | " + record[2]+ " | " + record[3])
+            logger.debug(record[0] + " | " + record[1] + " | " + record[2] + " | " + record[3])
             trainData[Triple(entity2id[record[1]]!!, relation2id[record[2]]!!, entity2id[record[3]]!!)] =
-                    if(record[0] == "T") true else false
+                    if (record[0] == "T") true else false
             record = csvReader.readNext()
         }
 
