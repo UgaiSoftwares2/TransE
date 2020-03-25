@@ -1,9 +1,6 @@
 package com.fujitsu.labs.transe
 
 import org.assertj.core.api.Assertions
-import org.junit.Assert
-import java.io.StringWriter
-import kotlin.system.measureTimeMillis
 
 class LoadTrainTest {
     @org.junit.Test
