@@ -49,6 +49,7 @@ export default class App extends Vue {
    public OnClick(event: Event) {
        console.log(event.target) ;
        this.msg = "Clicked" ;
+       router.push("/prediction/" + this.selected);
        router.replace("/about/" + this.selected);
        console.log(this.text) ;
        console.log(this.selected) ;

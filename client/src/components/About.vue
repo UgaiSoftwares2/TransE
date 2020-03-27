@@ -4,7 +4,7 @@
     <H1>Profile</H1>
     <table class="table table-striped">
     <tbody>
-    <tr v-for="(value, name) in jjj.profile">
+    <tr v-for="(value, name) in profile">
     <th>{{ name }}</th><td>{{ value }}</td>
     </tr>
     </tbody>
@@ -35,22 +35,31 @@ export default class About extends Vue {
   private count = 0
 
   public jjj = { profile : [] }
+  public profile = []
+
   public iod : string = 'AB-04000014'
+  public iodOld : string = 'AB-04000014'
+
+  public getIod() {
+         if(undefined !== this.$route && this.$route.params.uId !== undefined) {
+	   this.iod = this.$route.params.uId
+	 }
+  }
+
 
   public getJJJ() {
          if(undefined !== this.$route && this.$route.params.uId !== undefined) {
 	   this.iod = this.$route.params.uId
 	 }
-         console.log("IOD: " + this.iod)
-         axios.get('http://granados.ling.flab.fujitsu.co.jp:8989/clustering/webapi/reaction/' + this.iod)
+         axios.get('../webapi/reaction/' + this.iod)
          .then(response => {
 	       console.log(response)
                this.jjj = response.data
-//	       return response
+               this.profile = this.jjj.profile
+//               this.$set(this, "jjj", response.data)
 	       })
          .catch(function(err) {
 	       console.log(err)
-//	       return {}
 	       } )
 
   }
@@ -62,6 +71,12 @@ export default class About extends Vue {
 
   updated() {
      console.log("Updated About")
+//     this.getJJJ()
+     this.getIod()
+     if(this.iod !== this.iodOld) {
+       this.getJJJ()
+       this.iodOld = this.iod
+     }
   }
 }
 </script>

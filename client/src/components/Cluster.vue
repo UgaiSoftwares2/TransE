@@ -31,9 +31,13 @@ export default class Cluster extends Vue {
   private count = 0
 
   public jjj = { profile : [] }
+  public iod : string = 'AB-04000014'
 
   public getJJJ() {
-         axios.get('http://granados.ling.flab.fujitsu.co.jp:8989/clustering/webapi/reaction/AB-04000014')
+         if(undefined !== this.$route && this.$route.params.uId !== undefined) {
+           this.iod = this.$route.params.uId
+         }
+         axios.get('../webapi/reaction/' + this.iod)
          .then(response => {
 	       console.log(response)
                this.jjj = response.data
