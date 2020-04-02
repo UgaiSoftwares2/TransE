@@ -8,7 +8,6 @@ import mu.KotlinLogging
 import org.apache.commons.cli.DefaultParser
 import org.apache.commons.cli.Options
 
-
 fun main(args: Array<String>) {
     val logger = KotlinLogging.logger {}
     val options = Options().apply {
@@ -22,9 +21,9 @@ fun main(args: Array<String>) {
         exitProcess(0)
     }
     val executer = MakeDiff()
-    val orig = executer.tsvLoad(args[0])
+    val orig = executer.tsvLoad(cmd.args[0])
     val flag = !cmd.hasOption("f")
-    val target = executer.annotationLoad(args[1], flag)
+    val target = executer.annotationLoad(cmd.args[1], flag)
     val same: MutableList<Triple<String, String, String>> = mutableListOf()
     val ugai: MutableList<Triple<String, String, String>> = mutableListOf()
     target.forEach {
@@ -37,17 +36,17 @@ fun main(args: Array<String>) {
         }
     }
 
+        println("Common: ${same.size}")
     same.forEach {
-        println("Common")
         println("${it.first}\t${it.second}\t${it.third}")
     }
 
-    orig.forEach {
         println("Okajima Only")
+    orig.forEach {
         println("${it.first}\t${it.second}\t${it.third}")
     }
-    ugai.forEach {
         println("Ugai Only")
+    ugai.forEach {
         println("${it.first}\t${it.second}\t${it.third}")
     }
 }
@@ -76,9 +75,7 @@ class MakeDiff {
         fileReader.close()
         csvReader.close()
         return ret
-
     }
-
 
     fun annotationLoad(fileName: String, flag: Boolean): MutableList<Triple<String, String, String>> {
         val ret: MutableList<Triple<String, String, String>> = mutableListOf()
@@ -102,7 +99,5 @@ class MakeDiff {
         fileReader.close()
         csvReader.close()
         return ret
-
     }
-
 }

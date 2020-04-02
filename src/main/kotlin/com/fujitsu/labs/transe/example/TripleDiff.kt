@@ -6,10 +6,9 @@ import java.io.*
 import kotlin.system.exitProcess
 import mu.KotlinLogging
 
-
 fun main(args: Array<String>) {
     val logger = KotlinLogging.logger {}
-    if(args.size == 0) {
+    if (args.size == 0) {
         println("command orig.tsv diff.tsv")
         exitProcess(0)
     }
@@ -20,7 +19,7 @@ fun main(args: Array<String>) {
         val index = orig.indexOf(it)
 //        logger.info{it}
 //        logger.info{index}
-        if(index >= 0) {
+        if (index >= 0) {
             orig.removeAt(index)
         }
     }
@@ -33,7 +32,7 @@ fun main(args: Array<String>) {
 class TripleDiff {
     val logger0 = KotlinLogging.logger {}
 
-    fun tsvLoad(fileName: String) : MutableList<Triple<String, String, String>> {
+    fun tsvLoad(fileName: String): MutableList<Triple<String, String, String>> {
         val ret: MutableList<Triple<String, String, String>> = mutableListOf()
         val fileReader = BufferedReader(InputStreamReader(FileInputStream(fileName), "UTF-8"))
         val parser = CSVParserBuilder()
@@ -55,11 +54,9 @@ class TripleDiff {
         fileReader.close()
         csvReader.close()
         return ret
-
     }
 
-
-    fun annotationLoad(fileName: String) : MutableList<Triple<String, String, String>> {
+    fun annotationLoad(fileName: String): MutableList<Triple<String, String, String>> {
         val ret: MutableList<Triple<String, String, String>> = mutableListOf()
         val fileReader = BufferedReader(InputStreamReader(FileInputStream(fileName), "UTF-8"))
         val parser = CSVParserBuilder()
@@ -79,7 +76,5 @@ class TripleDiff {
         fileReader.close()
         csvReader.close()
         return ret
-
     }
-
 }

@@ -24,15 +24,23 @@ fun main(args: Array<String>) {
         exitProcess(0)
     }
     val executer = HasId()
-    val orig0 = executer.tsvLoad(args[0])
+    val orig0 = executer.tsvLoad(cmd.args[0])
     val flag = !cmd.hasOption("f")
-    val target = executer.annotationLoad(args[1])
+    val target = executer.annotationLoad(cmd.args[1])
     target.forEach {
         if (orig0.contains(it.key.first) && flag) {
+            if(it.value) {
             println("〇\t${it.key.first}\t${it.key.second}\t${it.key.third}")
+            } else {
+            println("×\t${it.key.first}\t${it.key.second}\t${it.key.third}")
+            }
         }
         if (!orig0.contains(it.key.first) && !flag) {
+            if(it.value) {
+            println("〇\t${it.key.first}\t${it.key.second}\t${it.key.third}")
+            } else {
             println("×\t${it.key.first}\t${it.key.second}\t${it.key.third}")
+            }
         }
 
     }

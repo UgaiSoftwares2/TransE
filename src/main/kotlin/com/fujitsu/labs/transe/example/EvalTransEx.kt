@@ -1,18 +1,11 @@
 package com.fujitsu.labs.transe.example
 
 import com.fujitsu.labs.transe.*
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlin.system.exitProcess
-import kotlin.system.measureTimeMillis
 import mu.KotlinLogging
 import org.apache.commons.cli.DefaultParser
 import org.apache.commons.cli.HelpFormatter
 import org.apache.commons.cli.Options
-import org.apache.jena.query.QueryExecutionFactory
-import org.apache.jena.query.QueryFactory
-import org.apache.jena.query.ResultSetFormatter
 
 private val logger = KotlinLogging.logger {}
 
@@ -64,7 +57,7 @@ fun main(args: Array<String>) {
                 positiveHitTen++
             }
             positiveMRR += (1.0 / pindex)
-        } else if(it.value == 0){
+        } else if (it.value == 0) {
             negativeNum++
             if (pindex == 1) {
                 negativeHitOne++
@@ -73,7 +66,6 @@ fun main(args: Array<String>) {
                 negativeHitTen++
             }
             negativeMRR += (1.0 / pindex)
-
         }
     }
     println("positiveNum: $positiveNum")
@@ -108,5 +100,4 @@ fun main(args: Array<String>) {
     println("unknownHitOne: ${100.0 * unknownHitOne / unknownNum}")
     println("unknownHitTen: ${100.0 * unknownHitTen / unknownNum}")
     println("unknownMRR(Mean Reciprocal Rank): ${unknownMRR / unknownNum}")
-
 }
