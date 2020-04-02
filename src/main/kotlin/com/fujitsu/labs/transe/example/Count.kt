@@ -123,7 +123,7 @@ class Count {
         var record: Array<String>? = csvReader.readNext()
         while (record != null) {
                 val tri = Triple(record[1], record[2], record[3])
-            if(record[0]!! == "〇") {
+            if(record[0]!!.startsWith("〇")) {
                 ret[tri] = true
             } else {
                 ret[tri] = false
