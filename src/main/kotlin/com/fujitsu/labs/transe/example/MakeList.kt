@@ -8,7 +8,6 @@ import mu.KotlinLogging
 import org.apache.commons.cli.DefaultParser
 import org.apache.commons.cli.Options
 
-
 fun main(args: Array<String>) {
     val logger = KotlinLogging.logger {}
     val options = Options().apply {
@@ -22,9 +21,9 @@ fun main(args: Array<String>) {
         exitProcess(0)
     }
     val executer = MakeDiff()
-    val orig = executer.tsvLoad(args[0])
+    val orig = executer.tsvLoad(cmd.args[0])
     val flag = !cmd.hasOption("f")
-    val target = executer.annotationLoad(args[1], flag)
+    val target = executer.annotationLoad(cmd.args[1], flag)
     val same: MutableList<Triple<String, String, String>> = mutableListOf()
     val ugai: MutableList<Triple<String, String, String>> = mutableListOf()
     target.forEach {
@@ -74,9 +73,7 @@ fun printTriple(triple: Triple<String, String, String>) {
             !triple.third.endsWith("圧") &&
             !triple.third.endsWith("効果")) return
     if (triple.second.length > 5) return
-    println("${triple.first}\t${triple.second}\t${triple.third}")
-
-
+    println("${triple.first}\t${triple.third}\t${triple.second}")
 }
 
 class MakeList {
@@ -103,9 +100,7 @@ class MakeList {
         fileReader.close()
         csvReader.close()
         return ret
-
     }
-
 
     fun annotationLoad(fileName: String, flag: Boolean): MutableList<Triple<String, String, String>> {
         val ret: MutableList<Triple<String, String, String>> = mutableListOf()
@@ -129,7 +124,5 @@ class MakeList {
         fileReader.close()
         csvReader.close()
         return ret
-
     }
-
 }

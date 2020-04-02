@@ -2,14 +2,10 @@ package com.fujitsu.labs.transe.example
 
 import com.fujitsu.labs.transe.*
 import kotlin.system.exitProcess
-import kotlin.system.measureTimeMillis
 import mu.KotlinLogging
 import org.apache.commons.cli.DefaultParser
 import org.apache.commons.cli.HelpFormatter
 import org.apache.commons.cli.Options
-import org.apache.jena.query.QueryExecutionFactory
-import org.apache.jena.query.QueryFactory
-import org.apache.jena.query.ResultSetFormatter
 import smile.math.distance.EuclideanDistance
 
 private val logger = KotlinLogging.logger {}
@@ -41,7 +37,7 @@ fun main(args: Array<String>) {
     logger.info("Evaluation Data Loading...")
     val tData = LoadTrain(cmds[1], '\t', transE.entity2id, transE.relation2id)
     logger.info("List generation started...")
-    val mapLocal : MutableMap<Triple<Int, Int, Int>, Double> = mutableMapOf()
+    val mapLocal: MutableMap<Triple<Int, Int, Int>, Double> = mutableMapOf()
     tData.unknownData.forEach {
         val triple: Triple<Int, Int, Int> = it
         val vecAA = transE.relationVec[triple.second]
