@@ -12,8 +12,8 @@ fun main(args: Array<String>) {
     val logger = KotlinLogging.logger {}
     val options = Options().apply {
         addOption("t", false, "True Cases (default)")
-        addOption("f", false, "False Cases (default)")
-        addOption("h", false, "False Cases (default)")
+        addOption("f", false, "False Cases")
+        addOption("h", false, "Show this help")
     }
     val cmd = DefaultParser().parse(options, args)
     if (args.size == 0 || cmd.hasOption("h")) {
@@ -36,16 +36,15 @@ fun main(args: Array<String>) {
         }
     }
 
-        println("Common: ${same.size}")
+    println("Common")
     same.forEach {
         println("${it.first}\t${it.second}\t${it.third}")
     }
-
-        println("Okajima Only")
+    println("Okajima Only")
     orig.forEach {
         println("${it.first}\t${it.second}\t${it.third}")
     }
-        println("Ugai Only")
+    println("Ugai Only")
     ugai.forEach {
         println("${it.first}\t${it.second}\t${it.third}")
     }

@@ -251,46 +251,11 @@ abstract class Embedding {
      * 学習したベクトルをファイルに保存する.
      * @param fileName 保存するファイル名.
      */
-    fun saveVectors(fileName: String) {
-        val oos = ObjectOutputStream(FileOutputStream(fileName))
-        oos.writeObject(entityVec)
-        oos.writeObject(relationVec)
-        oos.writeObject(id2entity)
-        oos.writeObject(id2relation)
-        oos.writeObject(entity2id)
-        oos.writeObject(relation2id)
-        oos.close()
-    }
+    abstract fun saveVectors(fileName: String)
 
     /**
      * 学習済みベクトルを読み込む.
      */
-    fun loadVectors(fileName: String) {
-        val oos = ObjectInputStream(FileInputStream(fileName))
-        var x = oos.readObject()
-        when (x) {
-            is Array<*> -> entityVec = x as Array<DoubleArray>
-        }
-        x = oos.readObject()
-        when (x) {
-            is Array<*> -> relationVec = x as Array<DoubleArray>
-        }
-        x = oos.readObject()
-        when (x) {
-            is MutableMap<*, *> -> id2entity = x as MutableMap<Int, String>
-        }
-        x = oos.readObject()
-        when (x) {
-            is MutableMap<*, *> -> id2relation = x as MutableMap<Int, String>
-        }
-        x = oos.readObject()
-        when (x) {
-            is MutableMap<*, *> -> entity2id = x as MutableMap<String, Int>
-        }
-        x = oos.readObject()
-        when (x) {
-            is MutableMap<*, *> -> relation2id = x as MutableMap<String, Int>
-        }
-        oos.close()
-    }
+    abstract fun loadVectors(fileName: String)
+
 }

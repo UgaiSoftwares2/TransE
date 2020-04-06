@@ -13,6 +13,7 @@ fun main(args: Array<String>) {
     val options = Options().apply {
         addOption("h", false, "display this help")
         addOption("r", true, "format of RDF (default: TURTLE) TURTLE, N-TRIPLES, N3, RDF/XML, CSV or TSV")
+        addOption("e", true, "embedding algorithm (default:TransE) TransE, TransR")
         addOption("p", true, "property file")
     }
     val cmd = DefaultParser().parse(options, args)
@@ -24,12 +25,27 @@ fun main(args: Array<String>) {
     val cmds = cmd.args
     logger.info("Start RDF Graph Loading...")
     logger.info("End RDF Graph Loading...")
-    val transE: TransEx =
+    val transE: EmbeddingEx = if (cmd.hasOption("e")) {
+        if (cmd.getOptionValue("e") == "TransE" ) {
             if (cmd.hasOption("p")) {
                 TransEx(cmd.getOptionValue("p"))
             } else {
                 TransEx()
             }
+        } else {
+            if (cmd.hasOption("p")) {
+                TransRx(cmd.getOptionValue("p"))
+            } else {
+                TransRx()
+            }
+        }
+    } else {
+        if (cmd.hasOption("p")) {
+            TransEx(cmd.getOptionValue("p"))
+        } else {
+            TransEx()
+        }
+    }
     logger.info("Vector Loading...")
     transE.loadVectors(cmds[0])
     logger.info("Evaluation Data Loading...")

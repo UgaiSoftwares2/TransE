@@ -4,6 +4,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.ObjectInputStream
+import java.io.ObjectOutputStream
 
 /**
  * TransRを用いた学習、予測を行うクラス.
@@ -364,11 +368,7 @@ class TransR : Embedding {
                 tmp2 += a[rel][jj][ii] * entityVec[e2][jj]
             }
             var x = 2 * (tmp2 - tmp1 - relationVec[rel][ii])
-            if (l1Flag)
-                if (x > 0)
-                    x = 1.0
-                else
-                    x = -1.0
+            if (l1Flag) x = if (x > 0) 1.0 else -1.0
             for (jj in 0 until n) {
                 aTmp[rel][jj][ii] -= belta * rate * x * (entityVec[e1][jj] - entityVec[e2][jj])
             }
@@ -383,6 +383,7 @@ class TransR : Embedding {
     }
 
     private fun norm(a: DoubleArray, aa: Array<DoubleArray>) {
+        val lambda = 1.0
         while (true) {
             var x = 0.0
             for (ii in 0 until m) {
@@ -392,7 +393,6 @@ class TransR : Embedding {
                 x += sqr(tmp)
             }
             if (x > 1) {
-                val lambda = 1.0
                 for (ii in 0 until m) {
                     var tmp = 0.0
                     for (jj in 0 until n)
@@ -410,5 +410,57 @@ class TransR : Embedding {
 
     private fun sqr(x: Double): Double {
         return x * x
+    }
+
+    /**
+     * 学習したベクトルをファイルに保存する.
+     * @param fileName 保存するファイル名.
+     */
+    override fun saveVectors(fileName: String) {
+        val oos = ObjectOutputStream(FileOutputStream(fileName))
+        oos.writeObject(entityVec)
+        oos.writeObject(relationVec)
+        oos.writeObject(id2entity)
+        oos.writeObject(id2relation)
+        oos.writeObject(entity2id)
+        oos.writeObject(relation2id)
+        oos.writeObject(a)
+        oos.close()
+    }
+
+    /**
+     * 学習済みベクトルを読み込む.
+     */
+    override fun loadVectors(fileName: String) {
+        val oos = ObjectInputStream(FileInputStream(fileName))
+        var x = oos.readObject()
+        when (x) {
+            is Array<*> -> entityVec = x as Array<DoubleArray>
+        }
+        x = oos.readObject()
+        when (x) {
+            is Array<*> -> relationVec = x as Array<DoubleArray>
+        }
+        x = oos.readObject()
+        when (x) {
+            is MutableMap<*, *> -> id2entity = x as MutableMap<Int, String>
+        }
+        x = oos.readObject()
+        when (x) {
+            is MutableMap<*, *> -> id2relation = x as MutableMap<Int, String>
+        }
+        x = oos.readObject()
+        when (x) {
+            is MutableMap<*, *> -> entity2id = x as MutableMap<String, Int>
+        }
+        x = oos.readObject()
+        when (x) {
+            is MutableMap<*, *> -> relation2id = x as MutableMap<String, Int>
+        }
+        x = oos.readObject()
+        when (x) {
+            is Array<*> -> a = x as Array<Array<DoubleArray>>
+        }
+        oos.close()
     }
 }
