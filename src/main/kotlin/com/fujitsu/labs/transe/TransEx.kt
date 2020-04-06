@@ -240,6 +240,13 @@ class TransEx : EmbeddingEx {
         bfgs()
     }
 
+    override fun getHeadDistance(head: Int, relation: Int, tail: Int): Double {
+        val vecAA = relationVec[relation]
+        val vecRR = entityVec[tail]
+        val vecCC = arraySub(vecRR, vecAA)
+        return euc.d(vecCC, entityVec[head])
+    }
+
     private fun bfgs() {
         logger.info("Start BFGS")
         res = 0.0

@@ -166,6 +166,23 @@ class TransRx : EmbeddingEx {
         return (euc.d(e2Vec, arrayAdd(e1Vec, relationVec[relation2id[relation]!!])) < score)
     }
 
+    override fun getHeadDistance(head: Int, relation: Int, tail: Int): Double {
+        val e1Vec = DoubleArray(m)
+        val e2Vec = DoubleArray(m)
+        val vecAA = relationVec[relation]
+        val tailVec = entityVec[tail]
+        val headVec = entityVec[head]
+        val aRelationId = a[relation]
+        for (ii in 0 until m) {
+            for (jj in 0 until n) {
+                e1Vec[ii] += aRelationId[jj][ii] * headVec[jj]
+                e2Vec[ii] += aRelationId[jj][ii] * tailVec[jj]
+            }
+        }
+        val vecCC = arraySub(e2Vec, vecAA)
+        return euc.d(vecCC, e1Vec)
+    }
+
     override fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransRx {
         this.entities = entities
         this.relations = relations

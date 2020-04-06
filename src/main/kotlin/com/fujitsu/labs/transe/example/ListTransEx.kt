@@ -14,6 +14,7 @@ fun main(args: Array<String>) {
     val euc = EuclideanDistance()
     val options = Options().apply {
         addOption("h", false, "display this help")
+        addOption("e", true, "embedding algorithm (default:TransE) TransE, TransR")
         addOption("r", true, "format of RDF (default: TURTLE) TURTLE, N-TRIPLES, N3, RDF/XML, CSV or TSV")
         addOption("p", true, "property file")
     }
@@ -26,12 +27,27 @@ fun main(args: Array<String>) {
     val cmds = cmd.args
     logger.info("Start RDF Graph Loading...")
     logger.info("End RDF Graph Loading...")
-    val transE: TransEx =
+    val transE: EmbeddingEx = if (cmd.hasOption("e")) {
+        if (cmd.getOptionValue("e") == "TransE" ) {
             if (cmd.hasOption("p")) {
                 TransEx(cmd.getOptionValue("p"))
             } else {
                 TransEx()
             }
+        } else {
+            if (cmd.hasOption("p")) {
+                TransRx(cmd.getOptionValue("p"))
+            } else {
+                TransRx()
+            }
+        }
+    } else {
+        if (cmd.hasOption("p")) {
+            TransEx(cmd.getOptionValue("p"))
+        } else {
+            TransEx()
+        }
+    }
     logger.info("Vector Loading...")
     transE.loadVectors(cmds[0])
     logger.info("Evaluation Data Loading...")
@@ -39,12 +55,7 @@ fun main(args: Array<String>) {
     logger.info("List generation started...")
     val mapLocal: MutableMap<Triple<Int, Int, Int>, Double> = mutableMapOf()
     tData.unknownData.forEach {
-        val triple: Triple<Int, Int, Int> = it
-        val vecAA = transE.relationVec[triple.second]
-        val vecRR = transE.entityVec[triple.third]
-        val vecCC = arraySub(vecRR, vecAA)
-        val distance = euc.d(vecCC, transE.entityVec[triple.first])
-        mapLocal[it] = distance
+        mapLocal[it] = transE.getHeadDistance(it.first,it.second,it.third)
     }
     mapLocal.toList().sortedBy { it.second }.take(100).forEach {
         println("${transE.id2entity[it.first.first]}\t${transE.id2entity[it.first.third]}\t${transE.id2relation[it.first.second]}\t${it.second}\tT")

@@ -23,4 +23,6 @@ abstract class EmbeddingEx : Embedding {
     var trainData: MutableMap<Triple<Int, Int, Int>, Int> = mutableMapOf()
     constructor(fileName: String) : super(fileName)
     constructor() : super()
+
+    abstract fun getHeadDistance(head: Int, relation: Int, tail: Int) : Double
 }
