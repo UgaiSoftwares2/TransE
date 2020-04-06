@@ -10,6 +10,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.ObjectInputStream
+import java.io.ObjectOutputStream
 
 /**
  * TransEを用いた学習、予測を行うクラス.
@@ -307,5 +311,52 @@ class TransE : Embedding {
             res += margin + sum1 - sum2
             gradient(e1A, e2A, relA, e1B, e2B, relB)
         }
+    }
+
+    /**
+     * 学習したベクトルをファイルに保存する.
+     * @param fileName 保存するファイル名.
+     */
+    override fun saveVectors(fileName: String) {
+        val oos = ObjectOutputStream(FileOutputStream(fileName))
+        oos.writeObject(entityVec)
+        oos.writeObject(relationVec)
+        oos.writeObject(id2entity)
+        oos.writeObject(id2relation)
+        oos.writeObject(entity2id)
+        oos.writeObject(relation2id)
+        oos.close()
+    }
+
+    /**
+     * 学習済みベクトルを読み込む.
+     */
+    override fun loadVectors(fileName: String) {
+        val oos = ObjectInputStream(FileInputStream(fileName))
+        var x = oos.readObject()
+        when (x) {
+            is Array<*> -> entityVec = x as Array<DoubleArray>
+        }
+        x = oos.readObject()
+        when (x) {
+            is Array<*> -> relationVec = x as Array<DoubleArray>
+        }
+        x = oos.readObject()
+        when (x) {
+            is MutableMap<*, *> -> id2entity = x as MutableMap<Int, String>
+        }
+        x = oos.readObject()
+        when (x) {
+            is MutableMap<*, *> -> id2relation = x as MutableMap<Int, String>
+        }
+        x = oos.readObject()
+        when (x) {
+            is MutableMap<*, *> -> entity2id = x as MutableMap<String, Int>
+        }
+        x = oos.readObject()
+        when (x) {
+            is MutableMap<*, *> -> relation2id = x as MutableMap<String, Int>
+        }
+        oos.close()
     }
 }

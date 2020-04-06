@@ -15,6 +15,7 @@ fun main(args: Array<String>) {
         addOption("h", false, "display this help")
         addOption("s", true, "save vectors to file")
         addOption("l", true, "load vectors from file")
+        addOption("e", true, "embedding algorithm (default:TransE) TransE, TransR")
         addOption("r", true, "format of RDF (default: TURTLE) TURTLE, N-TRIPLES, N3, RDF/XML, CSV or TSV")
         addOption("p", true, "property file")
     }
@@ -38,12 +39,27 @@ fun main(args: Array<String>) {
                 LoadRDF(cmds[0])
             }
     logger.info("End RDF Graph Loading...")
-    val transE: TransEx =
+    val transE: EmbeddingEx = if (cmd.hasOption("e")) {
+        if (cmd.getOptionValue("e") == "TransE" ) {
             if (cmd.hasOption("p")) {
                 TransEx(cmd.getOptionValue("p"))
             } else {
                 TransEx()
             }
+        } else {
+            if (cmd.hasOption("p")) {
+                TransRx(cmd.getOptionValue("p"))
+            } else {
+                TransRx()
+            }
+        }
+    } else {
+        if (cmd.hasOption("p")) {
+            TransEx(cmd.getOptionValue("p"))
+        } else {
+            TransEx()
+        }
+    }
     if (cmd.hasOption("s")) {
         val entities = csv.entities
         val relations = csv.relations

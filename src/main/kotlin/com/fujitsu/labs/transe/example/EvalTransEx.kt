@@ -24,12 +24,27 @@ fun main(args: Array<String>) {
     val cmds = cmd.args
     logger.info("Start RDF Graph Loading...")
     logger.info("End RDF Graph Loading...")
-    val transE: TransEx =
+    val transE: EmbeddingEx = if (cmd.hasOption("e")) {
+        if (cmd.getOptionValue("e") == "TransE" ) {
             if (cmd.hasOption("p")) {
                 TransEx(cmd.getOptionValue("p"))
             } else {
                 TransEx()
             }
+        } else {
+            if (cmd.hasOption("p")) {
+                TransRx(cmd.getOptionValue("p"))
+            } else {
+                TransRx()
+            }
+        }
+    } else {
+        if (cmd.hasOption("p")) {
+            TransEx(cmd.getOptionValue("p"))
+        } else {
+            TransEx()
+        }
+    }
     logger.info("Vector Loading...")
     transE.loadVectors(cmds[0])
     logger.info("Evaluation Data Loading...")
