@@ -13,6 +13,7 @@ fun main(args: Array<String>) {
     val options = Options().apply {
         addOption("h", false, "display this help")
         addOption("r", true, "format of RDF (default: TURTLE) TURTLE, N-TRIPLES, N3, RDF/XML, CSV or TSV")
+        addOption("e", true, "embedding algorithm (default:TransE) TransE, TransR")
         addOption("p", true, "property file")
     }
     val cmd = DefaultParser().parse(options, args)
