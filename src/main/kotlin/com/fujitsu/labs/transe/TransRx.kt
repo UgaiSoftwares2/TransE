@@ -365,6 +365,8 @@ class TransRx : EmbeddingEx {
                         norm(relationTmp[target.first.second])
                         norm(entityTmp[target.first.first])
                         norm(entityTmp[target.first.third])
+                        norm(entityTmp[target.first.first], aTmp[target.first.second])
+                        norm(entityTmp[target.first.third], aTmp[target.first.second])
                     }
                 }
 //                relationVec = relationTmp
@@ -382,7 +384,7 @@ class TransRx : EmbeddingEx {
 
     private fun gradientOnePlus(e1A: Int, e2A: Int, relA: Int, flag: Int) {
         val sum1 = calcSum(e1A, e2A, relA)
-        if (flag == 1 && sum1 > 0.005) {
+        if (flag == 1 && sum1 > 0.05) {
             gradientOne(e1A, e2A, relA, -1)
             res = res + sum1
         } else if (flag == 0 && sum1 < margin) {
