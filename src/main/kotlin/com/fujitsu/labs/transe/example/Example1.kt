@@ -7,6 +7,8 @@ import com.fujitsu.labs.transe.LoadQuery
 import com.fujitsu.labs.transe.LoadRDF
 import com.fujitsu.labs.transe.TransE
 import com.fujitsu.labs.transe.TransR
+import com.fujitsu.labs.transe.TransD
+import com.fujitsu.labs.transe.TransH
 import kotlin.system.exitProcess
 import kotlin.system.measureTimeMillis
 import mu.KotlinLogging
@@ -24,7 +26,7 @@ fun main(args: Array<String>) {
         addOption("h", false, "display this help")
         addOption("s", true, "save vectors to file")
         addOption("l", true, "load vectors from file")
-        addOption("e", true, "embedding algorithm (default:TransE) TransE, TransR, TransE2 or TransU")
+        addOption("e", true, "embedding algorithm (default:TransE) TransE, TransR, TransH, TransD, TransE2 or TransU")
         addOption("r", true, "format of RDF (default: TURTLE) TURTLE, N-TRIPLES, N3, RDF/XML, CSV or TSV")
         addOption("p", true, "property file")
     }
@@ -55,6 +57,16 @@ fun main(args: Array<String>) {
                         TransR(cmd.getOptionValue("p"))
                     } else {
                         TransR()
+                    }
+                    "TransD" -> if (cmd.hasOption("p")) {
+                        TransD(cmd.getOptionValue("p"))
+                    } else {
+                        TransD()
+                    }
+                    "TransH" -> if (cmd.hasOption("p")) {
+                        TransH(cmd.getOptionValue("p"))
+                    } else {
+                        TransH()
                     }
                     else -> if (cmd.hasOption("p")) {
                         TransE(cmd.getOptionValue("p"))

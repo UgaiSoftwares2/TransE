@@ -81,7 +81,7 @@ class TransR : Embedding {
      */
     override fun predictRelation0(head: String, tail: String): Map<String, Double> {
         val headVec = entityVec[entity2id[head]!!]
-        val tailVec = entityVec[entity2id[head]!!]
+        val tailVec = entityVec[entity2id[tail]!!]
 
         // R = T - H
         val map: MutableMap<String, Double> = mutableMapOf()
