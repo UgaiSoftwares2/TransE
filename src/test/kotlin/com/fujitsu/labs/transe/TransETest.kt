@@ -50,7 +50,7 @@ class TransETest {
         val entities = listOf("A", "B", "C", "D", "E", "F", "T")
         val relations = listOf("r1", "r2", "r3")
         val triples = listOf(Triple("A", "B", "r2"),
-                Triple("A", "C", "r2"), Triple("C", "T", "r3"),
+                             Triple("A", "C", "r2"), Triple("C", "T", "r3"),
                 Triple("A", "D", "r2"), Triple("D", "T", "r3"),
                 Triple("A", "E", "r2"), Triple("E", "T", "r3"),
                 Triple("A", "F", "r1"), Triple("F", "T", "r3"))
