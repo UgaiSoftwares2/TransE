@@ -441,10 +441,9 @@ class TransD : Embedding {
     }
 
     private fun gradient(e1A: Int, e2A: Int, relA: Int, belta: Int, same: Int, tmp1: DoubleArray, tmp2: DoubleArray, e1: Double, e2: Double) {
-        var x = 0.0
         var s = 0.0
         for (ii in 0 until m) {
-            x = tmp2[ii] - tmp1[ii] - relationVec[relA][ii]
+            var x = tmp2[ii] - tmp1[ii] - relationVec[relA][ii]
             if (x > 0) x = belta * rate else x = -belta * rate
             s += x * relationTransVec[relA][ii]
             relationTransTmp[relA][ii] -= same * x * e1

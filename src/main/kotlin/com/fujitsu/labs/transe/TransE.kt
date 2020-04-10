@@ -25,8 +25,8 @@ class TransE : Embedding {
 
     private val leftEntity: MutableMap<Int, MutableMap<Int, Int>> = mutableMapOf()
     private val rightEntity: MutableMap<Int, MutableMap<Int, Int>> = mutableMapOf()
-    private val leftNum: MutableMap<Int, Double?> = mutableMapOf()
-    private val rightNum: MutableMap<Int, Double?> = mutableMapOf()
+    private val leftNum: MutableMap<Int, Double> = mutableMapOf()
+    private val rightNum: MutableMap<Int, Double> = mutableMapOf()
 
     private var relationTmp: Array<DoubleArray> = arrayOf()
     private var entityTmp: Array<DoubleArray> = arrayOf()
@@ -172,24 +172,14 @@ class TransE : Embedding {
         runBlocking {
             launch(Dispatchers.Default) {
                 for (i in 0 until relationNum) {
-                    var sum1 = 0.0
-                    var sum2 = 0.0
-                    for (value in leftEntity[i]!!.values) {
-                        sum1++
-                        sum2 += value
-                    }
-                    leftNum.put(i, sum2 / sum1)
+                    var sum2 = leftEntity[i]!!.values.sum().toDouble()
+                    leftNum.put(i, sum2 / leftEntity[i]!!.values.size.toDouble())
                 }
             }
             launch(Dispatchers.Default) {
                 for (i in 0 until relationNum) {
-                    var sum1 = 0.0
-                    var sum2 = 0.0
-                    for (value in rightEntity[i]!!.values) {
-                        sum1++
-                        sum2 += value
-                    }
-                    rightNum.put(i, sum2 / sum1)
+                    var sum2 = rightEntity[i]!!.values.sum().toDouble()
+                    rightNum.put(i, sum2 / rightEntity[i]!!.values.size.toDouble())
                 }
             }
         }
@@ -271,36 +261,52 @@ class TransE : Embedding {
 
     private fun calcSum(e1: Int, e2: Int, rel: Int): Double {
         var sum = 0.0
+        val e2Vec = entityVec[e2]
+        val e1Vec = entityVec[e1]
+        val relVec = relationVec[rel]
         if (l1Flag) {
             for (ii in 0 until n)
-                sum += Math.abs(entityVec[e2][ii] - entityVec[e1][ii] - relationVec[rel][ii])
+                sum += Math.abs(e2Vec[ii] - e1Vec[ii] - relVec[ii])
         } else {
             for (ii in 0 until n)
-                sum += Math.pow(entityVec[e2][ii] - entityVec[e1][ii] - relationVec[rel][ii], 2.0)
+                sum += Math.pow(e2Vec[ii] - e1Vec[ii] - relVec[ii], 2.0)
         }
         return sum
     }
 
     private fun gradient(e1A: Int, e2A: Int, relA: Int, e1B: Int, e2B: Int, relB: Int) {
+        val e2AVec = entityVec[e2A]
+        val e1AVec = entityVec[e1A]
+        val relAVec = relationVec[relA]
+        val e2BVec = entityVec[e2B]
+        val e1BVec = entityVec[e1B]
+        val relBVec = relationVec[relB]
+        val e2ATmp = entityTmp[e2A]
+        val e1ATmp = entityTmp[e1A]
+        val relATmp = relationTmp[relA]
+        val e2BTmp = entityTmp[e2B]
+        val e1BTmp = entityTmp[e1B]
+        val relBTmp = relationTmp[relB]
+
         for (ii in 0 until n) {
-            var x = 2.0 * (entityVec[e2A][ii] - entityVec[e1A][ii] - relationVec[relA][ii])
+            var x = 2.0 * (e2AVec[ii] - e1AVec[ii] - relAVec[ii])
             if (l1Flag)
                 if (x > 0)
                     x = 1.0
                 else
                     x = -1.0
-            relationTmp[relA][ii] -= -1.0 * rate * x
-            entityTmp[e1A][ii] -= -1.0 * rate * x
-            entityTmp[e2A][ii] += -1.0 * rate * x
-            x = 2.0 * (entityVec[e2B][ii] - entityVec[e1B][ii] - relationVec[relB][ii])
+            relATmp[ii] -= -1.0 * rate * x
+            e1ATmp[ii] -= -1.0 * rate * x
+            e2ATmp[ii] += -1.0 * rate * x
+            x = 2.0 * (e2BVec[ii] - e1BVec[ii] - relBVec[ii])
             if (l1Flag)
                 if (x > 0)
                     x = 1.0
                 else
                     x = -1.0
-            relationTmp[relB][ii] -= rate * x
-            entityTmp[e1B][ii] -= rate * x
-            entityTmp[e2B][ii] += rate * x
+            relBTmp[ii] -= rate * x
+            e1BTmp[ii] -= rate * x
+            e2BTmp[ii] += rate * x
         }
     }
 
