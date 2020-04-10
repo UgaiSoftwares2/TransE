@@ -244,23 +244,27 @@ class TransR : Embedding {
         return this
     }
 
-    private fun calcSum(e1: Int, e2: Int, rel: Int): Double {
+    private fun calcSum(e1: Int, e2: Int, rel: Int): Triple<Double, DoubleArray, DoubleArray> {
         val e1Vec = DoubleArray(m)
         val e2Vec = DoubleArray(m)
+        val e1eVec = entityVec[e1]
+        val e2eVec = entityVec[e2]
+        val relrVec = relationVec[rel]
+        val relA = a[rel]
         for (ii in 0 until m) {
             for (jj in 0 until n) {
-                e1Vec[ii] += a[rel][jj][ii] * entityVec[e1][jj]
-                e2Vec[ii] += a[rel][jj][ii] * entityVec[e2][jj]
+                e1Vec[ii] += relA[jj][ii] * e1eVec[jj]
+                e2Vec[ii] += relA[jj][ii] * e2eVec[jj]
             }
         }
         var sum = 0.0
         if (l1Flag)
             for (ii in 0 until m)
-                sum += Math.abs(e2Vec[ii] - e1Vec[ii] - relationVec[rel][ii])
+                sum += Math.abs(e2Vec[ii] - e1Vec[ii] - relrVec[ii])
         else
             for (ii in 0 until m)
-                sum += sqr(e2Vec[ii] - e1Vec[ii] - relationVec[rel][ii])
-        return sum
+                sum += sqr(e2Vec[ii] - e1Vec[ii] - relrVec[ii])
+        return Triple(sum, e1Vec, e2Vec)
     }
 
     override fun run() {
@@ -335,50 +339,46 @@ class TransR : Embedding {
                     norm(entityTmp[fbL[i]], aTmp[fbR[i]])
                     norm(entityTmp[j], aTmp[fbR[i]])
                 }
-                relationVec = relationTmp
-                entityVec = entityTmp
-                a = aTmp
+                relationVec = relationTmp.clone()
+                entityVec = entityTmp.clone()
+                a = aTmp.clone()
             }
             logger.info("epoch:$epoch $res")
         }
     }
 
-    private fun gradient(e1A: Int, e2A: Int, relA: Int, e1B: Int, e2B: Int, relB: Int) {
-        gradientOne(e1A, e2A, relA, -1)
-        gradientOne(e1B, e2B, relB, 1)
+    private fun gradient(e1A: Int, e2A: Int, relA: Int, e1B: Int, e2B: Int, relB: Int, tmp1: DoubleArray, tmp2: DoubleArray, tmp3: DoubleArray, tmp4: DoubleArray) {
+        gradientOne(e1A, e2A, relA, -1, tmp1, tmp2)
+        gradientOne(e1B, e2B, relB, 1, tmp3, tmp4)
     }
 
     private fun trainKb(e1_a: Int, e2_a: Int, rel_a: Int, e1_b: Int, e2_b: Int, rel_b: Int) {
         val sum1 = calcSum(e1_a, e2_a, rel_a)
         val sum2 = calcSum(e1_b, e2_b, rel_b)
-        if (sum1 + margin > sum2) {
-            res += margin + sum1 - sum2
-            gradient(e1_a, e2_a, rel_a, e1_b, e2_b, rel_b)
+        if (sum1.first + margin > sum2.first) {
+            res += margin + sum1.first - sum2.first
+            gradient(e1_a, e2_a, rel_a, e1_b, e2_b, rel_b, sum1.second, sum1.third, sum2.second, sum2.third)
         }
     }
 
-    private fun gradientOne(e1: Int, e2: Int, rel: Int, belta: Int) {
+    private fun gradientOne(e1: Int, e2: Int, rel: Int, belta: Int, tmp1Vec: DoubleArray, tmp2Vec: DoubleArray) {
+        val e1Vec = entityVec[e1]
+        val e2Vec = entityVec[e2]
+        val relVec = relationVec[rel]
+        val e1Tmp = entityTmp[e1]
+        val e2Tmp = entityTmp[e2]
+        val relTmp = relationTmp[rel]
+        val relA = a[rel]
+        val relATmp = aTmp[rel]
         for (ii in 0 until m) {
-            var tmp1 = 0.0
-            var tmp2 = 0.0
-            for (jj in 0 until n) {
-                tmp1 += a[rel][jj][ii] * entityVec[e1][jj]
-            }
-            for (jj in 0 until n) {
-                tmp2 += a[rel][jj][ii] * entityVec[e2][jj]
-            }
-            var x = 2 * (tmp2 - tmp1 - relationVec[rel][ii])
+            var x = 2 * (tmp2Vec[ii] - tmp1Vec[ii] - relVec[ii])
             if (l1Flag) x = if (x > 0) 1.0 else -1.0
             for (jj in 0 until n) {
-                aTmp[rel][jj][ii] -= belta * rate * x * (entityVec[e1][jj] - entityVec[e2][jj])
+                relATmp[jj][ii] -= belta * rate * x * (e1Vec[jj] - e2Vec[jj])
+                e1Tmp[jj] -= belta * rate * x * relA[jj][ii]
+                e2Tmp[jj] += belta * rate * x * relA[jj][ii]
             }
-            for (jj in 0 until n) {
-                entityTmp[e1][jj] -= belta * rate * x * a[rel][jj][ii]
-            }
-            for (jj in 0 until n) {
-                entityTmp[e2][jj] += belta * rate * x * a[rel][jj][ii]
-            }
-            relationTmp[rel][ii] -= belta * rate * x
+            relTmp[ii] -= belta * rate * x
         }
     }
 

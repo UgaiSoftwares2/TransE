@@ -340,9 +340,9 @@ class TransH : Embedding {
                     norm(entityTmp[fbL[i]], aTmp[fbR[i]])
                     norm(entityTmp[j], aTmp[fbR[i]])
                 }
-                relationVec = relationTmp
-                entityVec = entityTmp
-                a = aTmp
+                relationVec = relationTmp.clone()
+                entityVec = entityTmp.clone()
+                a = aTmp.clone()
             }
             logger.info("epoch:$epoch $res")
         }
