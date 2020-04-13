@@ -324,54 +324,58 @@ class TransRx : EmbeddingEx {
 //        relationTmp = relationVec.clone()
 //        entityTmp = entityVec.clone()
 //        aTmp = a.clone()
-        relationTmp = relationVec
-        entityTmp = entityVec
-        aTmp = a
+        relationTmp = relationVec.clone()
+        entityTmp = entityVec.clone()
+        aTmp = a.clone()
         val sizeOfTriple = trainData.size
         val trainList = trainData.toList()
-        val batchSize = sizeOfTriple / nbatches
+        val batchSize = sizeOfTriple / nbatches +1
         logger.info("batchsize : $batchSize")
         for (epoch in 0 until nepoch) {
             res = 0.0
             for (batch in 0 until nbatches) {
-                for (k in 0 until batchSize) {
-                    var i = randMax(sizeOfTriple)
-                    val target = trainList[i]
-                    if (target.second == 2) {
-                        var j = randMax(entityNum)
-                        if (randMax(2) == 0) {
-                            while (ok.contains(Triple(target.first.first, target.first.second, j)) || j == target.first.first) {
-                                j = randMax(entityNum)
+                runBlocking {
+                    launch(Dispatchers.Default) {
+                        for (k in 0 until batchSize) {
+                            var i = randMax(sizeOfTriple)
+                            val target = trainList[i]
+                            if (target.second == 2) {
+                                var j = randMax(entityNum)
+                                if (randMax(2) == 0) {
+                                    while (ok.contains(Triple(target.first.first, target.first.second, j)) || j == target.first.first) {
+                                        j = randMax(entityNum)
+                                    }
+                                    logger.debug("Learn O0 : $j")
+                                    gradient(target.first.first, target.first.third, target.first.second, target.first.first, j, target.first.second)
+                                } else {
+                                    while (ok.contains(Triple(j, target.first.second, target.first.third)) || j == target.first.third) {
+                                        j = randMax(entityNum)
+                                    }
+                                    logger.debug("Learn O1 : $j")
+                                    gradient(target.first.first, target.first.third, target.first.second, j, target.first.third, target.first.second)
+                                }
+                                norm(relationTmp[target.first.second])
+                                norm(entityTmp[target.first.first])
+                                norm(entityTmp[target.first.third])
+                                norm(entityTmp[j])
+                                norm(entityTmp[target.first.first], aTmp[target.first.second])
+                                norm(entityTmp[target.first.third], aTmp[target.first.second])
+                                norm(entityTmp[j], aTmp[target.first.second])
+                            } else {
+                                logger.debug("Learn TF : $i (${target.second})")
+                                gradientOnePlus(target.first.first, target.first.third, target.first.second, target.second)
+                                norm(relationTmp[target.first.second])
+                                norm(entityTmp[target.first.first])
+                                norm(entityTmp[target.first.third])
+                                norm(entityTmp[target.first.first], aTmp[target.first.second])
+                                norm(entityTmp[target.first.third], aTmp[target.first.second])
                             }
-                            logger.debug("Learn O0 : $j")
-                            gradient(target.first.first, target.first.third, target.first.second, target.first.first, j, target.first.second)
-                        } else {
-                            while (ok.contains(Triple(j, target.first.second, target.first.third)) || j == target.first.third) {
-                                j = randMax(entityNum)
-                            }
-                            logger.debug("Learn O1 : $j")
-                            gradient(target.first.first, target.first.third, target.first.second, j, target.first.third, target.first.second)
                         }
-                        norm(relationTmp[target.first.second])
-                        norm(entityTmp[target.first.first])
-                        norm(entityTmp[target.first.third])
-                        norm(entityTmp[j])
-                        norm(entityTmp[target.first.first], aTmp[target.first.second])
-                        norm(entityTmp[target.first.third], aTmp[target.first.second])
-                        norm(entityTmp[j], aTmp[target.first.second])
-                    } else {
-                        logger.debug("Learn TF : $i (${target.second})")
-                        gradientOnePlus(target.first.first, target.first.third, target.first.second, target.second)
-                        norm(relationTmp[target.first.second])
-                        norm(entityTmp[target.first.first])
-                        norm(entityTmp[target.first.third])
-                        norm(entityTmp[target.first.first], aTmp[target.first.second])
-                        norm(entityTmp[target.first.third], aTmp[target.first.second])
                     }
                 }
-//                relationVec = relationTmp
-//                entityVec = entityTmp
-//                a = aTmp
+                relationVec = relationTmp.clone()
+                entityVec = entityTmp.clone()
+                a = aTmp.clone()
             }
             logger.info("epoch:$epoch $res")
         }
@@ -393,37 +397,32 @@ class TransRx : EmbeddingEx {
         }
     }
 
-    private fun trainKb(e1_a: Int, e2_a: Int, rel_a: Int, e1_b: Int, e2_b: Int, rel_b: Int) {
-        val sum1 = calcSum(e1_a, e2_a, rel_a)
-        val sum2 = calcSum(e1_b, e2_b, rel_b)
-        if (sum1 + margin > sum2) {
-            res += margin + sum1 - sum2
-            gradient(e1_a, e2_a, rel_a, e1_b, e2_b, rel_b)
-        }
-    }
-
     private fun gradientOne(e1: Int, e2: Int, rel: Int, belta: Int) {
+        val e1Vec = entityVec[e1]
+        val e2Vec = entityVec[e2]
+        val relVec = relationVec[rel]
+        val e1Tmp = entityTmp[e1]
+        val e2Tmp = entityTmp[e2]
+        val relTmp = relationTmp[rel]
+        val relA = a[rel]
+        val relATmp = aTmp[rel]
         for (ii in 0 until m) {
             var tmp1 = 0.0
             var tmp2 = 0.0
             for (jj in 0 until n) {
-                tmp1 += a[rel][jj][ii] * entityVec[e1][jj]
+                tmp1 += relA[jj][ii] * e1Vec[jj]
             }
             for (jj in 0 until n) {
-                tmp2 += a[rel][jj][ii] * entityVec[e2][jj]
+                tmp2 += relA[jj][ii] * e2Vec[jj]
             }
             var x = 2 * (tmp2 - tmp1 - relationVec[rel][ii])
             if (l1Flag) x = if (x > 0) 1.0 else -1.0
             for (jj in 0 until n) {
-                aTmp[rel][jj][ii] -= belta * rate * x * (entityVec[e1][jj] - entityVec[e2][jj])
+                relATmp[jj][ii] -= belta * rate * x * (e1Vec[jj] - e2Vec[jj])
+                e1Tmp[jj] -= belta * rate * x * relA[jj][ii]
+                e2Tmp[jj] += belta * rate * x * relA[jj][ii]
             }
-            for (jj in 0 until n) {
-                entityTmp[e1][jj] -= belta * rate * x * a[rel][jj][ii]
-            }
-            for (jj in 0 until n) {
-                entityTmp[e2][jj] += belta * rate * x * a[rel][jj][ii]
-            }
-            relationTmp[rel][ii] -= belta * rate * x
+            relTmp[ii] -= belta * rate * x
         }
     }
 

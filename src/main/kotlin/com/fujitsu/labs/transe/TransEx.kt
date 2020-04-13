@@ -290,8 +290,8 @@ class TransEx : EmbeddingEx {
                         norm(entityTmp[target.first.third])
                     }
                 }
-                relationVec = relationTmp
-                entityVec = entityTmp
+                relationVec = relationTmp.clone()
+                entityVec = entityTmp.clone()
             }
             logger.info("epoch:$epoch $res")
         }
