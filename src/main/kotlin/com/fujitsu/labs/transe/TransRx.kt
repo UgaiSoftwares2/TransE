@@ -346,13 +346,15 @@ class TransRx : EmbeddingEx {
                                         j = randMax(entityNum)
                                     }
                                     logger.debug("Learn O0 : $j")
-                                    gradient(target.first.first, target.first.third, target.first.second, target.first.first, j, target.first.second)
+                                    gradientOnePlus(target.first.first, target.first.third, target.first.second,1)
+                                    gradientOnePlus(target.first.first, j, target.first.second,0)
                                 } else {
                                     while (ok.contains(Triple(j, target.first.second, target.first.third)) || j == target.first.third) {
                                         j = randMax(entityNum)
                                     }
                                     logger.debug("Learn O1 : $j")
-                                    gradient(target.first.first, target.first.third, target.first.second, j, target.first.third, target.first.second)
+                                    gradientOnePlus(target.first.first, target.first.third, target.first.second,1)
+                                    gradientOnePlus(j, target.first.third, target.first.second,0)
                                 }
                                 norm(relationTmp[target.first.second])
                                 norm(entityTmp[target.first.first])
@@ -413,7 +415,7 @@ class TransRx : EmbeddingEx {
                 tmp1 += relA[jj][ii] * e1Vec[jj]
                 tmp2 += relA[jj][ii] * e2Vec[jj]
             }
-            var x = 2 * (tmp2 - tmp1 - relationVec[rel][ii])
+            var x = 2 * (tmp2 - tmp1 - relVec[ii])
             if (l1Flag) x = if (x > 0) 1.0 else -1.0
             for (jj in 0 until n) {
                 relATmp[jj][ii] -= belta * rate * x * (e1Vec[jj] - e2Vec[jj])

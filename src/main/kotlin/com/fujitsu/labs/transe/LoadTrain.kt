@@ -44,27 +44,21 @@ class LoadTrain(
             when {
                 record[0].startsWith("〇") -> {
                     trainData[Triple(entity2id[record[1]]!!, relation2id[record[3]]!!, entity2id[record[2]]!!)] = 1
-            println("T:${record[0]} | ${record[1]} | ${record[2]} | ${record[3]}")
                 }
                 record[0].startsWith("○") -> {
                     trainData[Triple(entity2id[record[1]]!!, relation2id[record[3]]!!, entity2id[record[2]]!!)] = 1
-            println("T:${record[0]} | ${record[1]} | ${record[2]} | ${record[3]}")
                 }
                 record[0].startsWith("×") -> {
                     trainData[Triple(entity2id[record[1]]!!, relation2id[record[3]]!!, entity2id[record[2]]!!)] = 0
-            println("F:${record[0]} | ${record[1]} | ${record[2]} | ${record[3]}")
                 }
                 record[0].startsWith("T") -> {
                     trainData[Triple(entity2id[record[1]]!!, relation2id[record[2]]!!, entity2id[record[3]]!!)] = 1
-            println("T:${record[0]} | ${record[1]} | ${record[2]} | ${record[3]}")
                 }
                 record[0].startsWith("F") -> {
                     trainData[Triple(entity2id[record[1]]!!, relation2id[record[2]]!!, entity2id[record[3]]!!)] = 0
-            println("F:${record[0]} | ${record[1]} | ${record[2]} | ${record[3]}")
                 }
                 record[0].startsWith("O") -> {
                     trainData[Triple(entity2id[record[1]]!!, relation2id[record[2]]!!, entity2id[record[3]]!!)] = 2
-            println("O:${record[0]} | ${record[1]} | ${record[2]} | ${record[3]}")
                 }
                 else -> {
                     if (record.size == 4) {
@@ -72,16 +66,15 @@ class LoadTrain(
                     } else if (record.size == 3) {
                         unknownData.add(Triple(entity2id[record[0]]!!, relation2id[record[2]]!!, entity2id[record[1]]!!))
                     } else {
-            println("${record[0]} | ${record[1]} | ${record[2]} | ${record[3]}")
+                        logger.debug("${record[0]} | ${record[1]} | ${record[2]} | ${record[3]}")
                     }
                 }
             }
             record = csvReader.readNext()
-        println(trainData.size)
         }
 
         fileReader.close()
         csvReader.close()
-        println(trainData.size)
+        logger.debug("${trainData.size}")
     }
 }
