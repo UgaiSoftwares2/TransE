@@ -52,7 +52,7 @@ class TransD : Embedding {
         val relTransVec = relationTransVec[relationId]
         val tailVec = entityVec[entity2id[head]!!]
         val tailTransVec = entityTransVec[entity2id[head]!!]
-        var tmp2  = DoubleArray(m)
+        var tmp2 = DoubleArray(m)
         var ee2 = 0.0
         for (ii in 0 until n) {
             ee2 += tailTransVec[ii] * tailVec[ii]
@@ -117,8 +117,8 @@ class TransD : Embedding {
                 launch(Dispatchers.Default) {
                     val relVec = value
                     val relTransVec = relationTransVec[index]
-                    var tmp1  = DoubleArray(m)
-                    var tmp2  = DoubleArray(m)
+                    var tmp1 = DoubleArray(m)
+                    var tmp2 = DoubleArray(m)
                     for (ii in 0 until m) {
                         tmp1[ii] = ee1 * relTransVec[ii]
                         tmp2[ii] = ee2 * relTransVec[ii]
@@ -145,7 +145,7 @@ class TransD : Embedding {
         val relTransVec = relationTransVec[relationId]
         val tailVec = entityVec[entity2id[tail]!!]
         val tailTransVec = entityTransVec[entity2id[tail]!!]
-        var tmp2  = DoubleArray(m)
+        var tmp2 = DoubleArray(m)
         var ee2 = 0.0
         for (ii in 0 until n) {
             ee2 += tailTransVec[ii] * tailVec[ii]
@@ -198,8 +198,8 @@ class TransD : Embedding {
         val tailVec = entityVec[entity2id[tail]!!]
         val headTransVec = entityTransVec[entity2id[head]!!]
         val tailTransVec = entityTransVec[entity2id[tail]!!]
-        var tmp1  = DoubleArray(m)
-        var tmp2  = DoubleArray(m)
+        var tmp1 = DoubleArray(m)
+        var tmp2 = DoubleArray(m)
         var ee1 = 0.0
         var ee2 = 0.0
         for (ii in 0 until n) {
@@ -213,7 +213,7 @@ class TransD : Embedding {
                 tmp1[ii] += headVec[ii]
                 tmp2[ii] += tailVec[ii]
             }
-         }
+        }
         return (euc.d(tmp2, arrayAdd(tmp1, relationVec[relation2id[relation]!!])) < score)
     }
 
@@ -404,7 +404,7 @@ class TransD : Embedding {
 
     private fun bfgs() {
         res = 0.0
-        val batchSize = fbH.size / nbatches
+        val batchSize = fbH.size / nbatches + 1
         logger.info("batchsize : $batchSize")
         relationTmp = relationVec.clone()
         entityTmp = entityVec.clone()
@@ -414,22 +414,26 @@ class TransD : Embedding {
         for (epoch in 0 until nepoch) {
             res = 0.0
             for (batch in 0 until nbatches) {
-                for (k in 0 until batchSize) {
-                    val i = randMax(fbH.size)
-                    var j = randMax(entityNum)
-                    var pr = 1000 * rightMean[fbR[i]]!! / (rightMean[fbR[i]]!! + leftMean[fbR[i]]!!)
-                    if (method == 0)
-                        pr = 500.0
-                    if (randMax(1000) < pr) {
-                        while (ok.contains(Triple(fbH[i], fbR[i], j)))
-                            j = randMax(entityNum)
-                        trainKb(fbH[i], fbL[i], fbR[i], fbH[i], j, fbR[i], tmpValue)
-                    } else {
-                        while (ok.contains(Triple(j, fbR[i], fbL[i])))
-                            j = randMax(entityNum)
-                        trainKb(fbH[i], fbL[i], fbR[i], j, fbL[i], fbR[i], tmpValue)
+                runBlocking {
+                    launch(Dispatchers.Default) {
+                        for (k in 0 until batchSize) {
+                            val i = randMax(fbH.size)
+                            var j = randMax(entityNum)
+                            var pr = 1000 * rightMean[fbR[i]]!! / (rightMean[fbR[i]]!! + leftMean[fbR[i]]!!)
+                            if (method == 0)
+                                pr = 500.0
+                            if (randMax(1000) < pr) {
+                                while (ok.contains(Triple(fbH[i], fbR[i], j)))
+                                    j = randMax(entityNum)
+                                trainKb(fbH[i], fbL[i], fbR[i], fbH[i], j, fbR[i], tmpValue)
+                            } else {
+                                while (ok.contains(Triple(j, fbR[i], fbL[i])))
+                                    j = randMax(entityNum)
+                                trainKb(fbH[i], fbL[i], fbR[i], j, fbL[i], fbR[i], tmpValue)
+                            }
+                            norm(fbH[i], fbL[i], fbR[i], j)
+                        }
                     }
-                    norm(fbH[i], fbL[i], fbR[i], j)
                 }
                 relationVec = relationTmp.clone()
                 entityVec = entityTmp.clone()

@@ -224,36 +224,41 @@ class TransE : Embedding {
     private fun bfgs() {
         logger.info("Start BFGS")
         res = 0.0
-        val batchsize = fbH.size / nbatches
+        val batchsize = fbH.size / nbatches + 1
         logger.info("batchsize: $batchsize")
+        relationTmp = relationVec.clone()
+        entityTmp = entityVec.clone()
         for (epoch in 0 until nepoch) {
             res = 0.0
             for (batch in 0 until nbatches) {
-                relationTmp = relationVec.clone()
-                entityTmp = entityVec.clone()
-                for (k in 0 until batchsize) {
-                    var i = randMax(fbH.size)
-                    var j = randMax(entityNum)
-                    var pr = 500.0
-                    if (method != 0)
-                        pr = 1000.0 * rightNum[fbR[i]]!! / (rightNum[fbR[i]]!! + leftNum[fbR[i]]!!)
-                    if (randMax(1000) < pr) {
-                        while (ok.contains(Triple(fbH[i], fbR[i], j))) {
-                            j = randMax(entityNum)
+                runBlocking {
+                    launch(Dispatchers.Default) {
+                        for (k in 0 until batchsize) {
+                            var i = randMax(fbH.size)
+                            var j = randMax(entityNum)
+                            var pr = 500.0
+                            if (method != 0)
+                                pr = 1000.0 * rightNum[fbR[i]]!! / (rightNum[fbR[i]]!! + leftNum[fbR[i]]!!)
+                            if (randMax(1000) < pr) {
+                                while (ok.contains(Triple(fbH[i], fbR[i], j))) {
+                                    j = randMax(entityNum)
+                                }
+                                trainKb(fbH[i], fbL[i], fbR[i], fbH[i], j, fbR[i])
+                            } else {
+                                while (ok.contains(Triple(j, fbR[i], fbL[i])))
+                                    j = randMax(entityNum)
+                                trainKb(fbH[i], fbL[i], fbR[i], j, fbL[i], fbR[i])
+                            }
+                            norm(relationTmp[fbR[i]])
+                            norm(entityTmp[fbH[i]])
+                            norm(entityTmp[fbL[i]])
+                            norm(entityTmp[j])
                         }
-                        trainKb(fbH[i], fbL[i], fbR[i], fbH[i], j, fbR[i])
-                    } else {
-                        while (ok.contains(Triple(j, fbR[i], fbL[i])))
-                            j = randMax(entityNum)
-                        trainKb(fbH[i], fbL[i], fbR[i], j, fbL[i], fbR[i])
                     }
-                    norm(relationTmp[fbR[i]])
-                    norm(entityTmp[fbH[i]])
-                    norm(entityTmp[fbL[i]])
-                    norm(entityTmp[j])
                 }
                 relationVec = relationTmp.clone()
                 entityVec = entityTmp.clone()
+
             }
             logger.info("epoch:$epoch $res")
         }
