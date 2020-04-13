@@ -13,7 +13,7 @@ fun main(args: Array<String>) {
     val options = Options().apply {
         addOption("h", false, "display this help")
         addOption("r", true, "format of RDF (default: TURTLE) TURTLE, N-TRIPLES, N3, RDF/XML, CSV or TSV")
-        addOption("e", true, "embedding algorithm (default:TransE) TransE, TransR")
+        addOption("e", true, "embedding algorithm (default:TransE) TransE, TransR, TransD")
         addOption("p", true, "property file")
     }
     val cmd = DefaultParser().parse(options, args)
@@ -31,6 +31,12 @@ fun main(args: Array<String>) {
                 TransEx(cmd.getOptionValue("p"))
             } else {
                 TransEx()
+            }
+        } else if (cmd.getOptionValue("e") == "TransD" ) {
+            if (cmd.hasOption("p")) {
+                TransDx(cmd.getOptionValue("p"))
+            } else {
+                TransDx()
             }
         } else {
             if (cmd.hasOption("p")) {
