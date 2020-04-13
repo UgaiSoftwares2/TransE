@@ -15,7 +15,7 @@ fun main(args: Array<String>) {
         addOption("h", false, "display this help")
         addOption("s", true, "save vectors to file")
         addOption("l", true, "load vectors from file")
-        addOption("e", true, "embedding algorithm (default:TransE) TransE, TransR")
+        addOption("e", true, "embedding algorithm (default:TransE) TransE, TransR, TransD")
         addOption("r", true, "format of RDF (default: TURTLE) TURTLE, N-TRIPLES, N3, RDF/XML, CSV or TSV")
         addOption("p", true, "property file")
     }
@@ -46,7 +46,13 @@ fun main(args: Array<String>) {
             } else {
                 TransEx()
             }
-        } else {
+        } else if (cmd.getOptionValue("e") == "TransD" ) {
+            if (cmd.hasOption("p")) {
+                TransDx(cmd.getOptionValue("p"))
+            } else {
+                TransDx()
+            }
+        }else {
             if (cmd.hasOption("p")) {
                 TransRx(cmd.getOptionValue("p"))
             } else {
