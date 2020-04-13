@@ -261,7 +261,7 @@ class TransRx : EmbeddingEx {
         return this
     }
 
-    private fun calcSum(e1: Int, e2: Int, rel: Int): Double {
+    private fun calcSum(e1: Int, e2: Int, rel: Int): Triple<Double, DoubleArray, DoubleArray> {
         val e1Vec = DoubleArray(m)
         val e2Vec = DoubleArray(m)
         for (ii in 0 until m) {
@@ -277,7 +277,7 @@ class TransRx : EmbeddingEx {
         else
             for (ii in 0 until m)
                 sum += sqr(e2Vec[ii] - e1Vec[ii] - relationVec[rel][ii])
-        return sum
+        return Triple(sum, e1Vec, e2Vec)
     }
 
     override fun run() {
@@ -329,7 +329,7 @@ class TransRx : EmbeddingEx {
         aTmp = a.clone()
         val sizeOfTriple = trainData.size
         val trainList = trainData.toList()
-        val batchSize = sizeOfTriple / nbatches +1
+        val batchSize = sizeOfTriple / nbatches + 1
         logger.info("batchsize : $batchSize")
         for (epoch in 0 until nepoch) {
             res = 0.0
@@ -388,12 +388,12 @@ class TransRx : EmbeddingEx {
 
     private fun gradientOnePlus(e1A: Int, e2A: Int, relA: Int, flag: Int) {
         val sum1 = calcSum(e1A, e2A, relA)
-        if (flag == 1 && sum1 > 0.05) {
-            gradientOne(e1A, e2A, relA, -1)
-            res = res + sum1
-        } else if (flag == 0 && sum1 < margin) {
-            gradientOne(e1A, e2A, relA, 1)
-            res = res + (margin - sum1)
+        if (flag == 1 && sum1.first > 0.05) {
+            gradientOne(e1A, e2A, relA, -1, sum1.second, sum1.third)
+            res = res + sum1.first
+        } else if (flag == 0 && sum1.first < margin) {
+            gradientOne(e1A, e2A, relA, 1, sum1.second, sum1.third)
+            res = res + (margin - sum1.first)
         }
     }
 
@@ -411,11 +411,30 @@ class TransRx : EmbeddingEx {
             var tmp2 = 0.0
             for (jj in 0 until n) {
                 tmp1 += relA[jj][ii] * e1Vec[jj]
-            }
-            for (jj in 0 until n) {
                 tmp2 += relA[jj][ii] * e2Vec[jj]
             }
             var x = 2 * (tmp2 - tmp1 - relationVec[rel][ii])
+            if (l1Flag) x = if (x > 0) 1.0 else -1.0
+            for (jj in 0 until n) {
+                relATmp[jj][ii] -= belta * rate * x * (e1Vec[jj] - e2Vec[jj])
+                e1Tmp[jj] -= belta * rate * x * relA[jj][ii]
+                e2Tmp[jj] += belta * rate * x * relA[jj][ii]
+            }
+            relTmp[ii] -= belta * rate * x
+        }
+    }
+
+    private fun gradientOne(e1: Int, e2: Int, rel: Int, belta: Int, tmp1Vec: DoubleArray, tmp2Vec: DoubleArray) {
+        val e1Vec = entityVec[e1]
+        val e2Vec = entityVec[e2]
+        val relVec = relationVec[rel]
+        val e1Tmp = entityTmp[e1]
+        val e2Tmp = entityTmp[e2]
+        val relTmp = relationTmp[rel]
+        val relA = a[rel]
+        val relATmp = aTmp[rel]
+        for (ii in 0 until m) {
+            var x = 2 * (tmp2Vec[ii] - tmp1Vec[ii] - relVec[ii])
             if (l1Flag) x = if (x > 0) 1.0 else -1.0
             for (jj in 0 until n) {
                 relATmp[jj][ii] -= belta * rate * x * (e1Vec[jj] - e2Vec[jj])
@@ -471,6 +490,7 @@ class TransRx : EmbeddingEx {
         oos.writeObject(a)
         oos.close()
     }
+
     /**
      * 学習済みベクトルを読み込む.
      */
