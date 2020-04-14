@@ -333,8 +333,8 @@ class TransRx : EmbeddingEx {
         logger.info("batchsize : $batchSize")
         for (epoch in 0 until nepoch) {
             res = 0.0
-            for (batch in 0 until nbatches) {
-                runBlocking {
+            runBlocking {
+                for (batch in 0 until nbatches) {
                     launch(Dispatchers.Default) {
                         for (k in 0 until batchSize) {
                             var i = randMax(sizeOfTriple)
@@ -346,15 +346,15 @@ class TransRx : EmbeddingEx {
                                         j = randMax(entityNum)
                                     }
                                     logger.debug("Learn O0 : $j")
-                                    gradientOnePlus(target.first.first, target.first.third, target.first.second,1)
-                                    gradientOnePlus(target.first.first, j, target.first.second,0)
+                                    gradientOnePlus(target.first.first, target.first.third, target.first.second, 1)
+                                    gradientOnePlus(target.first.first, j, target.first.second, 0)
                                 } else {
                                     while (ok.contains(Triple(j, target.first.second, target.first.third)) || j == target.first.third) {
                                         j = randMax(entityNum)
                                     }
                                     logger.debug("Learn O1 : $j")
-                                    gradientOnePlus(target.first.first, target.first.third, target.first.second,1)
-                                    gradientOnePlus(j, target.first.third, target.first.second,0)
+                                    gradientOnePlus(target.first.first, target.first.third, target.first.second, 1)
+                                    gradientOnePlus(j, target.first.third, target.first.second, 0)
                                 }
                                 norm(relationTmp[target.first.second])
                                 norm(entityTmp[target.first.first])
@@ -375,10 +375,10 @@ class TransRx : EmbeddingEx {
                         }
                     }
                 }
-                relationVec = relationTmp.clone()
-                entityVec = entityTmp.clone()
-                a = aTmp.clone()
             }
+            relationVec = relationTmp.clone()
+            entityVec = entityTmp.clone()
+            a = aTmp.clone()
             logger.info("epoch:$epoch $res")
         }
     }
