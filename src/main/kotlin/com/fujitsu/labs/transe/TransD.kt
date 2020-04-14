@@ -413,8 +413,8 @@ class TransD : Embedding {
         var tmpValue: Array<DoubleArray> = Array(4) { DoubleArray(m) }
         for (epoch in 0 until nepoch) {
             res = 0.0
-            for (batch in 0 until nbatches) {
-                runBlocking {
+            runBlocking {
+                for (batch in 0 until nbatches) {
                     launch(Dispatchers.Default) {
                         for (k in 0 until batchSize) {
                             val i = randMax(fbH.size)
@@ -433,12 +433,12 @@ class TransD : Embedding {
                             }
                             norm(fbH[i], fbL[i], fbR[i], j)
                         }
+                        relationVec = relationTmp.clone()
+                        entityVec = entityTmp.clone()
+                        relationTransVec = relationTransTmp.clone()
+                        entityTransVec = entityTransTmp.clone()
                     }
                 }
-                relationVec = relationTmp.clone()
-                entityVec = entityTmp.clone()
-                relationTransVec = relationTransTmp.clone()
-                entityTransVec = entityTransTmp.clone()
             }
             logger.info("epoch:$epoch $res")
         }

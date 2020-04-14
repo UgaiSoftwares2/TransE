@@ -5,7 +5,6 @@
  */
 package com.fujitsu.labs.transe
 
-import kotlin.system.measureTimeMillis
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -14,6 +13,7 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.ObjectInputStream
 import java.io.ObjectOutputStream
+import kotlin.system.measureTimeMillis
 
 /**
  * TransEを用いた学習、予測を行うクラス.
@@ -46,7 +46,10 @@ class TransE : Embedding {
         runBlocking {
             relationVec.forEachIndexed { index, value ->
                 launch(Dispatchers.Default) {
-                    map[id2relation[index]!!] = euc.d(vecCC, value)
+                    val eucVal  = euc.d(vecCC, value)
+                    synchronized(map) {
+                        map[id2relation[index]!!] = eucVal
+                    }
                 }
             }
         }
@@ -65,7 +68,10 @@ class TransE : Embedding {
         runBlocking {
             entityVec.forEachIndexed { index, value ->
                 launch(Dispatchers.Default) {
-                    map[id2entity[index]!!] = euc.d(vecCC, value)
+                    val eucVal  = euc.d(vecCC, value)
+                    synchronized(map) {
+                        map[id2entity[index]!!] = eucVal
+                    }
                 }
             }
         }
@@ -119,6 +125,7 @@ class TransE : Embedding {
         val vecC = arrayAdd(vecA, vecR1)
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
+            logger.info{"${entityVec.size}"}
             entityVec.forEachIndexed { index, value ->
                 launch(Dispatchers.Default) {
                     val predict = euc.d(vecC, value)
@@ -230,8 +237,8 @@ class TransE : Embedding {
         entityTmp = entityVec.clone()
         for (epoch in 0 until nepoch) {
             res = 0.0
-            for (batch in 0 until nbatches) {
-                runBlocking {
+            runBlocking {
+                for (batch in 0 until nbatches) {
                     launch(Dispatchers.Default) {
                         for (k in 0 until batchsize) {
                             var i = randMax(fbH.size)
@@ -254,11 +261,10 @@ class TransE : Embedding {
                             norm(entityTmp[fbL[i]])
                             norm(entityTmp[j])
                         }
+                        relationVec = relationTmp.clone()
+                        entityVec = entityTmp.clone()
                     }
                 }
-                relationVec = relationTmp.clone()
-                entityVec = entityTmp.clone()
-
             }
             logger.info("epoch:$epoch $res")
         }

@@ -316,8 +316,8 @@ class TransH : Embedding {
         aTmp = a.clone()
         for (epoch in 0 until nepoch) {
             res = 0.0
-            for (batch in 0 until nbatches) {
-                runBlocking {
+            runBlocking {
+                for (batch in 0 until nbatches) {
                     launch(Dispatchers.Default) {
                         for (k in 0 until batchSize) {
                             val i = randMax(fbH.size)
@@ -342,11 +342,11 @@ class TransH : Embedding {
                             norm(entityTmp[fbL[i]], aTmp[fbR[i]])
                             norm(entityTmp[j], aTmp[fbR[i]])
                         }
+                        relationVec = relationTmp.clone()
+                        entityVec = entityTmp.clone()
+                        a = aTmp.clone()
                     }
                 }
-                relationVec = relationTmp.clone()
-                entityVec = entityTmp.clone()
-                a = aTmp.clone()
             }
             logger.info("epoch:$epoch $res")
         }

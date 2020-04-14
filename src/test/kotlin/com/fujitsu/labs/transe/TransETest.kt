@@ -155,6 +155,7 @@ class TransETest {
          * RELATIONの予測
          */
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "relation", exp.score)
+        println(predict)
         assertEquals(3, predict.size)
 //        assertEquals("http://ex.com/r2", predict.toList()[0].first)
         /**
