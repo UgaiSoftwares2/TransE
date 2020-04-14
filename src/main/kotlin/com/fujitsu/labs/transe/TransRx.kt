@@ -264,19 +264,23 @@ class TransRx : EmbeddingEx {
     private fun calcSum(e1: Int, e2: Int, rel: Int): Triple<Double, DoubleArray, DoubleArray> {
         val e1Vec = DoubleArray(m)
         val e2Vec = DoubleArray(m)
+        val relA =a[rel]
+        val e1eVec = entityVec[e1]
+        val e2eVec = entityVec[e2]
+        val relVec = relationVec[rel]
         for (ii in 0 until m) {
             for (jj in 0 until n) {
-                e1Vec[ii] += a[rel][jj][ii] * entityVec[e1][jj]
-                e2Vec[ii] += a[rel][jj][ii] * entityVec[e2][jj]
+                e1Vec[ii] += relA[jj][ii] * e1eVec[jj]
+                e2Vec[ii] += relA[jj][ii] * e2eVec[jj]
             }
         }
         var sum = 0.0
         if (l1Flag)
             for (ii in 0 until m)
-                sum += Math.abs(e2Vec[ii] - e1Vec[ii] - relationVec[rel][ii])
+                sum += Math.abs(e2Vec[ii] - e1Vec[ii] - relVec[ii])
         else
             for (ii in 0 until m)
-                sum += sqr(e2Vec[ii] - e1Vec[ii] - relationVec[rel][ii])
+                sum += sqr(e2Vec[ii] - e1Vec[ii] - relVec[ii])
         return Triple(sum, e1Vec, e2Vec)
     }
 
@@ -324,9 +328,9 @@ class TransRx : EmbeddingEx {
 //        relationTmp = relationVec.clone()
 //        entityTmp = entityVec.clone()
 //        aTmp = a.clone()
-        relationTmp = relationVec.clone()
-        entityTmp = entityVec.clone()
-        aTmp = a.clone()
+        relationTmp = relationVec
+        entityTmp = entityVec
+        aTmp = a
         val sizeOfTriple = trainData.size
         val trainList = trainData.toList()
         val batchSize = sizeOfTriple / nbatches + 1
@@ -376,9 +380,9 @@ class TransRx : EmbeddingEx {
                     }
                 }
             }
-            relationVec = relationTmp.clone()
-            entityVec = entityTmp.clone()
-            a = aTmp.clone()
+//            relationVec = relationTmp.clone()
+//            entityVec = entityTmp.clone()
+//            a = aTmp.clone()
             logger.info("epoch:$epoch $res")
         }
     }

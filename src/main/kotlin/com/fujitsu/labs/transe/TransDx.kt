@@ -434,10 +434,14 @@ class TransDx : EmbeddingEx {
         val trainList = trainData.toList()
         val batchSize = sizeOfTriple / nbatches +1
         logger.info("batchsize : $batchSize")
-        relationTmp = relationVec.clone()
-        entityTmp = entityVec.clone()
-        relationTransTmp = relationTransVec.clone()
-        entityTransTmp = entityTransVec.clone()
+//        relationTmp = relationVec.clone()
+//        entityTmp = entityVec.clone()
+//        relationTransTmp = relationTransVec.clone()
+//        entityTransTmp = entityTransVec.clone()
+        relationTmp = relationVec
+        entityTmp = entityVec
+        relationTransTmp = relationTransVec
+        entityTransTmp = entityTransVec
         for (epoch in 0 until nepoch) {
             res = 0.0
             for (batch in 0 until nbatches) {
@@ -475,10 +479,10 @@ class TransDx : EmbeddingEx {
                         }
                     }
                 }
-                relationVec = relationTmp.clone()
-                entityVec = entityTmp.clone()
-                relationTransVec = relationTransTmp.clone()
-                entityTransVec = entityTransTmp.clone()
+//                relationVec = relationTmp.clone()
+//                entityVec = entityTmp.clone()
+//                relationTransVec = relationTransTmp.clone()
+//                entityTransVec = entityTransTmp.clone()
             }
             logger.info("epoch:$epoch $res")
         }
