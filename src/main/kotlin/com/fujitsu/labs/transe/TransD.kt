@@ -406,10 +406,14 @@ class TransD : Embedding {
         res = 0.0
         val batchSize = fbH.size / nbatches + 1
         logger.info("batchsize : $batchSize")
-        relationTmp = relationVec.clone()
-        entityTmp = entityVec.clone()
-        relationTransTmp = relationTransVec.clone()
-        entityTransTmp = entityTransVec.clone()
+//        relationTmp = relationVec.clone()
+//        entityTmp = entityVec.clone()
+//        relationTransTmp = relationTransVec.clone()
+//        entityTransTmp = entityTransVec.clone()
+        relationTmp = relationVec
+        entityTmp = entityVec
+        relationTransTmp = relationTransVec
+        entityTransTmp = entityTransVec
         var tmpValue: Array<DoubleArray> = Array(4) { DoubleArray(m) }
         for (epoch in 0 until nepoch) {
             res = 0.0
@@ -433,10 +437,10 @@ class TransD : Embedding {
                             }
                             norm(fbH[i], fbL[i], fbR[i], j)
                         }
-                        relationVec = relationTmp.clone()
-                        entityVec = entityTmp.clone()
-                        relationTransVec = relationTransTmp.clone()
-                        entityTransVec = entityTransTmp.clone()
+//                        relationVec = relationTmp.clone()
+//                        entityVec = entityTmp.clone()
+//                        relationTransVec = relationTransTmp.clone()
+//                        entityTransVec = entityTransTmp.clone()
                     }
                 }
             }
