@@ -233,8 +233,10 @@ class TransE : Embedding {
         res = 0.0
         val batchsize = fbH.size / nbatches + 1
         logger.info("batchsize: $batchsize")
-        relationTmp = relationVec.clone()
-        entityTmp = entityVec.clone()
+//        relationTmp = relationVec.clone()
+//        entityTmp = entityVec.clone()
+        relationTmp = relationVec
+        entityTmp = entityVec
         for (epoch in 0 until nepoch) {
             res = 0.0
             runBlocking {
@@ -261,8 +263,8 @@ class TransE : Embedding {
                             norm(entityTmp[fbL[i]])
                             norm(entityTmp[j])
                         }
-                        relationVec = relationTmp.clone()
-                        entityVec = entityTmp.clone()
+//                        relationVec = relationTmp.clone()
+//                        entityVec = entityTmp.clone()
                     }
                 }
             }
