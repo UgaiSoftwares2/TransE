@@ -50,6 +50,9 @@ abstract class Embedding {
     protected val fbH: MutableList<Int> = mutableListOf()
     protected val fbL: MutableList<Int> = mutableListOf()
     protected val fbR: MutableList<Int> = mutableListOf()
+    protected val nSqrt : Double
+    protected val sixInvertNSqrt : Double
+    protected val nInvert : Double
 
     private val srandom = SplittableRandom(System.currentTimeMillis())
     var entities: List<String>? = null
@@ -117,6 +120,9 @@ abstract class Embedding {
         method = property.getProperty("method").toInt()
         margin = property.getProperty("margin").toDouble()
         n = property.getProperty("n").toInt()
+        nSqrt = Math.sqrt(n.toDouble())
+        nInvert = 1.0 / n
+        sixInvertNSqrt  =  6.0 / nSqrt
         l1Flag = property.getProperty("l1Flag").toBoolean()
         nbatches = property.getProperty("nbatches").toInt()
         nepoch = property.getProperty("nepoch").toInt()

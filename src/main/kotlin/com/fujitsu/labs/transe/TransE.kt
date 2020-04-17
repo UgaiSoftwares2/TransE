@@ -172,14 +172,12 @@ class TransE : Embedding {
         runBlocking {
             launch(Dispatchers.Default) {
                 for (i in 0 until relationNum) {
-                    var sum2 = leftEntity[i]!!.values.sum().toDouble()
-                    leftNum.put(i, sum2 / leftEntity[i]!!.values.size.toDouble())
+                    leftNum.put(i, leftEntity[i]!!.values.average())
                 }
             }
             launch(Dispatchers.Default) {
                 for (i in 0 until relationNum) {
-                    var sum2 = rightEntity[i]!!.values.sum().toDouble()
-                    rightNum.put(i, sum2 / rightEntity[i]!!.values.size.toDouble())
+                   rightNum.put(i, rightEntity[i]!!.values.average())
                 }
             }
         }
@@ -197,7 +195,7 @@ class TransE : Embedding {
                 launch(Dispatchers.Default) {
                     relationVec.forEach {
                         for (ii in 0 until n) {
-                            it[ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
+                            it[ii] = randn(0.0, nInvert, -sixInvertNSqrt, sixInvertNSqrt)
                         }
                         norm(it)
                     }
@@ -209,7 +207,7 @@ class TransE : Embedding {
                             if (j >= entityNum) break
                             val eV = entityVec[j]
                             for (ii in 0 until n) {
-                                eV[ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
+                                eV[ii] = randn(0.0, nInvert, -sixInvertNSqrt, sixInvertNSqrt)
                             }
                             norm(eV)
                         }

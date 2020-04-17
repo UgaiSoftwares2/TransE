@@ -296,7 +296,7 @@ class TransR : Embedding {
                         if (j >= entityNum) break
                         val eV = entityVec[j]
                         for (ii in 0 until n) {
-                            eV[ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
+                            eV[ii] = randn(0.0, nInvert, -sixInvertNSqrt, sixInvertNSqrt)
                         }
                         norm(eV)
                     }
