@@ -198,8 +198,8 @@ class TransD : Embedding {
         val tailVec = entityVec[entity2id[tail]!!]
         val headTransVec = entityTransVec[entity2id[head]!!]
         val tailTransVec = entityTransVec[entity2id[tail]!!]
-        var tmp1  = DoubleArray(m)
-        var tmp2  = DoubleArray(m)
+        val tmp1  = DoubleArray(m)
+        val tmp2  = DoubleArray(m)
         var ee1 = 0.0
         var ee2 = 0.0
         for (ii in 0 until n) {
@@ -263,30 +263,30 @@ class TransD : Embedding {
         runBlocking {
             launch(Dispatchers.Default) {
                 for (i in 0 until relationNum) {
-                    var sum1 = 0.0
-                    var sum2 = 0.0
+                    var sum1 = leftEntity[i]!!.size
+                    var sum2 = 0
                     var sum3 = 0.0
                     leftEntity[i]!!.forEach {
-                        sum1 += 1.0
-                        sum2 += it.value.size.toDouble()
-                        sum3 += sqr(it.value.size.toDouble())
+                        val valueSize= it.value.size
+                        sum2 += valueSize
+                        sum3 += sqr(valueSize.toDouble())
                     }
-                    leftMean[i] = sum2 / sum1
-                    leftVar[i] = sum3 / sum1 - sqr(leftMean[i]!!)
+                    leftMean[i] = sum2.toDouble() / sum1.toDouble()
+                    leftVar[i] = sum3 / sum1.toDouble() - sqr(leftMean[i]!!)
                 }
             }
             launch(Dispatchers.Default) {
                 for (i in 0 until relationNum) {
-                    var sum1 = 0.0
-                    var sum2 = 0.0
+                    var sum1 = rightEntity[i]!!.size
+                    var sum2 = 0
                     var sum3 = 0.0
                     rightEntity[i]!!.forEach {
-                        sum1 += 1.0
-                        sum2 += it.value.size.toDouble()
-                        sum3 += sqr(it.value.size.toDouble())
+                        val valueSize= it.value.size
+                        sum2 += valueSize
+                        sum3 += sqr(valueSize.toDouble())
                     }
-                    rightMean[i] = sum2 / sum1
-                    rightVar[i] = sum3 / sum1 - sqr(rightMean[i]!!)
+                    rightMean[i] = sum2.toDouble() / sum1.toDouble()
+                    rightVar[i] = sum3 / sum1.toDouble() - sqr(rightMean[i]!!)
                 }
             }
         }
@@ -390,8 +390,8 @@ class TransD : Embedding {
                         val eV = entityVec[j]
                         val etV = entityVec[j]
                         for (ii in 0 until n) {
-                            eV[ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
-                            etV[ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
+                            eV[ii] = randn(0.0, nInvert, -sixInvertNSqrt, sixInvertNSqrt)
+                            etV[ii] = randn(0.0, nInvert, -sixInvertNSqrt, sixInvertNSqrt)
                         }
                         norm(eV, n)
                         norm(etV, n)
@@ -441,10 +441,9 @@ class TransD : Embedding {
     }
 
     private fun gradient(e1A: Int, e2A: Int, relA: Int, belta: Int, same: Int, tmp1: DoubleArray, tmp2: DoubleArray, e1: Double, e2: Double) {
-        var x = 0.0
         var s = 0.0
         for (ii in 0 until m) {
-            x = tmp2[ii] - tmp1[ii] - relationVec[relA][ii]
+            var x = tmp2[ii] - tmp1[ii] - relationVec[relA][ii]
             if (x > 0) x = belta * rate else x = -belta * rate
             s += x * relationTransVec[relA][ii]
             relationTransTmp[relA][ii] -= same * x * e1

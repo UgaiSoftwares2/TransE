@@ -224,29 +224,29 @@ class TransH : Embedding {
         runBlocking {
             launch(Dispatchers.Default) {
                 for (i in 0 until relationNum) {
-                    var sum1 = 0.0
-                    var sum2 = 0.0
+                    var sum1 = leftEntity[i]!!.size.toDouble()
+                    var sum2 = 0
                     var sum3 = 0.0
                     leftEntity[i]!!.forEach {
-                        sum1 += 1.0
-                        sum2 += it.value.size.toDouble()
-                        sum3 += sqr(it.value.size.toDouble())
+                        val valueSize = it.value.size
+                        sum2 += valueSize
+                        sum3 += sqr(valueSize.toDouble())
                     }
-                    leftMean[i] = sum2 / sum1
+                    leftMean[i] = sum2.toDouble() / sum1
                     leftVar[i] = sum3 / sum1 - sqr(leftMean[i]!!)
                 }
             }
             launch(Dispatchers.Default) {
                 for (i in 0 until relationNum) {
-                    var sum1 = 0.0
-                    var sum2 = 0.0
+                    var sum1 = rightEntity[i]!!.size.toDouble()
+                    var sum2 = 0
                     var sum3 = 0.0
                     rightEntity[i]!!.forEach {
-                        sum1 += 1.0
-                        sum2 += it.value.size.toDouble()
-                        sum3 += sqr(it.value.size.toDouble())
+                        val valueSize = it.value.size
+                        sum2 += valueSize
+                        sum3 += sqr(valueSize.toDouble())
                     }
-                    rightMean[i] = sum2 / sum1
+                    rightMean[i] = sum2.toDouble() / sum1
                     rightVar[i] = sum3 / sum1 - sqr(rightMean[i]!!)
                 }
             }
@@ -282,14 +282,14 @@ class TransH : Embedding {
         runBlocking {
             launch(Dispatchers.Default) {
                 a.forEach {
-                    for (j in 0 until n) it[j] = randn(0.0, 1.0 / n, -1.0, 1.0)
+                    for (j in 0 until n) it[j] = randn(0.0, nInvert, -1.0, 1.0)
                     norm2one(it)
                 }
             }
             launch(Dispatchers.Default) {
                 relationVec.forEach {
                     for (ii in 0 until n)
-                        it[ii] = randn(0.0, 1.0 / n.toDouble(), -1.0, 1.0)
+                        it[ii] = randn(0.0, nInvert, -1.0, 1.0)
                 }
             }
             for (i in 0 until (entityNum / initbatch) + 1) {
@@ -298,7 +298,7 @@ class TransH : Embedding {
                         if (j >= entityNum) break
                         val eV = entityVec[j]
                         for (ii in 0 until n) {
-                            eV[ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
+                            eV[ii] = randn(0.0, nInvert, -sixInvertNSqrt, sixInvertNSqrt)
                         }
                     }
                 }
@@ -340,9 +340,9 @@ class TransH : Embedding {
                     norm(entityTmp[fbL[i]], aTmp[fbR[i]])
                     norm(entityTmp[j], aTmp[fbR[i]])
                 }
-                relationVec = relationTmp
-                entityVec = entityTmp
-                a = aTmp
+                relationVec = relationTmp.clone()
+                entityVec = entityTmp.clone()
+                a = aTmp.clone()
             }
             logger.info("epoch:$epoch $res")
         }
