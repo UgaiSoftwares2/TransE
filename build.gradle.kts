@@ -17,12 +17,12 @@ dependencies {
 //  compile("org.nd4j:nd4j-cuda-10.1-platform:1.0.0-beta4")
 //  compile("org.nd4j:nd4j-api:1.0.0-beta4")
 //    implementation("org.nd4j:nd4j-native-platform:0.9.1")
-    implementation("com.github.haifengl:smile-core:2.2.0")
-    implementation("com.github.haifengl:smile-math:2.2.0")
+    implementation("com.github.haifengl:smile-core:2.5.0")
+    implementation("com.github.haifengl:smile-math:2.5.0")
     implementation("com.opencsv:opencsv:5.1")
-    implementation("org.apache.jena:jena-core:3.14.0")
-    implementation("org.apache.jena:jena-arq:3.14.0")
-    implementation("io.github.microutils:kotlin-logging:1.7.8")
+    implementation("org.apache.jena:jena-core:3.16.0")
+    implementation("org.apache.jena:jena-arq:3.16.0")
+    implementation("io.github.microutils:kotlin-logging:1.8.3")
     implementation("org.slf4j:slf4j-api:1.7.30")
     implementation("org.slf4j:slf4j-log4j12:1.7.30")
     implementation("org.glassfish.jersey.containers:jersey-container-servlet:2.29.1")
@@ -41,13 +41,13 @@ dependencies {
 }
 
 plugins {
-    kotlin("jvm") version "1.3.71"
+    kotlin("jvm") version "1.3.72"
     application
     java
     id("org.jetbrains.dokka") version "0.10.0"
-    id("io.gitlab.arturbosch.detekt") version "1.5.1"
+    id("io.gitlab.arturbosch.detekt") version "1.10.0"
     id("com.github.sherter.google-java-format") version "0.8"
-    id("com.github.johnrengelman.shadow") version "5.2.0"
+    id("com.github.johnrengelman.shadow") version "6.0.0"
 //  checkstyle
     war
 //  id("org.gretty") version "2.3.1"
