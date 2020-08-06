@@ -1,14 +1,6 @@
 package com.fujitsu.labs.transe.example
 
-import com.fujitsu.labs.transe.Embedding
-import com.fujitsu.labs.transe.ExtendedModel
-import com.fujitsu.labs.transe.LoadCSV
-import com.fujitsu.labs.transe.LoadQuery
-import com.fujitsu.labs.transe.LoadRDF
-import com.fujitsu.labs.transe.TransE
-import com.fujitsu.labs.transe.TransR
-import com.fujitsu.labs.transe.TransD
-import com.fujitsu.labs.transe.TransH
+import com.fujitsu.labs.transe.*
 import kotlin.system.exitProcess
 import kotlin.system.measureTimeMillis
 import mu.KotlinLogging
@@ -24,6 +16,7 @@ private val logger = KotlinLogging.logger {}
 fun main(args: Array<String>) {
     val options = Options().apply {
         addOption("h", false, "display this help")
+        addOption("t", false, "self test")
         addOption("s", true, "save vectors to file")
         addOption("l", true, "load vectors from file")
         addOption("e", true, "embedding algorithm (default:TransE) TransE, TransR, TransH, TransD, TransE2 or TransU")
@@ -33,7 +26,7 @@ fun main(args: Array<String>) {
     val cmd = DefaultParser().parse(options, args)
     if (cmd.hasOption("h")) {
         val formatter = HelpFormatter()
-        formatter.printHelp("TransE [OPTIONS] graph.ttl query.csv", options)
+        formatter.printHelp("TransE [OPTIONS] graph.ttl [query.csv]", options)
         exitProcess(0)
     }
     val cmds = cmd.args
@@ -110,18 +103,24 @@ fun main(args: Array<String>) {
             }
             logger.info("End Learning (${timeElapsed}ms)")
         }
-        logger.info("Query CSV Loading...")
-        val queryObject = LoadQuery(cmds[1])
-        val exps = queryObject.exps
-        val extendedModel = ExtendedModel(transE, csv.model, exps)
-        val query = QueryFactory.create(queryObject.getQueryString())
-        logger.info("Start Query Execution...")
-        val resultSet = QueryExecutionFactory.create(query, extendedModel.model).execSelect()
-        logger.info("End Query Execution...")
-        ResultSetFormatter.out(System.out, resultSet, query)
-        exps.forEach { exp ->
-            print("Score of " + exp.valName + " = ")
-            println(extendedModel.predictMap[exp.valName])
+        if (cmd.hasOption("t")) {
+            val evaluater = Evaluater()
+            val triples = csv.triples
+            println(evaluater.evalTail(triples, transE))
+        } else {
+            logger.info("Query CSV Loading...")
+            val queryObject = LoadQuery(cmds[1])
+            val exps = queryObject.exps
+            val extendedModel = ExtendedModel(transE, csv.model, exps)
+            val query = QueryFactory.create(queryObject.getQueryString())
+            logger.info("Start Query Execution...")
+            val resultSet = QueryExecutionFactory.create(query, extendedModel.model).execSelect()
+            logger.info("End Query Execution...")
+            ResultSetFormatter.out(System.out, resultSet, query)
+            exps.forEach { exp ->
+                print("Score of " + exp.valName + " = ")
+                println(extendedModel.predictMap[exp.valName])
+            }
         }
     }
 }
