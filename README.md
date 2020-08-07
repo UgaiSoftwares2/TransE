@@ -1,4 +1,4 @@
-# TransE
+# TransE (coroutineを利用した高速化版:現在のメインブランチ)
 
 グラフの埋め込みを利用したグラフ予測プログラム(headとrelationからtailを予測する)
 
