@@ -17,6 +17,7 @@ fun main(args: Array<String>) {
     val options = Options().apply {
         addOption("h", false, "display this help")
         addOption("t", false, "self test")
+        addOption("u", true, "test")
         addOption("s", true, "save vectors to file")
         addOption("l", true, "load vectors from file")
         addOption("e", true, "embedding algorithm (default:TransE) TransE, TransR, TransH, TransD, TransE2 or TransU")
@@ -107,6 +108,11 @@ fun main(args: Array<String>) {
             val evaluater = Evaluater()
             val triples = csv.triples
             println(evaluater.evalTail(triples, transE))
+        } else if (cmd.hasOption("u")) {
+            val evaluater = Evaluater()
+            val triples = LoadRDF(cmd.getOptionValue("u")).triples
+            println(evaluater.evalTail(triples, transE))
+
         } else {
             logger.info("Query CSV Loading...")
             val queryObject = LoadQuery(cmds[1])

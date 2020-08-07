@@ -36,7 +36,7 @@ dependencies {
     testImplementation("org.assertj:assertj-core:3.13.2")
     testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.2.0")
     providedCompile("javax:javaee-api:7.0")
-    ktlintCfg("com.pinterest:ktlint:0.36.0")
+    ktlintCfg("com.pinterest:ktlint:0.37.2")
 //  detektPlugins("io.gitlab.arturbosch.detekt:detekt-formatting:1.0.0-RC13")
 }
 
