@@ -111,7 +111,16 @@ fun main(args: Array<String>) {
         } else if (cmd.hasOption("u")) {
             val evaluater = Evaluater()
             val triples = LoadRDF(cmd.getOptionValue("u")).triples
-            println(evaluater.evalTail(triples, transE))
+            if(cmd.hasOption("w")) {
+                val ctriples = LoadRDF(cmd.getOptionValue("w")).triples
+                val candidates = mutableSetOf<String>()
+                triples.forEach {
+                    candidates.add(it.third)
+                }
+                println(evaluater.evalTail0(triples, candidates, transE))
+            } else {
+                println(evaluater.evalTail(triples, transE))
+            }
 
         } else {
             logger.info("Query CSV Loading...")

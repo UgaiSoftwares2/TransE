@@ -151,6 +151,26 @@ abstract class Embedding {
      */
     abstract fun classify(head: String, relation: String, tail: String, score: Double): Boolean
 
+    fun predictTail00(head: String, relation: String, entities: Set<String>): Map<String, Double> {
+        val vecA = entityVec[entity2id[head]!!]
+        val vecR1 = relationVec[relation2id[relation]!!]
+        //    val r = vecA + vecR1
+        val vecC = arrayAdd(vecA, vecR1)
+        val map: MutableMap<String, Double> = mutableMapOf()
+        runBlocking {
+            entities.forEach {
+                launch(Dispatchers.Default) {
+                    val predict = euc.d(vecC, entityVec[entity2id[it]!!])
+                    synchronized(map) {
+                        map[it] = predict
+                    }
+                }
+            }
+        }
+        return map.toList().sortedBy { it.second }.associate { it.first to it.second }.toMap()
+    }
+
+
     fun predict(head: String, relation: String, tail: String, location: String, score: Double): Map<String, Double> {
         if (location.equals("tail")) {
             return predictTail(head, relation, score)
