@@ -1,4 +1,4 @@
-# TransE
+# TransE (TransU実装ブランチ)
 
 グラフの埋め込みを利用したグラフ予測プログラム(headとrelationからtailを予測する)
 
