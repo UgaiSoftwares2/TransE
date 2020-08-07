@@ -116,7 +116,7 @@ fun main(args: Array<String>) {
                 val ctriples = LoadRDF(cmd.getOptionValue("w")).triples
                 val candidates = mutableSetOf<String>()
                 ctriples.forEach {
-                    candidates.add(it.third)
+                    candidates.add(it.second)
                 }
                 println(evaluater.evalTail0(triples, candidates, transE))
             } else {
