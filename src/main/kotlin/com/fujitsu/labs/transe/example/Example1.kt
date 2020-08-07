@@ -18,6 +18,7 @@ fun main(args: Array<String>) {
         addOption("h", false, "display this help")
         addOption("t", false, "self test")
         addOption("u", true, "test")
+        addOption("w", true, "candidates")
         addOption("s", true, "save vectors to file")
         addOption("l", true, "load vectors from file")
         addOption("e", true, "embedding algorithm (default:TransE) TransE, TransR, TransH, TransD, TransE2 or TransU")
@@ -114,7 +115,7 @@ fun main(args: Array<String>) {
             if(cmd.hasOption("w")) {
                 val ctriples = LoadRDF(cmd.getOptionValue("w")).triples
                 val candidates = mutableSetOf<String>()
-                triples.forEach {
+                ctriples.forEach {
                     candidates.add(it.third)
                 }
                 println(evaluater.evalTail0(triples, candidates, transE))
