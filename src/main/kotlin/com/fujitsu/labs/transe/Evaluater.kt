@@ -4,6 +4,34 @@ import mu.KotlinLogging
 
 class Evaluater {
     private val logger = KotlinLogging.logger {}
+    fun evalTail0(triples: List<Triple<String, String, String>>, candidates: Set<String>, transE: Embedding): Double {
+        var ret = 0.0
+        var zero = 0
+        var skip = 0
+        val entities = transE.entity2id.keys
+        logger.debug("getEntities")
+
+        val relations = transE.relation2id.keys
+        logger.debug("getRelations")
+        triples.forEach {
+            if (entities.contains(it.first) && entities.contains(it.second) && relations.contains(it.third)) {
+                val predict0 = transE.predictTail00(it.first, it.third, candidates)
+                val rank = predict0.toList().indexOf(Pair(it.second, predict0[it.second]))
+                logger.debug("Rank = $rank")
+                if (rank == -1) {
+                    zero++
+                } else {
+                    ret += (rank + 1)
+                }
+            } else {
+                skip++
+            }
+        }
+        logger.info("Self = $zero")
+        logger.info("Skip = $skip")
+        return ret / (triples.size - zero - skip)
+    }
+
     fun evalTail(triples: List<Triple<String, String, String>>, transE: Embedding): Double {
         var ret = 0.0
         var zero = 0
