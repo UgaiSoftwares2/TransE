@@ -1,8 +1,8 @@
 package com.fujitsu.labs.transe
 
-import java.io.StringWriter
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Assert.assertTrue
+import java.io.StringWriter
 
 class LoadCSVTest {
     @org.junit.Test

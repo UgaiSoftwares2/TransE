@@ -9,7 +9,6 @@ import java.io.FileOutputStream
 import java.io.ObjectInputStream
 import java.io.ObjectOutputStream
 
-
 /**
  * TransRを用いた学習、予測を行うクラス.
  * @author ugai@fujitsu.com
@@ -268,7 +267,6 @@ class TransH : Embedding {
         return sum
     }
 
-
     private fun norm2one(a: DoubleArray) {
         val x = vecLen(a)
         for (ii in a.indices)
@@ -372,7 +370,7 @@ class TransH : Embedding {
         }
         for (ii in 0 until n) {
             var x = 2.0 * (entityVec[e2][ii] - tmp2 * a[rel][ii] - (entityVec[e1][ii] - tmp1 * a[rel][ii]) - relationVec[rel][ii])
-            //for L1 distance function
+            // for L1 distance function
             x = if (x > 0) 1.0 else -1.0
             sum_x += x * a[rel][ii]
             relationTmp[rel][ii] -= belta * rate * x

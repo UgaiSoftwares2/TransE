@@ -1,11 +1,11 @@
 package com.fujitsu.labs.transe
 
-import java.io.File
 import org.junit.Assert.assertEquals
 import smile.clustering.HierarchicalClustering
 import smile.clustering.KMeans
 import smile.clustering.linkage.UPGMALinkage
 import smile.math.distance.EuclideanDistance
+import java.io.File
 
 class TransETest {
 
@@ -49,11 +49,13 @@ class TransETest {
         val transE = TransE(ClassLoader.getSystemResource("params0.properties").path)
         val entities = listOf("A", "B", "C", "D", "E", "F", "T")
         val relations = listOf("r1", "r2", "r3")
-        val triples = listOf(Triple("A", "B", "r2"),
-                             Triple("A", "C", "r2"), Triple("C", "T", "r3"),
-                Triple("A", "D", "r2"), Triple("D", "T", "r3"),
-                Triple("A", "E", "r2"), Triple("E", "T", "r3"),
-                Triple("A", "F", "r1"), Triple("F", "T", "r3"))
+        val triples = listOf(
+            Triple("A", "B", "r2"),
+            Triple("A", "C", "r2"), Triple("C", "T", "r3"),
+            Triple("A", "D", "r2"), Triple("D", "T", "r3"),
+            Triple("A", "E", "r2"), Triple("E", "T", "r3"),
+            Triple("A", "F", "r1"), Triple("F", "T", "r3")
+        )
         transE.prepare(entities, relations, triples).run()
         val predict = transE.predictTail0("B", "r3")
         println("transE.predictTail0(\"A\", \"r2\") : $predict")

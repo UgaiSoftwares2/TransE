@@ -2,9 +2,9 @@ package com.fujitsu.labs.transe
 
 import com.opencsv.CSVParserBuilder
 import com.opencsv.CSVReaderBuilder
+import mu.KotlinLogging
 import java.io.BufferedReader
 import java.io.FileReader
-import mu.KotlinLogging
 
 /**
  * CSVからグラフデータを読み込む.
@@ -21,13 +21,13 @@ class ReadVector(private val entityVector: String, private val relationVector: S
         logger.info("--- Read line by line ---")
 
         val parser = CSVParserBuilder()
-                .withSeparator(separator)
-                .withIgnoreQuotations(true)
-                .build()
+            .withSeparator(separator)
+            .withIgnoreQuotations(true)
+            .build()
         var fileReader = BufferedReader(FileReader(entityVector))
         var csvReader = CSVReaderBuilder(fileReader)
-                .withCSVParser(parser)
-                .build()
+            .withCSVParser(parser)
+            .build()
 
         var record: Array<String>? = csvReader.readNext()
         while (record != null) {
@@ -44,8 +44,8 @@ class ReadVector(private val entityVector: String, private val relationVector: S
 
         fileReader = BufferedReader(FileReader(relationVector))
         csvReader = CSVReaderBuilder(fileReader)
-                .withCSVParser(parser)
-                .build()
+            .withCSVParser(parser)
+            .build()
         record = csvReader.readNext()
         while (record != null) {
             logger.debug(record[0] + " | " + record[1] + " | " + record[2])

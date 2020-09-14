@@ -3,9 +3,9 @@ package com.fujitsu.labs.transe.server
 import com.fujitsu.labs.transe.Embedding
 import com.fujitsu.labs.transe.LoadRDF
 import com.fujitsu.labs.transe.TransE
+import mu.KotlinLogging
 import java.io.File
 import java.util.Properties
-import mu.KotlinLogging
 
 object Predictor {
     private val logger = KotlinLogging.logger {}

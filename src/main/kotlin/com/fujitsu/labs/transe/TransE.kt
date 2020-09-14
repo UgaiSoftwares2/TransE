@@ -5,7 +5,6 @@
  */
 package com.fujitsu.labs.transe
 
-import kotlin.system.measureTimeMillis
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -14,6 +13,7 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.ObjectInputStream
 import java.io.ObjectOutputStream
+import kotlin.system.measureTimeMillis
 
 /**
  * TransEを用いた学習、予測を行うクラス.
@@ -158,15 +158,19 @@ class TransE : Embedding {
             if (!leftEntity[relation2id[triple.third]]!!.containsKey(entity2id[triple.first])) {
                 leftEntity[relation2id[triple.third]]!!.set(entity2id[triple.first]!!, 0)
             }
-            leftEntity[relation2id[triple.third]]!!.set(entity2id[triple.first]!!,
-                    leftEntity[relation2id[triple.third]]!!.get(entity2id[triple.first])!! + 1)
+            leftEntity[relation2id[triple.third]]!!.set(
+                entity2id[triple.first]!!,
+                leftEntity[relation2id[triple.third]]!!.get(entity2id[triple.first])!! + 1
+            )
             if (!rightEntity.containsKey(relation2id[triple.third]))
                 rightEntity.put(relation2id[triple.third]!!, mutableMapOf())
             if (!rightEntity[relation2id[triple.third]]!!.containsKey(entity2id[triple.second])) {
                 rightEntity[relation2id[triple.third]]!!.set(entity2id[triple.second]!!, 0)
             }
-            rightEntity[relation2id[triple.third]]?.put(entity2id[triple.second]!!,
-                    rightEntity[relation2id[triple.third]]!!.get(entity2id[triple.second])!! + 1)
+            rightEntity[relation2id[triple.third]]?.put(
+                entity2id[triple.second]!!,
+                rightEntity[relation2id[triple.third]]!!.get(entity2id[triple.second])!! + 1
+            )
             add(entity2id[triple.first]!!, entity2id[triple.second]!!, relation2id[triple.third]!!)
         }
         runBlocking {
@@ -177,7 +181,7 @@ class TransE : Embedding {
             }
             launch(Dispatchers.Default) {
                 for (i in 0 until relationNum) {
-                   rightNum.put(i, rightEntity[i]!!.values.average())
+                    rightNum.put(i, rightEntity[i]!!.values.average())
                 }
             }
         }

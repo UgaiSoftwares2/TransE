@@ -9,7 +9,6 @@ import java.io.FileOutputStream
 import java.io.ObjectInputStream
 import java.io.ObjectOutputStream
 
-
 /**
  * TransRを用いた学習、予測を行うクラス.
  * @author ugai@fujitsu.com
@@ -52,7 +51,7 @@ class TransD : Embedding {
         val relTransVec = relationTransVec[relationId]
         val tailVec = entityVec[entity2id[head]!!]
         val tailTransVec = entityTransVec[entity2id[head]!!]
-        var tmp2  = DoubleArray(m)
+        var tmp2 = DoubleArray(m)
         var ee2 = 0.0
         for (ii in 0 until n) {
             ee2 += tailTransVec[ii] * tailVec[ii]
@@ -117,8 +116,8 @@ class TransD : Embedding {
                 launch(Dispatchers.Default) {
                     val relVec = value
                     val relTransVec = relationTransVec[index]
-                    var tmp1  = DoubleArray(m)
-                    var tmp2  = DoubleArray(m)
+                    var tmp1 = DoubleArray(m)
+                    var tmp2 = DoubleArray(m)
                     for (ii in 0 until m) {
                         tmp1[ii] = ee1 * relTransVec[ii]
                         tmp2[ii] = ee2 * relTransVec[ii]
@@ -145,7 +144,7 @@ class TransD : Embedding {
         val relTransVec = relationTransVec[relationId]
         val tailVec = entityVec[entity2id[tail]!!]
         val tailTransVec = entityTransVec[entity2id[tail]!!]
-        var tmp2  = DoubleArray(m)
+        var tmp2 = DoubleArray(m)
         var ee2 = 0.0
         for (ii in 0 until n) {
             ee2 += tailTransVec[ii] * tailVec[ii]
@@ -198,8 +197,8 @@ class TransD : Embedding {
         val tailVec = entityVec[entity2id[tail]!!]
         val headTransVec = entityTransVec[entity2id[head]!!]
         val tailTransVec = entityTransVec[entity2id[tail]!!]
-        val tmp1  = DoubleArray(m)
-        val tmp2  = DoubleArray(m)
+        val tmp1 = DoubleArray(m)
+        val tmp2 = DoubleArray(m)
         var ee1 = 0.0
         var ee2 = 0.0
         for (ii in 0 until n) {
@@ -213,7 +212,7 @@ class TransD : Embedding {
                 tmp1[ii] += headVec[ii]
                 tmp2[ii] += tailVec[ii]
             }
-         }
+        }
         return (euc.d(tmp2, arrayAdd(tmp1, relationVec[relation2id[relation]!!])) < score)
     }
 
@@ -267,7 +266,7 @@ class TransD : Embedding {
                     var sum2 = 0
                     var sum3 = 0.0
                     leftEntity[i]!!.forEach {
-                        val valueSize= it.value.size
+                        val valueSize = it.value.size
                         sum2 += valueSize
                         sum3 += sqr(valueSize.toDouble())
                     }
@@ -281,7 +280,7 @@ class TransD : Embedding {
                     var sum2 = 0
                     var sum3 = 0.0
                     rightEntity[i]!!.forEach {
-                        val valueSize= it.value.size
+                        val valueSize = it.value.size
                         sum2 += valueSize
                         sum3 += sqr(valueSize.toDouble())
                     }
@@ -471,7 +470,6 @@ class TransD : Embedding {
             gradient(e1_a, e2_a, rel_a, -1, 1, tmp[0], tmp[1], sum1.second, sum1.third)
             gradient(e1_b, e2_b, rel_b, 1, 1, tmp[2], tmp[3], sum2.second, sum2.third)
         }
-
     }
 
     private fun sqr(x: Double): Double {

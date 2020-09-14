@@ -1,10 +1,10 @@
 package com.fujitsu.labs.transe
 
-import java.io.StringWriter
 import org.apache.jena.query.QueryExecutionFactory
 import org.apache.jena.query.QueryFactory
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Assert
+import java.io.StringWriter
 
 class ExtendedModelTest {
     @org.junit.Test

@@ -1,13 +1,5 @@
 package com.fujitsu.labs.transe
 
-import java.io.FileInputStream
-import java.io.FileOutputStream
-import java.io.InputStream
-import java.io.ObjectInputStream
-import java.io.ObjectOutputStream
-import java.util.Properties
-import java.util.SplittableRandom
-import java.util.concurrent.ThreadLocalRandom
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -16,6 +8,11 @@ import smile.clustering.KMeans
 import smile.math.distance.EuclideanDistance
 import smile.neighbor.KDTree
 import smile.neighbor.Neighbor
+import java.io.FileInputStream
+import java.io.InputStream
+import java.util.Properties
+import java.util.SplittableRandom
+import java.util.concurrent.ThreadLocalRandom
 
 abstract class Embedding {
 
@@ -50,9 +47,9 @@ abstract class Embedding {
     protected val fbH: MutableList<Int> = mutableListOf()
     protected val fbL: MutableList<Int> = mutableListOf()
     protected val fbR: MutableList<Int> = mutableListOf()
-    protected val nSqrt : Double
-    protected val sixInvertNSqrt : Double
-    protected val nInvert : Double
+    protected val nSqrt: Double
+    protected val sixInvertNSqrt: Double
+    protected val nInvert: Double
 
     private val srandom = SplittableRandom(System.currentTimeMillis())
     var entities: List<String>? = null
@@ -122,7 +119,7 @@ abstract class Embedding {
         n = property.getProperty("n").toInt()
         nSqrt = Math.sqrt(n.toDouble())
         nInvert = 1.0 / n
-        sixInvertNSqrt  =  6.0 / nSqrt
+        sixInvertNSqrt = 6.0 / nSqrt
         l1Flag = property.getProperty("l1Flag").toBoolean()
         nbatches = property.getProperty("nbatches").toInt()
         nepoch = property.getProperty("nepoch").toInt()
@@ -170,7 +167,6 @@ abstract class Embedding {
         return map.toList().sortedBy { it.second }.associate { it.first to it.second }.toMap()
     }
 
-
     fun predict(head: String, relation: String, tail: String, location: String, score: Double): Map<String, Double> {
         if (location.equals("tail")) {
             return predictTail(head, relation, score)
@@ -209,27 +205,27 @@ abstract class Embedding {
      * @param score コサイン類似度がminScoreより大きい場合に出力
      */
     open fun predictTail(head: String, relation: String, score: Double): Map<String, Double> =
-            predictTail0(head, relation).filter {
-                it.value < score
-            }
+        predictTail0(head, relation).filter {
+            it.value < score
+        }
 
     /**
      * ヘッドとテールからリレーションを予測するメソッド.
      * @param score コサイン類似度がminScoreより大きい場合に出力
      */
     open fun predictRelation(head: String, tail: String, score: Double): Map<String, Double> =
-            predictRelation0(head, tail).filter {
-                it.value < score
-            }
+        predictRelation0(head, tail).filter {
+            it.value < score
+        }
 
     /**
      * ヘッドとリレーションからテールを予測するメソッド.
      * @param score コサイン類似度がminScoreより大きい場合に出力
      */
     open fun predictHead(relation: String, tail: String, score: Double): Map<String, Double> =
-            predictHead0(relation, tail).filter {
-                it.value < score
-            }
+        predictHead0(relation, tail).filter {
+            it.value < score
+        }
 
     protected fun rand(min: Double, max: Double): Double = min + (max - min) * ThreadLocalRandom.current().nextDouble()
 
@@ -283,5 +279,4 @@ abstract class Embedding {
      * 学習済みベクトルを読み込む.
      */
     abstract fun loadVectors(fileName: String)
-
 }

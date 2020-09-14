@@ -1,8 +1,6 @@
 package com.fujitsu.labs.transe.example
 
 import com.fujitsu.labs.transe.*
-import kotlin.system.exitProcess
-import kotlin.system.measureTimeMillis
 import mu.KotlinLogging
 import org.apache.commons.cli.DefaultParser
 import org.apache.commons.cli.HelpFormatter
@@ -10,6 +8,8 @@ import org.apache.commons.cli.Options
 import org.apache.jena.query.QueryExecutionFactory
 import org.apache.jena.query.QueryFactory
 import org.apache.jena.query.ResultSetFormatter
+import kotlin.system.exitProcess
+import kotlin.system.measureTimeMillis
 
 private val logger = KotlinLogging.logger {}
 
@@ -34,48 +34,52 @@ fun main(args: Array<String>) {
     val cmds = cmd.args
     logger.info("Start RDF Graph Loading...")
     val csv =
-            if (cmd.hasOption("r")) {
-                val lang = cmd.getOptionValue("r")
-                when {
-                    lang.equals("CSV") -> LoadCSV(cmds[0])
-                    lang.equals("TSV") -> LoadCSV(cmds[0], '\t')
-                    else -> LoadRDF(cmds[0], lang)
-                }
-            } else {
-                LoadRDF(cmds[0])
+        if (cmd.hasOption("r")) {
+            val lang = cmd.getOptionValue("r")
+            when {
+                lang.equals("CSV") -> LoadCSV(cmds[0])
+                lang.equals("TSV") -> LoadCSV(cmds[0], '\t')
+                else -> LoadRDF(cmds[0], lang)
             }
+        } else {
+            LoadRDF(cmds[0])
+        }
     logger.info("End RDF Graph Loading...")
     val transE: Embedding =
-            if (cmd.hasOption("e")) {
-                when (cmd.getOptionValue("e")) {
-                    "TransR" -> if (cmd.hasOption("p")) {
+        if (cmd.hasOption("e")) {
+            when (cmd.getOptionValue("e")) {
+                "TransR" ->
+                    if (cmd.hasOption("p")) {
                         TransR(cmd.getOptionValue("p"))
                     } else {
                         TransR()
                     }
-                    "TransD" -> if (cmd.hasOption("p")) {
+                "TransD" ->
+                    if (cmd.hasOption("p")) {
                         TransD(cmd.getOptionValue("p"))
                     } else {
                         TransD()
                     }
-                    "TransH" -> if (cmd.hasOption("p")) {
+                "TransH" ->
+                    if (cmd.hasOption("p")) {
                         TransH(cmd.getOptionValue("p"))
                     } else {
                         TransH()
                     }
-                    else -> if (cmd.hasOption("p")) {
+                else ->
+                    if (cmd.hasOption("p")) {
                         TransE(cmd.getOptionValue("p"))
                     } else {
                         TransE()
                     }
-                }
-            } else {
-                if (cmd.hasOption("p")) {
-                    TransE(cmd.getOptionValue("p"))
-                } else {
-                    TransE()
-                }
             }
+        } else {
+            if (cmd.hasOption("p")) {
+                TransE(cmd.getOptionValue("p"))
+            } else {
+                TransE()
+            }
+        }
     if (cmd.hasOption("s")) {
         val entities = csv.entities
         val relations = csv.relations
@@ -112,7 +116,7 @@ fun main(args: Array<String>) {
         } else if (cmd.hasOption("u")) {
             val evaluater = Evaluater()
             val triples = LoadRDF(cmd.getOptionValue("u")).triples
-            if(cmd.hasOption("w")) {
+            if (cmd.hasOption("w")) {
                 val ctriples = LoadRDF(cmd.getOptionValue("w")).triples
                 val candidates = mutableSetOf<String>()
                 ctriples.forEach {
@@ -122,7 +126,6 @@ fun main(args: Array<String>) {
             } else {
                 println(evaluater.evalTail(triples, transE))
             }
-
         } else {
             logger.info("Query CSV Loading...")
             val queryObject = LoadQuery(cmds[1])

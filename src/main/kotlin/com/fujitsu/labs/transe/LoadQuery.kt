@@ -1,9 +1,9 @@
 package com.fujitsu.labs.transe
 
 import com.opencsv.CSVReader
+import mu.KotlinLogging
 import java.io.BufferedReader
 import java.io.FileReader
-import mu.KotlinLogging
 
 /**
  * CSVからQueryを読み込んで SPARQLの構文を生成する..
@@ -91,12 +91,14 @@ class LoadQuery {
     private fun isVar0(str: String): Boolean = str.startsWith("?")
 
     private fun parseVar(str: String): Pair<String, Double> {
-        val regex0 = """\s*\?\?(\S*)\s*\(([0-9.-]+)\)\s*""".toRegex()
+        val regex0 =
+            """\s*\?\?(\S*)\s*\(([0-9.-]+)\)\s*""".toRegex()
         var result = regex0.matchEntire(str)
         if (result != null) {
             return Pair(result.groupValues[1], result.groupValues[2].toDouble())
         } else {
-            result = """\s*\?\?(\S*)\s*""".toRegex().matchEntire(str)
+            result =
+                """\s*\?\?(\S*)\s*""".toRegex().matchEntire(str)
             return Pair(result!!.groupValues[1], 0.0)
         }
     }
