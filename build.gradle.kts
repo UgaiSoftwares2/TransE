@@ -36,15 +36,15 @@ dependencies {
     testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.2.0")
     providedCompile("javax:javaee-api:7.0")
     ktlintCfg("com.pinterest:ktlint:0.38.1")
-    dokkaHtmlPlugin("org.jetbrains.dokka:kotlin-as-java-plugin:1.4.0-rc")
+    dokkaHtmlPlugin("org.jetbrains.dokka:kotlin-as-java-plugin:1.4.0")
 //  detektPlugins("io.gitlab.arturbosch.detekt:detekt-formatting:1.0.0-RC13")
 }
 
 plugins {
-    kotlin("jvm") version "1.4.0"
+    kotlin("jvm") version "1.4.10"
     application
     java
-    id("org.jetbrains.dokka") version "1.4.0-rc"
+    id("org.jetbrains.dokka") version "1.4.0"
     id("io.gitlab.arturbosch.detekt") version "1.12.0"
     id("com.github.sherter.google-java-format") version "0.8"
     id("com.github.johnrengelman.shadow") version "6.0.0"
@@ -93,8 +93,8 @@ tasks.dokkaHtml.configure {
 //  outputDirectory = "$buildDir/dokka/html"
   dokkaSourceSets {
     configureEach {
-      jdkVersion = 8
-      noStdlibLink = true
+      jdkVersion.set(8)
+      noStdlibLink.set(true)
     }
   }
 }
@@ -103,8 +103,8 @@ tasks.dokkaJavadoc.configure {
 //  outputDirectory = "$buildDir/dokka/html"
   dokkaSourceSets {
     configureEach {
-      jdkVersion = 8
-      noStdlibLink = true
+      jdkVersion.set(8)
+      noStdlibLink.set(true)
     }
   }
 }
