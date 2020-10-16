@@ -35,19 +35,18 @@ dependencies {
     testImplementation("org.assertj:assertj-core:3.17.1")
     testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.2.0")
     providedCompile("javax:javaee-api:7.0")
-    ktlintCfg("com.pinterest:ktlint:0.38.1")
-    dokkaHtmlPlugin("org.jetbrains.dokka:kotlin-as-java-plugin:1.4.0")
-//  detektPlugins("io.gitlab.arturbosch.detekt:detekt-formatting:1.0.0-RC13")
+    ktlintCfg("com.pinterest:ktlint:0.39")
+    dokkaHtmlPlugin("org.jetbrains.dokka:kotlin-as-java-plugin:1.4.10")
 }
 
 plugins {
     kotlin("jvm") version "1.4.10"
     application
     java
-    id("org.jetbrains.dokka") version "1.4.0"
-    id("io.gitlab.arturbosch.detekt") version "1.12.0"
+    id("org.jetbrains.dokka") version "1.4.10"
+    id("io.gitlab.arturbosch.detekt") version "1.14.1"
     id("com.github.sherter.google-java-format") version "0.8"
-    id("com.github.johnrengelman.shadow") version "6.0.0"
+    id("com.github.johnrengelman.shadow") version "6.1.0"
 //  checkstyle
     war
     id("org.gretty") version "3.0.3"
@@ -128,7 +127,7 @@ tasks.getByName<Test>("test") {
 }
 
 jacoco {
-    toolVersion = "0.8.5"
+    toolVersion = "0.8.6"
 }
 
 tasks.jacocoTestReport {
