@@ -13,45 +13,45 @@ val ktlintCfg by configurations.creating
 
 dependencies {
     implementation(kotlin("stdlib-jdk8"))
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.3.3")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.4.2")
 //  compile("org.nd4j:nd4j-cuda-10.1-platform:1.0.0-beta4")
 //  compile("org.nd4j:nd4j-api:1.0.0-beta4")
 //    implementation("org.nd4j:nd4j-native-platform:0.9.1")
-    implementation("com.github.haifengl:smile-core:2.2.0")
-    implementation("com.github.haifengl:smile-math:2.2.0")
+    implementation("com.github.haifengl:smile-core:2.6.0")
+    implementation("com.github.haifengl:smile-math:2.6.0")
     implementation("com.opencsv:opencsv:5.1")
-    implementation("org.apache.jena:jena-core:3.14.0")
-    implementation("org.apache.jena:jena-arq:3.14.0")
+    implementation("org.apache.jena:jena-core:3.17.0")
+    implementation("org.apache.jena:jena-arq:3.17.0")
     implementation("io.github.microutils:kotlin-logging:1.7.8")
     implementation("org.slf4j:slf4j-api:1.7.30")
     implementation("org.slf4j:slf4j-log4j12:1.7.30")
-    implementation("org.glassfish.jersey.containers:jersey-container-servlet:2.29.1")
-    implementation("org.glassfish.jersey.media:jersey-media-json-jackson:2.29.1")
-    implementation("org.glassfish.jersey.inject:jersey-hk2:2.29.1")
-    implementation("org.glassfish.jersey.media:jersey-media-multipart:2.29.1")
-    implementation("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.10.0")
-    implementation("io.swagger.core.v3:swagger-jaxrs2:2.1.1")
-    implementation("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.1.1")
-    testImplementation("junit:junit:4.13")
-    testImplementation("org.assertj:assertj-core:3.13.2")
+    implementation("org.glassfish.jersey.containers:jersey-container-servlet:3.0.1")
+    implementation("org.glassfish.jersey.media:jersey-media-json-jackson:3.0.1")
+    implementation("org.glassfish.jersey.inject:jersey-hk2:3.0.1")
+    implementation("org.glassfish.jersey.media:jersey-media-multipart:3.0.1")
+    implementation("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.12.1")
+    implementation("io.swagger.core.v3:swagger-jaxrs2:2.1.6")
+    implementation("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.1.6")
+    testImplementation("junit:junit:4.13.1")
+    testImplementation("org.assertj:assertj-core:3.19.0")
     testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.2.0")
     providedCompile("javax:javaee-api:7.0")
-    ktlintCfg("com.pinterest:ktlint:0.36.0")
+    ktlintCfg("com.pinterest:ktlint:0.40.0")
 //  detektPlugins("io.gitlab.arturbosch.detekt:detekt-formatting:1.0.0-RC13")
 }
 
 plugins {
-    kotlin("jvm") version "1.3.71"
+    kotlin("jvm") version "1.4.30"
     application
     java
-    id("org.jetbrains.dokka") version "0.10.0"
-    id("io.gitlab.arturbosch.detekt") version "1.5.1"
+    id("org.jetbrains.dokka") version "1.4.20"
+    id("io.gitlab.arturbosch.detekt") version "1.14.2"
     id("com.github.sherter.google-java-format") version "0.8"
-    id("com.github.johnrengelman.shadow") version "5.2.0"
+    id("com.github.johnrengelman.shadow") version "6.1.0"
 //  checkstyle
     war
 //  id("org.gretty") version "2.3.1"
-    id("org.gretty") version "3.0.1"
+    id("org.gretty") version "3.0.3"
     jacoco
 }
 
@@ -89,22 +89,22 @@ val ktlintFormat by tasks.creating(JavaExec::class) {
 
 }
 
-
-val dokka by tasks.getting(org.jetbrains.dokka.gradle.DokkaTask::class) {
-    outputDirectory = "$buildDir/javadoc"
-    configuration {
-        jdkVersion = 8
-        noStdlibLink = true
+tasks.dokkaHtml.configure {
+  dokkaSourceSets {
+    configureEach {
+      jdkVersion.set(8)
+      noStdlibLink.set(true)
     }
+  }
 }
 
-val dokkaJavaDoc by tasks.creating(org.jetbrains.dokka.gradle.DokkaTask::class) {
-    outputFormat = "javadoc"
-    outputDirectory = "$buildDir/javadoc"
-    configuration {
-        jdkVersion = 8
-        noStdlibLink = true
+tasks.dokkaJavadoc.configure {
+  dokkaSourceSets {
+    configureEach {
+      jdkVersion.set(8)
+      noStdlibLink.set(true)
     }
+  }
 }
 
 detekt {
