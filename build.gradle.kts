@@ -25,15 +25,15 @@ dependencies {
     implementation("io.github.microutils:kotlin-logging:2.0.3")
     implementation("org.slf4j:slf4j-api:1.7.30")
     implementation("org.slf4j:slf4j-log4j12:1.7.30")
-    implementation("org.glassfish.jersey.containers:jersey-container-servlet:3.0.0")
-    implementation("org.glassfish.jersey.media:jersey-media-json-jackson:3.0.0")
-    implementation("org.glassfish.jersey.inject:jersey-hk2:3.0.0")
-    implementation("org.glassfish.jersey.media:jersey-media-multipart:3.0.0")
-    implementation("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.12.0")
+    implementation("org.glassfish.jersey.containers:jersey-container-servlet:3.0.1")
+    implementation("org.glassfish.jersey.media:jersey-media-json-jackson:3.0.1")
+    implementation("org.glassfish.jersey.inject:jersey-hk2:3.0.1")
+    implementation("org.glassfish.jersey.media:jersey-media-multipart:3.0.1")
+    implementation("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.12.1")
     implementation("io.swagger.core.v3:swagger-jaxrs2:2.1.6")
     implementation("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.1.6")
     testImplementation("junit:junit:4.13.1")
-    testImplementation("org.assertj:assertj-core:3.18.1")
+    testImplementation("org.assertj:assertj-core:3.19.0")
     testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.2.0")
     providedCompile("javax:javaee-api:7.0")
     ktlintCfg("com.pinterest:ktlint:0.40.0")
@@ -41,7 +41,7 @@ dependencies {
 }
 
 plugins {
-    kotlin("jvm") version "1.4.21"
+    kotlin("jvm") version "1.4.30"
     application
     java
     id("org.jetbrains.dokka") version "1.4.20"
