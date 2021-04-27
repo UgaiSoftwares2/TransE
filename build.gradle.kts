@@ -3,10 +3,8 @@ import org.gradle.jvm.tasks.Jar
 import io.gitlab.arturbosch.detekt.extensions.DetektExtension
 
 repositories {
+    jcenter()
     mavenCentral()
-    maven(url = "http://repo.spring.io/plugins-release/")
-    maven(url = "http://repo.spring.io/libs-milestone/")
-    maven(url = "https://plugins.gradle.org/m2/")
 }
 
 val ktlintCfg by configurations.creating
@@ -40,11 +38,12 @@ dependencies {
 }
 
 plugins {
-    kotlin("jvm") version "1.4.30"
+//    kotlin("jvm") version "1.4.30"
+    kotlin("jvm") version "1.5.0-RC"
     application
     java
-    id("org.jetbrains.dokka") version "1.4.20"
-    id("io.gitlab.arturbosch.detekt") version "1.14.2"
+    id("org.jetbrains.dokka") version "1.4.30"
+    id("io.gitlab.arturbosch.detekt") version "1.16.0"
     id("com.github.sherter.google-java-format") version "0.8"
     id("com.github.johnrengelman.shadow") version "6.1.0"
 //  checkstyle
@@ -109,7 +108,8 @@ tasks.dokkaJavadoc.configure {
 }
 
 detekt {
-    input = files("src/main/kotlin", "src/test/kotlin")
+//    input = files("src/main/kotlin", "src/test/kotlin")
+    input = files("src/main/kotlin")
 //  config = files(projectDir.resolve("detekt-config.yml"))
 }
 
