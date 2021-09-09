@@ -10,7 +10,7 @@ repositories {
 val ktlintCfg by configurations.creating
 
 dependencies {
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.4.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.5.2")
 //  compile("org.nd4j:nd4j-cuda-10.1-platform:1.0.0-beta4")
 //  compile("org.nd4j:nd4j-api:1.0.0-beta4")
 //    implementation("org.nd4j:nd4j-native-platform:0.9.1")
@@ -19,33 +19,32 @@ dependencies {
     implementation("com.opencsv:opencsv:5.1")
     implementation("org.apache.jena:jena-core:3.17.0")
     implementation("org.apache.jena:jena-arq:3.17.0")
-    implementation("io.github.microutils:kotlin-logging:2.0.3")
+    implementation("io.github.microutils:kotlin-logging:2.0.11")
     implementation("org.slf4j:slf4j-api:1.7.30")
     implementation("org.slf4j:slf4j-log4j12:1.7.30")
     implementation("org.glassfish.jersey.containers:jersey-container-servlet:2.29.1")
     implementation("org.glassfish.jersey.media:jersey-media-json-jackson:2.29.1")
     implementation("org.glassfish.jersey.inject:jersey-hk2:2.29.1")
     implementation("org.glassfish.jersey.media:jersey-media-multipart:2.29.1")
-    implementation("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.12.0")
-    implementation("io.swagger.core.v3:swagger-jaxrs2:2.1.6")
-    implementation("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.1.6")
+    implementation("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.12.5")
+    implementation("io.swagger.core.v3:swagger-jaxrs2:2.1.10")
+    implementation("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.1.10")
     testImplementation("junit:junit:4.13.1")
-    testImplementation("org.assertj:assertj-core:3.18.1")
+    testImplementation("org.assertj:assertj-core:3.20.2")
     testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.2.0")
     providedCompile("javax:javaee-api:7.0")
-    ktlintCfg("com.pinterest:ktlint:0.40.0")
+    ktlintCfg("com.pinterest:ktlint:0.42.1")
     dokkaHtmlPlugin("org.jetbrains.dokka:kotlin-as-java-plugin:1.4.20")
 }
 
 plugins {
-//    kotlin("jvm") version "1.4.30"
-    kotlin("jvm") version "1.5.0-RC"
+    kotlin("jvm") version "1.5.30"
     application
     java
     id("org.jetbrains.dokka") version "1.4.30"
-    id("io.gitlab.arturbosch.detekt") version "1.16.0"
-    id("com.github.sherter.google-java-format") version "0.8"
-    id("com.github.johnrengelman.shadow") version "6.1.0"
+    id("io.gitlab.arturbosch.detekt") version "1.18.1"
+    id("com.github.sherter.google-java-format") version "0.9"
+    id("com.github.johnrengelman.shadow") version "7.0.0"
 //  checkstyle
     war
     id("org.gretty") version "3.0.3"
