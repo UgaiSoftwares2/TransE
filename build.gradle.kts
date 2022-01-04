@@ -3,14 +3,14 @@ import org.gradle.jvm.tasks.Jar
 import io.gitlab.arturbosch.detekt.extensions.DetektExtension
 
 repositories {
-    jcenter()
+//    jcenter()
     mavenCentral()
 }
 
 val ktlintCfg by configurations.creating
 
 dependencies {
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.5.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.6.0")
 //  compile("org.nd4j:nd4j-cuda-10.1-platform:1.0.0-beta4")
 //  compile("org.nd4j:nd4j-api:1.0.0-beta4")
 //    implementation("org.nd4j:nd4j-native-platform:0.9.1")
@@ -34,14 +34,14 @@ dependencies {
     testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.2.0")
     providedCompile("javax:javaee-api:7.0")
     ktlintCfg("com.pinterest:ktlint:0.42.1")
-    dokkaHtmlPlugin("org.jetbrains.dokka:kotlin-as-java-plugin:1.4.20")
+    dokkaHtmlPlugin("org.jetbrains.dokka:kotlin-as-java-plugin:1.6.0")
 }
 
 plugins {
-    kotlin("jvm") version "1.5.30"
+    kotlin("jvm") version "1.6.10"
     application
     java
-    id("org.jetbrains.dokka") version "1.4.30"
+    id("org.jetbrains.dokka") version "1.6.0"
     id("io.gitlab.arturbosch.detekt") version "1.18.1"
     id("com.github.sherter.google-java-format") version "0.9"
     id("com.github.johnrengelman.shadow") version "7.0.0"
