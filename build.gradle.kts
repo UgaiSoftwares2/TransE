@@ -20,8 +20,8 @@ dependencies {
     implementation("org.apache.jena:jena-core:3.17.0")
     implementation("org.apache.jena:jena-arq:3.17.0")
     implementation("io.github.microutils:kotlin-logging:2.0.11")
-    implementation("org.slf4j:slf4j-api:1.7.30")
-    implementation("org.slf4j:slf4j-log4j12:1.7.30")
+    implementation("org.slf4j:slf4j-api:1.+")
+    implementation("org.slf4j:slf4j-log4j12:1.+")
     implementation("org.glassfish.jersey.containers:jersey-container-servlet:2.29.1")
     implementation("org.glassfish.jersey.media:jersey-media-json-jackson:2.29.1")
     implementation("org.glassfish.jersey.inject:jersey-hk2:2.29.1")
@@ -33,15 +33,15 @@ dependencies {
     testImplementation("org.assertj:assertj-core:3.20.2")
     testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.2.0")
     providedCompile("javax:javaee-api:7.0")
-    ktlintCfg("com.pinterest:ktlint:0.42.1")
-    dokkaHtmlPlugin("org.jetbrains.dokka:kotlin-as-java-plugin:1.6.0")
+    ktlintCfg("com.pinterest:ktlint:0.44.0")
+    dokkaHtmlPlugin("org.jetbrains.dokka:kotlin-as-java-plugin:1.6.10")
 }
 
 plugins {
     kotlin("jvm") version "1.6.10"
     application
     java
-    id("org.jetbrains.dokka") version "1.6.0"
+    id("org.jetbrains.dokka") version "1.6.10"
     id("io.gitlab.arturbosch.detekt") version "1.18.1"
     id("com.github.sherter.google-java-format") version "0.9"
     id("com.github.johnrengelman.shadow") version "7.0.0"
