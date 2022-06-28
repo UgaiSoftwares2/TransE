@@ -10,7 +10,7 @@ repositories {
 val ktlintCfg by configurations.creating
 
 dependencies {
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.6.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.6.3")
 //  compile("org.nd4j:nd4j-cuda-10.1-platform:1.0.0-beta4")
 //  compile("org.nd4j:nd4j-api:1.0.0-beta4")
 //    implementation("org.nd4j:nd4j-native-platform:0.9.1")
@@ -33,18 +33,18 @@ dependencies {
     testImplementation("org.assertj:assertj-core:3.20.2")
     testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.2.0")
     providedCompile("javax:javaee-api:7.0")
-    ktlintCfg("com.pinterest:ktlint:0.44.0")
-    dokkaHtmlPlugin("org.jetbrains.dokka:kotlin-as-java-plugin:1.6.10")
+    ktlintCfg("com.pinterest:ktlint:0.46.1")
+    dokkaHtmlPlugin("org.jetbrains.dokka:kotlin-as-java-plugin:1.7.0")
 }
 
 plugins {
-    kotlin("jvm") version "1.6.10"
+    kotlin("jvm") version "1.7.0"
     application
     java
-    id("org.jetbrains.dokka") version "1.6.10"
-    id("io.gitlab.arturbosch.detekt") version "1.18.1"
+    id("org.jetbrains.dokka") version "1.7.0"
+    id("io.gitlab.arturbosch.detekt") version "1.20.0"
     id("com.github.sherter.google-java-format") version "0.9"
-    id("com.github.johnrengelman.shadow") version "7.0.0"
+    id("com.github.johnrengelman.shadow") version "7.1.2"
 //  checkstyle
     war
     id("org.gretty") version "3.0.3"
@@ -126,7 +126,7 @@ tasks.getByName<Test>("test") {
 }
 
 jacoco {
-    toolVersion = "0.8.6"
+    toolVersion = "0.8.8"
 }
 
 tasks.jacocoTestReport {
