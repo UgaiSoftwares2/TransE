@@ -1,9 +1,9 @@
 package com.fujitsu.labs.transe
 
-import org.junit.Assert.assertEquals
 import org.apache.jena.query.QueryExecutionFactory
 import org.apache.jena.query.QueryFactory
 import org.apache.jena.query.ResultSetFormatter
+import org.junit.Assert.assertEquals
 
 class TransETest {
 

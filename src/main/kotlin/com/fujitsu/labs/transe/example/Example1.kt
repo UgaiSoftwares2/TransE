@@ -1,19 +1,19 @@
 package com.fujitsu.labs.transe.example
 
-import com.fujitsu.labs.transe.TransE
-import com.fujitsu.labs.transe.TransR
-import com.fujitsu.labs.transe.LoadRDF
+import com.fujitsu.labs.transe.Embedding
+import com.fujitsu.labs.transe.ExtendedModel
 import com.fujitsu.labs.transe.LoadCSV
 import com.fujitsu.labs.transe.LoadQuery
-import com.fujitsu.labs.transe.ExtendedModel
-import com.fujitsu.labs.transe.Embedding
+import com.fujitsu.labs.transe.LoadRDF
+import com.fujitsu.labs.transe.TransE
+import com.fujitsu.labs.transe.TransR
+import mu.KotlinLogging
+import org.apache.commons.cli.DefaultParser
+import org.apache.commons.cli.HelpFormatter
+import org.apache.commons.cli.Options
 import org.apache.jena.query.QueryExecutionFactory
 import org.apache.jena.query.QueryFactory
 import org.apache.jena.query.ResultSetFormatter
-import mu.KotlinLogging
-import org.apache.commons.cli.HelpFormatter
-import org.apache.commons.cli.Options
-import org.apache.commons.cli.DefaultParser
 import kotlin.system.exitProcess
 import kotlin.system.measureTimeMillis
 
@@ -37,32 +37,32 @@ fun main(args: Array<String>) {
     val cmds = cmd.args
     logger.info("RDF Graph Loading...")
     val csv =
-            if (cmd.hasOption("r")) {
-                val lang = cmd.getOptionValue("r")
-                if (lang.equals("CSV")) {
-                    LoadCSV(cmds[0])
-                } else if (lang.equals("TSV")) {
-                    LoadCSV(cmds[0], '\t')
-                } else {
-                    LoadRDF(cmds[0], lang)
-                }
+        if (cmd.hasOption("r")) {
+            val lang = cmd.getOptionValue("r")
+            if (lang.equals("CSV")) {
+                LoadCSV(cmds[0])
+            } else if (lang.equals("TSV")) {
+                LoadCSV(cmds[0], '\t')
             } else {
-                LoadRDF(cmds[0])
+                LoadRDF(cmds[0], lang)
             }
+        } else {
+            LoadRDF(cmds[0])
+        }
     val transE: Embedding =
-            if (cmd.hasOption("e") && cmd.getOptionValue("e").equals("TransR")) {
-                if (cmd.hasOption("p")) {
-                    TransR(cmd.getOptionValue("p"))
-                } else {
-                    TransR()
-                }
+        if (cmd.hasOption("e") && cmd.getOptionValue("e").equals("TransR")) {
+            if (cmd.hasOption("p")) {
+                TransR(cmd.getOptionValue("p"))
             } else {
-                if (cmd.hasOption("p")) {
-                    TransE(cmd.getOptionValue("p"))
-                } else {
-                    TransE()
-                }
+                TransR()
             }
+        } else {
+            if (cmd.hasOption("p")) {
+                TransE(cmd.getOptionValue("p"))
+            } else {
+                TransE()
+            }
+        }
     if (cmd.hasOption("s")) {
         val entities = csv.entities
         val relations = csv.relations

@@ -4,7 +4,6 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.Assert.assertTrue
 import java.io.StringWriter
 
-
 class LoadCSVTest {
     @org.junit.Test
     fun test1() {
@@ -22,7 +21,6 @@ class LoadCSVTest {
         csv.model.write(System.out, "TURTLE")
         csv.model.write(sw, "TURTLE")
         assertTrue(sw.toString().startsWith("<http://aaa.com/B"))
-
     }
 
     @org.junit.Test
@@ -41,6 +39,5 @@ class LoadCSVTest {
         csv.model.write(System.out, "TURTLE")
         csv.model.write(sw, "TURTLE")
         assertTrue(sw.toString().startsWith("<http://aaa.com/B"))
-
     }
 }

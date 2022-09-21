@@ -23,5 +23,4 @@ class LoadQueryTest {
         assertThat(query.exps.size).isEqualTo(2)
         assertThat(query.exps[0]).isEqualTo(Exp("http://ex.com/C", "http://ex.com/r2", "TAIL", "TAIL", "tail", -1.1))
     }
-
 }
