@@ -2,11 +2,11 @@ package com.fujitsu.labs.transe
 
 import com.opencsv.CSVParserBuilder
 import com.opencsv.CSVReaderBuilder
+import mu.KotlinLogging
+import org.apache.jena.rdf.model.Model
+import org.apache.jena.rdf.model.ModelFactory
 import java.io.BufferedReader
 import java.io.FileReader
-import mu.KotlinLogging
-import org.apache.jena.rdf.model.ModelFactory
-import org.apache.jena.rdf.model.Model
 
 /**
  * CSVからグラフデータを読み込む.
@@ -17,6 +17,7 @@ import org.apache.jena.rdf.model.Model
  */
 class LoadCSV(private val fileName: String, private val separator: Char = ',') : RDFModel {
     private val logger = KotlinLogging.logger {}
+
     /**
      * エンティティのリストを得る.
      */
@@ -33,11 +34,13 @@ class LoadCSV(private val fileName: String, private val separator: Char = ',') :
         val tripleList: MutableList<Triple<String, String, String>> = mutableListOf()
 
         val fileReader = BufferedReader(FileReader(fileName))
-        val parser = CSVParserBuilder()
+        val parser =
+            CSVParserBuilder()
                 .withSeparator(separator)
                 .withIgnoreQuotations(true)
                 .build()
-        val csvReader = CSVReaderBuilder(fileReader)
+        val csvReader =
+            CSVReaderBuilder(fileReader)
                 .withCSVParser(parser)
                 .build()
 

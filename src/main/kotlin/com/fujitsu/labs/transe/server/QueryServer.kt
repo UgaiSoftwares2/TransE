@@ -1,25 +1,29 @@
 package com.fujitsu.labs.transe.server
 
 import com.fasterxml.jackson.databind.ObjectMapper
-import javax.inject.Singleton
-import com.fujitsu.labs.transe.LoadRDF
 import com.fujitsu.labs.transe.Embedding
-import com.fujitsu.labs.transe.LoadQuery
 import com.fujitsu.labs.transe.ExtendedModel
+import com.fujitsu.labs.transe.LoadQuery
+import com.fujitsu.labs.transe.LoadRDF
 import io.swagger.v3.oas.annotations.Operation
 import mu.KotlinLogging
 import org.apache.jena.query.QueryExecutionFactory
 import org.apache.jena.query.QueryFactory
 import org.apache.jena.query.ResultSetFormatter
 import java.io.ByteArrayOutputStream
+import javax.inject.Singleton
+import javax.ws.rs.Consumes
 import javax.ws.rs.POST
 import javax.ws.rs.Path
 import javax.ws.rs.Produces
-import javax.ws.rs.Consumes
 import javax.ws.rs.core.MediaType
 
 /**
+ * Defines a RESTful service for querying RDF data using a SPARQL-like API.
+ * This service allows for the execution of queries against RDF data and returns results in JSON format.
  *
+ * @property rdf The RDF data loader.
+ * @property transE The embedding model used for enhancing query capabilities.
  * @author ugai
  */
 @Path("/")
@@ -30,8 +34,17 @@ class QueryServer {
     val rdf: LoadRDF = Predictor.rdf
     val transE: Embedding = Predictor.transE
 
-    @Operation(summary = "Query API",
-            description = "SPARQL Like Query API")
+    /**
+     * Receives a JSON payload representing a list of triples, processes the query, and returns the result set in JSON format.
+     * Additionally, it computes and includes scores for the results based on the transE model.
+     *
+     * @param queryTriple A list of lists, where each inner list represents a triple in the format [subject, predicate, object].
+     * @return A JSON string containing the query result set and scores.
+     */
+    @Operation(
+        summary = "Query API",
+        description = "SPARQL Like Query API",
+    )
     @Path("/query")
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
@@ -47,19 +60,18 @@ class QueryServer {
         logger.info("Start Query Execution...")
         val resultSet = QueryExecutionFactory.create(query, extendedModel.model).execSelect()
         logger.info("End Query Execution...")
-        val st = ByteArrayOutputStream()
-        ResultSetFormatter.outputAsJSON(st, resultSet)
-        st.close()
-        val mapper = ObjectMapper()
-        val json = mapper.writeValueAsString(extendedModel.predictMap)
-        return "{ \"resultset\": ${st.toString("UTF-8")}, \"score\": $json }"
+        ByteArrayOutputStream().use { st ->
+            ResultSetFormatter.outputAsJSON(st, resultSet)
+            val json = ObjectMapper().writeValueAsString(extendedModel.predictMap)
+            return "{ \"resultset\": ${st.toString("UTF-8")}, \"score\": $json }"
+        }
     }
 
-    private fun makeTripleList(query: List<List<String>>): List<Triple<String, String, String>> {
-        val list: MutableList<Triple<String, String, String>> = mutableListOf()
-        query.forEach {
-            list.add(Triple(it[0], it[1], it[2]))
-        }
-        return list
-    }
+    /**
+     * Converts a list of lists representing triples into a list of Triple objects.
+     *
+     * @param query A list of lists, where each inner list represents a triple in the format [subject, predicate, object].
+     * @return A list of Triple objects.
+     */
+    private fun makeTripleList(query: List<List<String>>): List<Triple<String, String, String>> = query.map { Triple(it[0], it[1], it[2]) }
 }

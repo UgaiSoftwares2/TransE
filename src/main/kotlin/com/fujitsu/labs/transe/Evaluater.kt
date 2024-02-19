@@ -4,7 +4,11 @@ import mu.KotlinLogging
 
 class Evaluater {
     private val logger = KotlinLogging.logger {}
-    fun evalTail(triples: List<Triple<String, String, String>>, transE: Embedding): Double {
+
+    fun evalTail(
+        triples: List<Triple<String, String, String>>,
+        transE: Embedding,
+    ): Double {
         var ret = 0.0
         var zero = 0
         var skip = 0
@@ -32,7 +36,10 @@ class Evaluater {
         return ret / (triples.size - zero - skip)
     }
 
-    fun evalHead(triples: List<Triple<String, String, String>>, transE: Embedding): Double {
+    fun evalHead(
+        triples: List<Triple<String, String, String>>,
+        transE: Embedding,
+    ): Double {
         var ret = 0.0
         var zero = 0
         var skip = 0

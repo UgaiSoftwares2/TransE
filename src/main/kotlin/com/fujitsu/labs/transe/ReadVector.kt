@@ -2,11 +2,11 @@ package com.fujitsu.labs.transe
 
 import com.opencsv.CSVParserBuilder
 import com.opencsv.CSVReaderBuilder
-import java.io.BufferedReader
-import java.io.FileReader
 import mu.KotlinLogging
 import org.nd4j.linalg.api.ndarray.INDArray
 import org.nd4j.linalg.factory.Nd4j
+import java.io.BufferedReader
+import java.io.FileReader
 
 /**
  * CSVからグラフデータを読み込む.
@@ -24,12 +24,14 @@ class ReadVector(private val entityVector: String, private val relationVector: S
 
         logger.info("--- Read line by line ---")
 
-        val parser = CSVParserBuilder()
+        val parser =
+            CSVParserBuilder()
                 .withSeparator(separator)
                 .withIgnoreQuotations(true)
                 .build()
         var fileReader = BufferedReader(FileReader(entityVector))
-        var csvReader = CSVReaderBuilder(fileReader)
+        var csvReader =
+            CSVReaderBuilder(fileReader)
                 .withCSVParser(parser)
                 .build()
 
@@ -48,7 +50,8 @@ class ReadVector(private val entityVector: String, private val relationVector: S
         csvReader.close()
 
         fileReader = BufferedReader(FileReader(relationVector))
-        csvReader = CSVReaderBuilder(fileReader)
+        csvReader =
+            CSVReaderBuilder(fileReader)
                 .withCSVParser(parser)
                 .build()
         record = csvReader.readNext()

@@ -9,17 +9,17 @@ import org.nd4j.linalg.factory.Nd4j
 import org.nd4j.linalg.ops.transforms.Transforms
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.InputStream
 import java.io.ObjectInputStream
 import java.io.ObjectOutputStream
-import java.io.InputStream
 import java.util.Properties
-import java.util.concurrent.ThreadLocalRandom
 import java.util.SplittableRandom
+import java.util.concurrent.ThreadLocalRandom
 
 abstract class Embedding {
-
     private val logger = KotlinLogging.logger {}
     protected val l1Flag: Boolean
+
     /**
      * Dimension
      */
@@ -91,29 +91,54 @@ abstract class Embedding {
     }
 
     abstract fun run()
-    abstract fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): Embedding
+
+    abstract fun prepare(
+        entities: List<String>,
+        relations: List<String>,
+        triples: List<Triple<String, String, String>>,
+    ): Embedding
 
     /**
      * ヘッドとテールからリレーションを予測するメソッド.
      */
-    abstract fun predictRelation0(head: String, tail: String): Map<String, Double>
+    abstract fun predictRelation0(
+        head: String,
+        tail: String,
+    ): Map<String, Double>
 
     /**
      * リレーションとテールからヘッドを予測するメソッド.
      */
-    abstract fun predictHead0(relation: String, tail: String): Map<String, Double>
+    abstract fun predictHead0(
+        relation: String,
+        tail: String,
+    ): Map<String, Double>
 
     /**
      * ヘッドとリレーションからテールを予測するメソッド.
      */
-    abstract fun predictTail0(head: String, relation: String): Map<String, Double>
+    abstract fun predictTail0(
+        head: String,
+        relation: String,
+    ): Map<String, Double>
 
     /**
      *　3つ組がナレッジグラフに含まれていそうかどうか予測するメソッド.
      */
-    abstract fun classify(head: String, relation: String, tail: String, score: Double): Boolean
+    abstract fun classify(
+        head: String,
+        relation: String,
+        tail: String,
+        score: Double,
+    ): Boolean
 
-    fun predict(head: String, relation: String, tail: String, location: String, score: Double): Map<String, Double> {
+    fun predict(
+        head: String,
+        relation: String,
+        tail: String,
+        location: String,
+        score: Double,
+    ): Map<String, Double> {
         if (location.equals("tail")) {
             return predictTail(head, relation, score)
         } else if (location.equals("relation")) {
@@ -128,7 +153,10 @@ abstract class Embedding {
     /**
      * 類似エンティティの検索
      */
-    fun getNeighbours(node: String, score: Double): Map<String, Double> {
+    fun getNeighbours(
+        node: String,
+        score: Double,
+    ): Map<String, Double> {
         val map: MutableMap<String, Double> = mutableMapOf()
         val vecC = getEntityNdMap()[node]!!
         val entityMap = getEntityNdMap()
@@ -151,36 +179,60 @@ abstract class Embedding {
      * ヘッドとリレーションからテールを予測するメソッド.
      * @param minScore コサイン類似度がminScoreより大きい場合に出力
      */
-    fun predictTail(head: String, relation: String, minScore: Double): Map<String, Double> =
-            predictTail0(head, relation).filter {
-                it.value < minScore
-            }
+    open fun predictTail(
+        head: String,
+        relation: String,
+        minScore: Double,
+    ): Map<String, Double> =
+        predictTail0(head, relation).filter {
+            it.value < minScore
+        }
 
     /**
      * ヘッドとテールからリレーションを予測するメソッド.
      * @param minScore コサイン類似度がminScoreより大きい場合に出力
      */
-    private fun predictRelation(head: String, tail: String, minScore: Double): Map<String, Double> =
-            predictRelation0(head, tail).filter {
-                it.value < minScore
-            }
+    protected open fun predictRelation(
+        head: String,
+        tail: String,
+        minScore: Double,
+    ): Map<String, Double> =
+        predictRelation0(head, tail).filter {
+            it.value < minScore
+        }
 
     /**
      * ヘッドとリレーションからテールを予測するメソッド.
      * @param minScore コサイン類似度がminScoreより大きい場合に出力
      */
-    private fun predictHead(relation: String, tail: String, minScore: Double): Map<String, Double> =
-            predictHead0(relation, tail).filter {
-                it.value < minScore
-            }
+    private fun predictHead(
+        relation: String,
+        tail: String,
+        minScore: Double,
+    ): Map<String, Double> =
+        predictHead0(relation, tail).filter {
+            it.value < minScore
+        }
 
-    protected fun rand(min: Double, max: Double): Double = min + (max - min) * ThreadLocalRandom.current().nextDouble()
+    protected fun rand(
+        min: Double,
+        max: Double,
+    ): Double = min + (max - min) * ThreadLocalRandom.current().nextDouble()
 
-    protected fun normal(x: Double, miu: Double, sigma: Double): Double {
+    protected fun normal(
+        x: Double,
+        miu: Double,
+        sigma: Double,
+    ): Double {
         return 1.0 / Math.sqrt(2.0 * Math.PI) / sigma * Math.exp(-1.0 * (x - miu) * (x - miu) / (2.0 * sigma * sigma))
     }
 
-    protected fun randn(miu: Double, sigma: Double, min: Double, max: Double): Double {
+    protected fun randn(
+        miu: Double,
+        sigma: Double,
+        min: Double,
+        max: Double,
+    ): Double {
         var x: Double
         var y: Double
         var dScope: Double
@@ -200,16 +252,21 @@ abstract class Embedding {
         return Math.sqrt(ret)
     }
 
-    protected fun norm(a: DoubleArray) {
+    protected open fun norm(a: DoubleArray) {
         val x = vecLen(a)
-        if (x > 1)
+        if (x > 1) {
             for (ii in a.indices)
                 a[ii] /= x
+        }
     }
 
     protected fun randMax(x: Int): Int = (srandom.nextDouble() * x).toInt()
 
-    protected fun add(e1: Int, e2: Int, r: Int) {
+    protected fun add(
+        e1: Int,
+        e2: Int,
+        r: Int,
+    ) {
         fbH.add(e1)
         fbR.add(r)
         fbL.add(e2)

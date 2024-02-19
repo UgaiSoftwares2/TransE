@@ -22,7 +22,7 @@ class EvaluaterTest {
         Assert.assertEquals(3, triples.size)
         transE.prepare(entities, relations, triples).run()
         val predict = transE.predictTail0("A", "r2")
-        println("transE.predictTail0(\"A\", \"r2\") : ${predict}")
+        println("transE.predictTail0(\"A\", \"r2\") : $predict")
         Assert.assertEquals(4, predict.size)
         val evaluater = Evaluater()
         println(evaluater.evalTail(triples, transE))
@@ -30,12 +30,10 @@ class EvaluaterTest {
 
     @org.junit.Test
     fun testTransETail() {
- //       val transE = TransE()
- //       transE.prepare(csv.entities, csv.relations, csv.triples)
- //       transE.run()
- //       val evaluater = Evaluater()
- //       println(evaluater.evalTail(csv.triples, transE))
+        //       val transE = TransE()
+        //       transE.prepare(csv.entities, csv.relations, csv.triples)
+        //       transE.run()
+        //       val evaluater = Evaluater()
+        //       println(evaluater.evalTail(csv.triples, transE))
     }
-
-
 }

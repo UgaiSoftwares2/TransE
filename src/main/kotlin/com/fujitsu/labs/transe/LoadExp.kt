@@ -1,10 +1,10 @@
 package com.fujitsu.labs.transe
 
 import com.opencsv.CSVReader
+import mu.KotlinLogging
 import java.io.BufferedReader
 import java.io.FileReader
 import java.io.IOException
-import mu.KotlinLogging
 
 /**
  * 問い合わせを記述したCSVをロードして、問い合わせデータを作成する

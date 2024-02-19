@@ -1,138 +1,205 @@
-import org.gradle.api.tasks.testing.logging.TestExceptionFormat
-import org.gradle.jvm.tasks.Jar
+import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
+import io.gitlab.arturbosch.detekt.Detekt
+import org.gradle.api.tasks.Copy
+import org.jlleitschuh.gradle.ktlint.reporter.ReporterType
 
 repositories {
-  mavenCentral()
-  maven(url="http://repo.spring.io/plugins-release/")
-  maven(url="http://repo.spring.io/libs-milestone/")
+    mavenCentral()
 }
 
-val ktlintCfg by configurations.creating
-
 dependencies {
-  compile(kotlin("stdlib-jdk8"))
-  compile("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.2.1")
-//  compile("org.nd4j:nd4j-cuda-10.1-platform:1.0.0-beta4")
-//  compile("org.nd4j:nd4j-api:1.0.0-beta4")
-  compile("org.nd4j:nd4j-native-platform:0.9.1")
-  compile("com.opencsv:opencsv:4.6")
-  compile("org.apache.jena:jena-core:3.13.0")
-  compile("org.apache.jena:jena-arq:3.13.0")
-  compile("io.github.microutils:kotlin-logging:1.7.6")
-  compile("org.slf4j:slf4j-api:1.7.28")
-  compile("org.slf4j:slf4j-log4j12:1.7.28")
-  compile("org.glassfish.jersey.containers:jersey-container-servlet:2.29.1")
-  compile("org.glassfish.jersey.media:jersey-media-json-jackson:2.29.1")
-  compile("org.glassfish.jersey.inject:jersey-hk2:2.29.1")
-  compile("org.glassfish.jersey.media:jersey-media-multipart:2.29.1")
-  compile("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.10.0")
-  compile("io.swagger.core.v3:swagger-jaxrs2:2.0.9")
-  compile("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.0.9")
-  testCompile("com.github.haifengl:smile-core:1.5.3")
-  testCompile("junit:junit:4.12")
-  testCompile("org.assertj:assertj-core:3.13.2")
-  testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.2.0")
-  providedCompile("javax:javaee-api:7.0")
-  ktlintCfg("com.pinterest:ktlint:0.34.2")
-//  detektPlugins("io.gitlab.arturbosch.detekt:detekt-formatting:1.0.0-RC13")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3")
+    compileOnly("jakarta.servlet:jakarta.servlet-api:6.0.0")
+    testImplementation("jakarta.servlet:jakarta.servlet-api:6.0.0")
+    implementation("org.glassfish.jersey.containers:jersey-container-servlet:2.29.1")
+    implementation("org.glassfish.jersey.media:jersey-media-json-jackson:2.29.1")
+    implementation("org.glassfish.jersey.inject:jersey-hk2:2.29.1")
+    implementation("org.glassfish.jersey.media:jersey-media-multipart:2.29.1")
+    implementation("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.10.0")
+    implementation("io.swagger.core.v3:swagger-jaxrs2:2.0.9")
+    implementation("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.0.9")
+//  implementation(kotlin("stdlib-jdk8"))
+    implementation("org.nd4j:nd4j-native-platform:0.9.1")
+    implementation("com.opencsv:opencsv:4.6")
+    implementation("org.apache.jena:jena-core:3.13.0")
+    implementation("org.apache.jena:jena-arq:3.13.0")
+    implementation("io.github.microutils:kotlin-logging:1.7.6")
+    implementation("org.slf4j:slf4j-api:1.7.28")
+    implementation("com.github.haifengl:smile-core:1.5.3")
+    testImplementation("junit:junit:4.12")
+    testImplementation("org.assertj:assertj-core:3.13.2")
+    testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.2.0")
 }
 
 plugins {
-  kotlin("jvm") version "1.3.50"
-  application
-  java
-  id("org.jetbrains.dokka") version "0.9.18"
-  id("io.gitlab.arturbosch.detekt") version "1.0.1"
-  id("com.github.sherter.google-java-format") version "0.8"
-  id("com.github.johnrengelman.shadow") version "5.1.0"
+    kotlin("jvm") version "1.9.22"
+    application
+    java
+    id("org.jetbrains.dokka") version "1.9.10"
+    id("io.gitlab.arturbosch.detekt") version "1.23.5"
+    id("com.github.johnrengelman.shadow") version "8.1.1"
+    id("com.github.jk1.dependency-license-report") version "2.5"
+    id("com.github.spotbugs") version "6.0.7"
+    id("com.diffplug.spotless") version "6.25.0"
+    id("org.jlleitschuh.gradle.ktlint") version "12.1.0"
+    id("org.gretty") version "4.1.2"
 //  checkstyle
-  war
-  id("org.gretty") version "2.3.1"
-  jacoco
+    war
+    jacoco
 }
 
 application {
-  mainClassName = "com.fujitsu.labs.transe.example.Example1Kt"
+    mainClass.set("com.fujitsu.labs.test1.Hello")
 }
 
 tasks {
-  "wrapper"(Wrapper::class) {
-    distributionType = Wrapper.DistributionType.ALL
-  }
-
-  withType<Jar> {
-    manifest {
-      attributes(mapOf("Main-Class" to application.mainClassName))
+    "wrapper"(Wrapper::class) {
+        distributionType = Wrapper.DistributionType.ALL
     }
-  }
+
+    withType<Copy> {
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    }
+    withType<Jar> {
+        manifest {
+            attributes(mapOf("Main-Class" to application.mainClass))
+        }
+    }
+
+    compileKotlin {
+        kotlinOptions.jvmTarget = "11"
+        doLast { println("Finished compiling Kotlin source code") }
+    }
+
+    compileTestKotlin {
+        kotlinOptions.jvmTarget = "11"
+        doLast { println("Finished compiling Kotlin Test source code") }
+    }
+
+    compileJava {
+        options.encoding = "UTF-8"
+        options.compilerArgs.addAll(listOf("-Xlint:deprecation"))
+        sourceCompatibility = "11"
+        targetCompatibility = "11"
+    }
+
+    compileTestJava {
+        options.encoding = "UTF-8"
+        options.compilerArgs.addAll(listOf("-Xlint:deprecation"))
+        sourceCompatibility = "11"
+        targetCompatibility = "11"
+    }
+
+    jacocoTestReport {
+        reports {
+            xml.required.set(false)
+            csv.required.set(false)
+//            html.outputLocation.set(layout.buildDirectory.dir("jacocoHtml"))
+        }
+    }
+
+    withType<JacocoReport> {
+        dependsOn("test")
+        executionData(withType<Test>())
+        classDirectories.setFrom(files(listOf("build/classes/kotlin/main")))
+        //  sourceDirectories = files(listOf("src/main/java", "src/main/kotlin"))
+        sourceDirectories.setFrom(files(listOf("src/main/java", "src/main/kotlin")))
+    }
+
+    dokkaHtml.configure {
+        dokkaSourceSets {
+            configureEach {
+                jdkVersion.set(11)
+                noStdlibLink.set(true)
+            }
+        }
+    }
+
+    dokkaJavadoc.configure {
+        dokkaSourceSets {
+            configureEach {
+                jdkVersion.set(11)
+                noStdlibLink.set(true)
+            }
+        }
+    }
+
+    test {
+        testLogging {
+//            exceptionFormat = TestExceptionFormat.FULL
+            showStandardStreams = true
+        }
+    }
+
+    withType<Detekt>().configureEach {
+        // Target version of the generated JVM bytecode. It is used for type resolution.
+        jvmTarget = "11"
+        reports {
+            // observe findings in your browser with structure and code snippets
+            html.required.set(true)
+            // checkstyle like format mainly for integrations like Jenkins
+            xml.required.set(true)
+            // similar to the console output, contains issue signature to manually edit baseline files
+            txt.required.set(true)
+            // standardized SARIF format (https://sarifweb.azurewebsites.net/) to support integrations
+            // with Github Code Scanning
+            sarif.required.set(true)
+        }
+    }
+
+    withType<ShadowJar> {
+        manifest {
+            attributes["Main-Class"] = application.mainClass
+        }
+    }
 }
 
-
-val ktlint by tasks.creating(JavaExec::class) {
-  group = "verification"
-  main = "com.pinterest.ktlint.Main"
-  classpath = ktlintCfg
-  args("--verbose", "--reporter=plain", "--reporter=checkstyle,output=$buildDir/reports/ktlint.xml", "src/main/kotlin/**/*.kt")
-
+ktlint {
+    setVersion("1.0.0")
+    verbose.set(true)
+    outputToConsole.set(true)
+    coloredOutput.set(true)
+    reporters {
+        reporter(ReporterType.CHECKSTYLE)
+        reporter(ReporterType.JSON)
+        reporter(ReporterType.HTML)
+    }
+    filter {
+        exclude("**/style-violations.kt")
+    }
 }
 
-
-val ktlintFormat by tasks.creating(JavaExec::class) {
-  group = "formatting"
-  main = "com.pinterest.ktlint.Main"
-  classpath = ktlintCfg
-  args("-F", "src/**/*.kt")
-
-}
-
-
-val dokka by tasks.getting(org.jetbrains.dokka.gradle.DokkaTask::class) {
-  outputDirectory = "$buildDir/javadoc"
-  jdkVersion = 8
-  noStdlibLink = true
-}
-
-val dokkaJavaDoc by tasks.creating(org.jetbrains.dokka.gradle.DokkaTask::class) {
-  outputFormat = "javadoc"
-  outputDirectory = "$buildDir/javadoc"
-  jdkVersion = 8
-  noStdlibLink = true
-}
-
-val detekt by tasks.getting(io.gitlab.arturbosch.detekt.Detekt::class) {
-  input = files("src/main/kotlin","src/test/kotlin")
-  config = files(projectDir.resolve("detekt-config.yml"))
+detekt {
+    source.from(files("src/main/kotlin"))
+    buildUponDefaultConfig = true // preconfigure defaults
+    allRules = false // activate all available (even unstable) rules.
+    // point to your custom config defining rules to run, overwriting default behavior
+    config.from(files("$projectDir/config/detekt/detekt.yml"))
+//    baseline = file("$projectDir/config/baseline.xml") // a way of suppressing issues before introducing detekt
 }
 
 gretty {
-  servletContainer = "jetty9.4"
-  httpPort = 8989
-}
-
-tasks.getByName<Test>("test") {
-  testLogging {
-    exceptionFormat = TestExceptionFormat.FULL
-    showStandardStreams = true
-  }
+    servletContainer = "jetty11"
 }
 
 jacoco {
-  toolVersion = "0.8.4"
+    toolVersion = "0.8.11"
 }
 
-tasks.jacocoTestReport {
-  reports {
-    html.isEnabled = true
-    xml.isEnabled = true
-  }
+spotbugs {
+    ignoreFailures.set(true)
 }
 
-tasks.withType<JacocoReport> {
-  dependsOn("test")
-  executionData(tasks.withType<Test>())
-  setClassDirectories(files(listOf("build/classes/kotlin/main")))
-  //  sourceDirectories = files(listOf("src/main/java", "src/main/kotlin"))
-}
+spotless {
+    java {
+        target("src/*/java/**/*.java")
+        targetExclude("src/jte-classes/**/*.java", "jte-classes/**/*.java")
+        // Use the default importOrder configuration
+        importOrder()
+        removeUnusedImports()
 
-val compileKotlin: org.jetbrains.kotlin.gradle.tasks.KotlinCompile by tasks
-compileKotlin.kotlinOptions.jvmTarget = "1.8"
+        // Choose one of these formatters.
+        googleJavaFormat("1.19.1") // has its own section below
+        formatAnnotations() // fixes formatting of type annotations, see below
+    }
+}
