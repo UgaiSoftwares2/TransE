@@ -17,7 +17,7 @@ dependencies {
     implementation("org.glassfish.jersey.media:jersey-media-multipart:2.29.1")
     implementation("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.10.0")
     implementation("io.swagger.core.v3:swagger-jaxrs2:2.0.9")
-    implementation("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.0.9")
+    implementation("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.2.21")
 //  implementation(kotlin("stdlib-jdk8"))
     implementation("org.nd4j:nd4j-native-platform:0.9.1")
     implementation("com.opencsv:opencsv:4.6")
