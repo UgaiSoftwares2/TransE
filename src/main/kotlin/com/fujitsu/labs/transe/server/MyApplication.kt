@@ -1,7 +1,7 @@
 package com.fujitsu.labs.transe.server
 
 import org.glassfish.jersey.server.ResourceConfig
-import javax.ws.rs.ApplicationPath
+import jakarta.ws.rs.ApplicationPath
 
 /**
  * Defines the root path for all JAX-RS resources and registers application-specific resources.
