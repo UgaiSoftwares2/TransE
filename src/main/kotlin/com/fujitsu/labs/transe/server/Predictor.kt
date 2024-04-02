@@ -8,10 +8,13 @@ import java.io.File
 import java.util.Properties
 
 /**
- * Singleton object responsible for initializing and providing access to the RDF data loader and the embedding model.
+ * Singleton object responsible for initializing and providing access to the RDF data loader
+ * and the embedding model.
  *
- * This object loads configuration from properties files, initializes the RDF data loader with the specified RDF file and language,
- * and prepares the TransE embedding model either by loading precomputed vectors or by generating new ones based on the RDF data.
+ * This object loads configuration from properties files, initializes the RDF data loader
+ * with the specified RDF file and language,
+ * and prepares the TransE embedding model either by loading precomputed vectors
+ * or by generating new ones based on the RDF data.
  */
 object Predictor {
     private val logger = KotlinLogging.logger {}
