@@ -25,7 +25,8 @@ dependencies {
     implementation("org.apache.jena:jena-arq:5.0.0")
     implementation("io.github.microutils:kotlin-logging:1.7.6")
     implementation("org.slf4j:slf4j-api:1.7.28")
-    implementation("com.github.haifengl:smile-core:3.0.3")
+    implementation("com.github.haifengl:smile-core:3.1.0")
+    implementation("com.github.haifengl:smile-kotlin:3.1.0")
     testImplementation("junit:junit:4.12")
     testImplementation("org.assertj:assertj-core:3.13.2")
     testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.2.0")
@@ -67,27 +68,27 @@ tasks {
     }
 
     compileKotlin {
-        kotlinOptions.jvmTarget = "11"
+        kotlinOptions.jvmTarget = "17"
         doLast { println("Finished compiling Kotlin source code") }
     }
 
     compileTestKotlin {
-        kotlinOptions.jvmTarget = "11"
+        kotlinOptions.jvmTarget = "17"
         doLast { println("Finished compiling Kotlin Test source code") }
     }
 
     compileJava {
         options.encoding = "UTF-8"
         options.compilerArgs.addAll(listOf("-Xlint:deprecation"))
-        sourceCompatibility = "11"
-        targetCompatibility = "11"
+        sourceCompatibility = "17"
+        targetCompatibility = "17"
     }
 
     compileTestJava {
         options.encoding = "UTF-8"
         options.compilerArgs.addAll(listOf("-Xlint:deprecation"))
-        sourceCompatibility = "11"
-        targetCompatibility = "11"
+        sourceCompatibility = "17"
+        targetCompatibility = "17"
     }
 
     jacocoTestReport {
@@ -109,7 +110,7 @@ tasks {
     dokkaHtml.configure {
         dokkaSourceSets {
             configureEach {
-                jdkVersion.set(11)
+                jdkVersion.set(17)
                 noStdlibLink.set(true)
             }
         }
@@ -118,7 +119,7 @@ tasks {
     dokkaJavadoc.configure {
         dokkaSourceSets {
             configureEach {
-                jdkVersion.set(11)
+                jdkVersion.set(17)
                 noStdlibLink.set(true)
             }
         }
@@ -155,7 +156,6 @@ tasks {
 }
 
 ktlint {
-    setVersion("1.0.0")
     verbose.set(true)
     outputToConsole.set(true)
     coloredOutput.set(true)
@@ -199,7 +199,7 @@ spotless {
         removeUnusedImports()
 
         // Choose one of these formatters.
-        googleJavaFormat("1.19.1") // has its own section below
+        googleJavaFormat("1.21.0") // has its own section below
         formatAnnotations() // fixes formatting of type annotations, see below
     }
 }
