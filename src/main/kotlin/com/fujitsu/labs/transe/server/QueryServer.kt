@@ -35,10 +35,12 @@ class QueryServer {
     val transE: Embedding = Predictor.transE
 
     /**
-     * Receives a JSON payload representing a list of triples, processes the query, and returns the result set in JSON format.
+     * Receives a JSON payload representing a list of triples, processes the query,
+     * and returns the result set in JSON format.
      * Additionally, it computes and includes scores for the results based on the transE model.
      *
-     * @param queryTriple A list of lists, where each inner list represents a triple in the format [subject, predicate, object].
+     * @param queryTriple A list of lists, where each inner list represents a triple
+     * in the format [subject, predicate, object].
      * @return A JSON string containing the query result set and scores.
      */
     @Operation(
