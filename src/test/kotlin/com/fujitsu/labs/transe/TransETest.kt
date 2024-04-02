@@ -1,10 +1,9 @@
 package com.fujitsu.labs.transe
 
 import org.junit.Assert.assertEquals
-import smile.clustering.HierarchicalClustering
-import smile.clustering.KMeans
-import smile.clustering.linkage.UPGMALinkage
-import smile.math.Math
+import smile.clustering.hclust
+import smile.clustering.kmeans
+import smile.math.distance.EuclideanDistance
 import java.io.File
 
 class TransETest {
@@ -170,8 +169,8 @@ class TransETest {
         val triples = listOf(Triple("A", "B", "r1"), Triple("A", "C", "r1"), Triple("A", "D", "r2"))
         assertEquals(3, triples.size)
         transE.prepare(entities, relations, triples).run()
-        val kMeans = KMeans(transE.entityVec, 2)
-        val cluster = kMeans.clusterLabel
+        val kMeans = kmeans(transE.entityVec, 2)
+        val cluster = kMeans.centroids
         println(cluster.size)
         for (i in cluster.indices) {
             println("${entities[i]}, $i, ${cluster[i]}")
@@ -188,13 +187,15 @@ class TransETest {
         val triples = listOf(Triple("A", "B", "r1"), Triple("A", "C", "r1"), Triple("A", "D", "r2"))
         assertEquals(3, triples.size)
         transE.prepare(entities, relations, triples).run()
-        val proximity: Array<DoubleArray?> = arrayOfNulls(entities.size)
-        for (i in 0 until entities.size) {
-            proximity[i] = DoubleArray(i + 1)
-            for (j in 0 until i) proximity[i]!![j] = Math.distance(transE.entityVec[i], transE.entityVec[j])
-        }
-        val linkage = UPGMALinkage(proximity)
-        val hc = HierarchicalClustering(linkage)
+        val proximity: Array<DoubleArray> =
+            Array(entities.size) { i ->
+                DoubleArray(i + 1) { j ->
+                    EuclideanDistance().d(transE.entityVec[i], transE.entityVec[j])
+                }
+            }
+        // val linkage = UPGMALinkage(proximity)
+        // val hc = hclust(proximity, "upgmc")
+        val hc = hclust(transE.entityVec, EuclideanDistance(), "upgmc")
         val y = hc.partition(2)
 
         println(y.size)
