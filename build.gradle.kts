@@ -23,7 +23,7 @@ dependencies {
     implementation("com.opencsv:opencsv:5.9")
     implementation("org.apache.jena:jena-core:3.13.0")
     implementation("org.apache.jena:jena-arq:5.0.0")
-    implementation("io.github.microutils:kotlin-logging:1.7.6")
+    implementation("io.github.microutils:kotlin-logging:3.0.5")
     implementation("org.slf4j:slf4j-api:2.0.12")
     implementation("com.github.haifengl:smile-core:3.1.0")
     implementation("com.github.haifengl:smile-kotlin:3.1.0")
