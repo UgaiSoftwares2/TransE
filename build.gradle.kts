@@ -8,7 +8,7 @@ repositories {
 }
 
 dependencies {
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
     compileOnly("jakarta.servlet:jakarta.servlet-api:6.0.0")
     testImplementation("jakarta.servlet:jakarta.servlet-api:6.0.0")
     implementation("org.glassfish.jersey.containers:jersey-container-servlet:3.1.6")
