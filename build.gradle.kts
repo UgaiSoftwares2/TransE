@@ -12,7 +12,7 @@ dependencies {
     compileOnly("jakarta.servlet:jakarta.servlet-api:6.1.0")
     testImplementation("jakarta.servlet:jakarta.servlet-api:6.1.0")
     implementation("org.glassfish.jersey.containers:jersey-container-servlet:3.1.8")
-    implementation("org.glassfish.jersey.media:jersey-media-json-jackson:3.1.7")
+    implementation("org.glassfish.jersey.media:jersey-media-json-jackson:3.1.8")
     implementation("org.glassfish.jersey.inject:jersey-hk2:3.1.7")
     implementation("org.glassfish.jersey.media:jersey-media-multipart:3.1.8")
     implementation("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.17.2")
