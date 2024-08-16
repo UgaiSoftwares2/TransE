@@ -8,6 +8,7 @@ repositories {
 }
 
 dependencies {
+    implementation("commons-cli:commons-cli:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
     compileOnly("jakarta.servlet:jakarta.servlet-api:6.1.0")
     testImplementation("jakarta.servlet:jakarta.servlet-api:6.1.0")
@@ -21,7 +22,7 @@ dependencies {
 //  implementation(kotlin("stdlib-jdk8"))
     implementation("org.nd4j:nd4j-native-platform:0.9.1")
     implementation("com.opencsv:opencsv:5.9")
-    implementation("org.apache.jena:jena-core:5.0.0")
+    implementation("org.apache.jena:jena-core:5.1.0")
     implementation("org.apache.jena:jena-arq:5.0.0")
     implementation("io.github.microutils:kotlin-logging:3.0.5")
     implementation("org.slf4j:slf4j-api:2.0.13")
