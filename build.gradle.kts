@@ -34,7 +34,7 @@ dependencies {
 }
 
 plugins {
-    kotlin("jvm") version "2.0.10"
+    kotlin("jvm") version "2.0.20"
     application
     java
     id("org.jetbrains.dokka") version "1.9.20"
@@ -200,7 +200,7 @@ spotless {
         removeUnusedImports()
 
         // Choose one of these formatters.
-        googleJavaFormat("1.22.0") // has its own section below
+        googleJavaFormat("1.23.0") // has its own section below
         formatAnnotations() // fixes formatting of type annotations, see below
     }
 }
