@@ -68,27 +68,27 @@ tasks {
     }
 
     compileKotlin {
-        kotlinOptions.jvmTarget = "17"
+        kotlinOptions.jvmTarget = "21"
         doLast { println("Finished compiling Kotlin source code") }
     }
 
     compileTestKotlin {
-        kotlinOptions.jvmTarget = "17"
+        kotlinOptions.jvmTarget = "21"
         doLast { println("Finished compiling Kotlin Test source code") }
     }
 
     compileJava {
         options.encoding = "UTF-8"
         options.compilerArgs.addAll(listOf("-Xlint:deprecation"))
-        sourceCompatibility = "17"
-        targetCompatibility = "17"
+        sourceCompatibility = "21"
+        targetCompatibility = "21"
     }
 
     compileTestJava {
         options.encoding = "UTF-8"
         options.compilerArgs.addAll(listOf("-Xlint:deprecation"))
-        sourceCompatibility = "17"
-        targetCompatibility = "17"
+        sourceCompatibility = "21"
+        targetCompatibility = "21"
     }
 
     jacocoTestReport {
@@ -110,7 +110,7 @@ tasks {
     dokkaHtml.configure {
         dokkaSourceSets {
             configureEach {
-                jdkVersion.set(17)
+                jdkVersion.set(21)
                 noStdlibLink.set(true)
             }
         }
@@ -119,7 +119,7 @@ tasks {
     dokkaJavadoc.configure {
         dokkaSourceSets {
             configureEach {
-                jdkVersion.set(17)
+                jdkVersion.set(21)
                 noStdlibLink.set(true)
             }
         }
@@ -199,7 +199,7 @@ spotless {
         removeUnusedImports()
 
         // Choose one of these formatters.
-        googleJavaFormat("1.22.0") // has its own section below
+        googleJavaFormat("1.24.0") // has its own section below
         formatAnnotations() // fixes formatting of type annotations, see below
     }
 }
