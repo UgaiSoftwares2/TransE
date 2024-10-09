@@ -27,7 +27,7 @@ dependencies {
     implementation("io.github.microutils:kotlin-logging:3.0.5")
     implementation("org.slf4j:slf4j-api:2.0.16")
     implementation("com.github.haifengl:smile-core:3.1.1")
-    implementation("com.github.haifengl:smile-kotlin:3.1.0")
+    implementation("com.github.haifengl:smile-kotlin:3.1.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.assertj:assertj-core:3.26.3")
     testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.2.0")
@@ -69,27 +69,27 @@ tasks {
     }
 
     compileKotlin {
-        kotlinOptions.jvmTarget = "17"
+        kotlinOptions.jvmTarget = "21"
         doLast { println("Finished compiling Kotlin source code") }
     }
 
     compileTestKotlin {
-        kotlinOptions.jvmTarget = "17"
+        kotlinOptions.jvmTarget = "21"
         doLast { println("Finished compiling Kotlin Test source code") }
     }
 
     compileJava {
         options.encoding = "UTF-8"
         options.compilerArgs.addAll(listOf("-Xlint:deprecation"))
-        sourceCompatibility = "17"
-        targetCompatibility = "17"
+        sourceCompatibility = "21"
+        targetCompatibility = "21"
     }
 
     compileTestJava {
         options.encoding = "UTF-8"
         options.compilerArgs.addAll(listOf("-Xlint:deprecation"))
-        sourceCompatibility = "17"
-        targetCompatibility = "17"
+        sourceCompatibility = "21"
+        targetCompatibility = "21"
     }
 
     jacocoTestReport {
@@ -111,7 +111,7 @@ tasks {
     dokkaHtml.configure {
         dokkaSourceSets {
             configureEach {
-                jdkVersion.set(17)
+                jdkVersion.set(21)
                 noStdlibLink.set(true)
             }
         }
@@ -120,7 +120,7 @@ tasks {
     dokkaJavadoc.configure {
         dokkaSourceSets {
             configureEach {
-                jdkVersion.set(17)
+                jdkVersion.set(21)
                 noStdlibLink.set(true)
             }
         }
