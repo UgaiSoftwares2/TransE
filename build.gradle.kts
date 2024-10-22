@@ -23,7 +23,7 @@ dependencies {
     implementation("org.nd4j:nd4j-native-platform:0.9.1")
     implementation("com.opencsv:opencsv:5.9")
     implementation("org.apache.jena:jena-core:5.2.0")
-    implementation("org.apache.jena:jena-arq:5.1.0")
+    implementation("org.apache.jena:jena-arq:5.2.0")
     implementation("io.github.microutils:kotlin-logging:3.0.5")
     implementation("org.slf4j:slf4j-api:2.0.16")
     implementation("com.github.haifengl:smile-core:3.1.1")
