@@ -12,7 +12,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.1")
     compileOnly("jakarta.servlet:jakarta.servlet-api:6.1.0")
     testImplementation("jakarta.servlet:jakarta.servlet-api:6.1.0")
-    implementation("org.glassfish.jersey.containers:jersey-container-servlet:3.1.9")
+    implementation("org.glassfish.jersey.containers:jersey-container-servlet:3.1.10")
     implementation("org.glassfish.jersey.media:jersey-media-json-jackson:3.1.9")
     implementation("org.glassfish.jersey.inject:jersey-hk2:3.1.9")
     implementation("org.glassfish.jersey.media:jersey-media-multipart:3.1.9")
