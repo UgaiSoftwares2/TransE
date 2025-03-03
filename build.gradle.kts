@@ -25,7 +25,7 @@ dependencies {
     implementation("org.apache.jena:jena-core:5.3.0")
     implementation("org.apache.jena:jena-arq:5.3.0")
     implementation("io.github.microutils:kotlin-logging:3.0.5")
-    implementation("org.slf4j:slf4j-api:2.0.16")
+    implementation("org.slf4j:slf4j-api:2.0.17")
     implementation("com.github.haifengl:smile-core:4.2.0")
     implementation("com.github.haifengl:smile-kotlin:4.2.0")
     testImplementation("junit:junit:4.13.2")
