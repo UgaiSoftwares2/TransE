@@ -170,7 +170,7 @@ class TransETest {
         assertEquals(3, triples.size)
         transE.prepare(entities, relations, triples).run()
         val kMeans = kmeans(transE.entityVec, 2)
-        val cluster = kMeans.centroids
+        val cluster = kMeans.centers
         println(cluster.size)
         for (i in cluster.indices) {
             println("${entities[i]}, $i, ${cluster[i]}")
