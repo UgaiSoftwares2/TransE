@@ -9,14 +9,14 @@ repositories {
 
 dependencies {
     implementation("commons-cli:commons-cli:1.9.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
     compileOnly("jakarta.servlet:jakarta.servlet-api:6.1.0")
     testImplementation("jakarta.servlet:jakarta.servlet-api:6.1.0")
     implementation("org.glassfish.jersey.containers:jersey-container-servlet:3.1.10")
     implementation("org.glassfish.jersey.media:jersey-media-json-jackson:3.1.10")
     implementation("org.glassfish.jersey.inject:jersey-hk2:3.1.10")
     implementation("org.glassfish.jersey.media:jersey-media-multipart:3.1.10")
-    implementation("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.18.3")
+    implementation("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.19.0")
     implementation("io.swagger.core.v3:swagger-jaxrs2:2.2.30")
     implementation("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.2.30")
 //  implementation(kotlin("stdlib-jdk8"))
@@ -41,8 +41,8 @@ plugins {
     id("io.gitlab.arturbosch.detekt") version "1.23.8"
     id("com.github.johnrengelman.shadow") version "8.1.1"
     id("com.github.jk1.dependency-license-report") version "2.9"
-    id("com.github.spotbugs") version "6.1.7"
     id("com.diffplug.spotless") version "7.0.3"
+    id("com.github.spotbugs") version "6.1.11"
     id("org.jlleitschuh.gradle.ktlint") version "12.2.0"
     id("org.gretty") version "4.1.6"
 //  checkstyle
