@@ -43,7 +43,7 @@ plugins {
     id("com.github.jk1.dependency-license-report") version "2.9"
     id("com.diffplug.spotless") version "7.0.4"
     id("com.github.spotbugs") version "6.1.13"
-    id("org.jlleitschuh.gradle.ktlint") version "12.2.0"
+    id("org.jlleitschuh.gradle.ktlint") version "12.3.0"
     id("org.gretty") version "4.1.6"
 //  checkstyle
     war
