@@ -16,7 +16,7 @@ dependencies {
     implementation("org.glassfish.jersey.media:jersey-media-json-jackson:3.1.10")
     implementation("org.glassfish.jersey.inject:jersey-hk2:3.1.10")
     implementation("org.glassfish.jersey.media:jersey-media-multipart:3.1.10")
-    implementation("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.19.0")
+    implementation("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.19.1")
     implementation("io.swagger.core.v3:swagger-jaxrs2:2.2.32")
     implementation("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.2.32")
 //  implementation(kotlin("stdlib-jdk8"))
