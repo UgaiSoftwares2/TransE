@@ -45,7 +45,7 @@ plugins {
     id("com.diffplug.spotless") version "7.0.4"
     id("com.github.spotbugs") version "6.2.1"
     id("org.jlleitschuh.gradle.ktlint") version "12.3.0"
-    id("org.gretty") version "4.1.6"
+    id("org.gretty") version "4.1.7"
 //  checkstyle
     war
     jacoco
