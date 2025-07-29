@@ -22,7 +22,7 @@ dependencies {
     implementation("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.2.34")
 //  implementation(kotlin("stdlib-jdk8"))
     implementation("org.nd4j:nd4j-native-platform:0.9.1")
-    implementation("com.opencsv:opencsv:5.11.2")
+    implementation("com.opencsv:opencsv:5.12.0")
     implementation("org.apache.jena:jena-core:5.5.0")
     implementation("org.apache.jena:jena-arq:5.5.0")
     implementation("io.github.microutils:kotlin-logging:3.0.5")
