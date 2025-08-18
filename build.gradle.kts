@@ -35,7 +35,7 @@ dependencies {
 }
 
 plugins {
-    kotlin("jvm") version "2.2.0"
+    kotlin("jvm") version "2.2.10"
     application
     java
     id("org.jetbrains.dokka") version "2.0.0"
