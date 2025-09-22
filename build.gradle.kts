@@ -18,8 +18,8 @@ dependencies {
     implementation("org.glassfish.jersey.inject:jersey-hk2:3.1.11")
     implementation("org.glassfish.jersey.media:jersey-media-multipart:3.1.11")
     implementation("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.20.0")
-    implementation("io.swagger.core.v3:swagger-jaxrs2:2.2.36")
-    implementation("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.2.36")
+    implementation("io.swagger.core.v3:swagger-jaxrs2:2.2.37")
+    implementation("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.2.37")
 //  implementation(kotlin("stdlib-jdk8"))
     implementation("org.nd4j:nd4j-native-platform:0.9.1")
     implementation("com.opencsv:opencsv:5.12.0")
@@ -27,7 +27,7 @@ dependencies {
     implementation("org.apache.jena:jena-arq:5.5.0")
     implementation("io.github.microutils:kotlin-logging:3.0.5")
     implementation("org.slf4j:slf4j-api:2.0.17")
-    implementation("com.github.haifengl:smile-core:4.4.1")
+    implementation("com.github.haifengl:smile-core:4.4.2")
     implementation("com.github.haifengl:smile-kotlin:4.4.2")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.assertj:assertj-core:3.27.4")
@@ -45,7 +45,7 @@ plugins {
     id("com.diffplug.spotless") version "7.2.1"
     id("com.github.spotbugs") version "6.4.1"
     id("org.jlleitschuh.gradle.ktlint") version "13.1.0"
-    id("org.gretty") version "4.1.7"
+    id("org.gretty") version "4.1.10"
 //  checkstyle
     war
     jacoco
