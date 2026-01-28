@@ -22,13 +22,19 @@ import kotlin.system.measureTimeMillis
 class TransE : Embedding {
     private val logger = KotlinLogging.logger {}
 
-    private val leftEntity: MutableMap<Int, MutableMap<Int, Int>> = mutableMapOf()
-    private val rightEntity: MutableMap<Int, MutableMap<Int, Int>> = mutableMapOf()
-    private val leftNum: MutableMap<Int, Double> = mutableMapOf()
-    private val rightNum: MutableMap<Int, Double> = mutableMapOf()
+    private data class TrainTriple(val h: Int, val r: Int, val t: Int)
 
-    private var relationTmp: Array<DoubleArray> = arrayOf()
-    private var entityTmp: Array<DoubleArray> = arrayOf()
+    private var trainList: List<TrainTriple> = emptyList()
+    private var trainHead: List<TrainTriple> = emptyList()
+    private var trainTail: List<TrainTriple> = emptyList()
+    private var lefHead: IntArray = intArrayOf()
+    private var rigHead: IntArray = intArrayOf()
+    private var lefTail: IntArray = intArrayOf()
+    private var rigTail: IntArray = intArrayOf()
+    private var leftMean: DoubleArray = doubleArrayOf()
+    private var rightMean: DoubleArray = doubleArrayOf()
+    private var freqRel: IntArray = intArrayOf()
+    private var freqEnt: IntArray = intArrayOf()
 
     constructor(fileName: String) : super(fileName)
     constructor() : super()
@@ -48,7 +54,7 @@ class TransE : Embedding {
         runBlocking {
             relationVec.forEachIndexed { index, value ->
                 launch(Dispatchers.Default) {
-                    val eucVal = euc.d(vecCC, value)
+                    val eucVal = l1Distance(vecCC, value)
                     synchronized(map) {
                         map[id2relation[index]!!] = eucVal
                     }
@@ -77,7 +83,7 @@ class TransE : Embedding {
         runBlocking {
             entityVec.forEachIndexed { index, value ->
                 launch(Dispatchers.Default) {
-                    val eucVal = euc.d(vecCC, value)
+                    val eucVal = l1Distance(vecCC, value)
                     synchronized(map) {
                         map[id2entity[index]!!] = eucVal
                     }
@@ -103,7 +109,7 @@ class TransE : Embedding {
         val vecH = entityVec[entity2id[head]!!]
         val vecR = relationVec[relation2id[relation]!!]
         val vecT = entityVec[entity2id[tail]!!]
-        val distance = euc.d(vecT, arrayAdd(vecH, vecR))
+        val distance = l1Distance(vecT, arrayAdd(vecH, vecR))
         logger.debug("Distance: $distance")
         return (distance < score)
     }
@@ -118,7 +124,7 @@ class TransE : Embedding {
                 launch(Dispatchers.Default) {
                     relationVec.forEachIndexed { indexR, vecR ->
                         entityVec.forEachIndexed { indexT, vecT ->
-                            val distance = euc.d(vecT, arrayAdd(vecH, vecR))
+                            val distance = l1Distance(vecT, arrayAdd(vecH, vecR))
                             if (distance < score) {
                                 logger.debug("Distance: $distance")
                                 synchronized(ret) {
@@ -149,7 +155,7 @@ class TransE : Embedding {
             logger.info { "${entityVec.size}" }
             entityVec.forEachIndexed { index, value ->
                 launch(Dispatchers.Default) {
-                    val predict = euc.d(vecC, value)
+                    val predict = l1Distance(vecC, value)
                     synchronized(map) {
                         map[id2entity[index]!!] = predict
                     }
@@ -187,41 +193,64 @@ class TransE : Embedding {
             }
         }
 
-        for (triple in triples) {
-            if (!leftEntity.containsKey(relation2id[triple.third])) {
-                leftEntity[relation2id[triple.third]!!] = mutableMapOf()
-            }
-            if (!leftEntity[relation2id[triple.third]]!!.containsKey(entity2id[triple.first])) {
-                leftEntity[relation2id[triple.third]]!!.set(entity2id[triple.first]!!, 0)
-            }
-            leftEntity[relation2id[triple.third]]!!.set(
-                entity2id[triple.first]!!,
-                leftEntity[relation2id[triple.third]]!!.get(entity2id[triple.first])!! + 1,
-            )
-            if (!rightEntity.containsKey(relation2id[triple.third])) {
-                rightEntity.put(relation2id[triple.third]!!, mutableMapOf())
-            }
-            if (!rightEntity[relation2id[triple.third]]!!.containsKey(entity2id[triple.second])) {
-                rightEntity[relation2id[triple.third]]!!.set(entity2id[triple.second]!!, 0)
-            }
-            rightEntity[relation2id[triple.third]]?.put(
-                entity2id[triple.second]!!,
-                rightEntity[relation2id[triple.third]]!!.get(entity2id[triple.second])!! + 1,
-            )
-            add(entity2id[triple.first]!!, entity2id[triple.second]!!, relation2id[triple.third]!!)
+        freqRel = IntArray(relationNum)
+        freqEnt = IntArray(entityNum)
+        trainList = triples.map { triple ->
+            val h = entity2id[triple.first]!!
+            val t = entity2id[triple.second]!!
+            val r = relation2id[triple.third]!!
+            freqEnt[h] += 1
+            freqEnt[t] += 1
+            freqRel[r] += 1
+            add(h, t, r)
+            TrainTriple(h, r, t)
         }
-        runBlocking {
-            launch(Dispatchers.Default) {
-                for (i in 0 until relationNum) {
-                    var sum2 = leftEntity[i]!!.values.sum().toDouble()
-                    leftNum.put(i, sum2 / leftEntity[i]!!.values.size.toDouble())
-                }
+        trainHead = trainList.sortedWith(compareBy<TrainTriple> { it.h }.thenBy { it.r }.thenBy { it.t })
+        trainTail = trainList.sortedWith(compareBy<TrainTriple> { it.t }.thenBy { it.r }.thenBy { it.h })
+        lefHead = IntArray(entityNum)
+        rigHead = IntArray(entityNum) { -1 }
+        lefTail = IntArray(entityNum)
+        rigTail = IntArray(entityNum) { -1 }
+        for (i in 1 until trainList.size) {
+            if (trainTail[i].t != trainTail[i - 1].t) {
+                rigTail[trainTail[i - 1].t] = i - 1
+                lefTail[trainTail[i].t] = i
             }
-            launch(Dispatchers.Default) {
-                for (i in 0 until relationNum) {
-                    var sum2 = rightEntity[i]!!.values.sum().toDouble()
-                    rightNum.put(i, sum2 / rightEntity[i]!!.values.size.toDouble())
+            if (trainHead[i].h != trainHead[i - 1].h) {
+                rigHead[trainHead[i - 1].h] = i - 1
+                lefHead[trainHead[i].h] = i
+            }
+        }
+        if (trainList.isNotEmpty()) {
+            rigHead[trainHead.last().h] = trainList.size - 1
+            rigTail[trainTail.last().t] = trainList.size - 1
+        }
+        leftMean = DoubleArray(relationNum)
+        rightMean = DoubleArray(relationNum)
+        for (i in 0 until entityNum) {
+            if (lefHead[i] <= rigHead[i]) {
+                for (j in lefHead[i] + 1..rigHead[i]) {
+                    if (trainHead[j].r != trainHead[j - 1].r) {
+                        leftMean[trainHead[j].r] += 1.0
+                    }
                 }
+                leftMean[trainHead[lefHead[i]].r] += 1.0
+            }
+            if (lefTail[i] <= rigTail[i]) {
+                for (j in lefTail[i] + 1..rigTail[i]) {
+                    if (trainTail[j].r != trainTail[j - 1].r) {
+                        rightMean[trainTail[j].r] += 1.0
+                    }
+                }
+                rightMean[trainTail[lefTail[i]].r] += 1.0
+            }
+        }
+        for (i in 0 until relationNum) {
+            if (leftMean[i] != 0.0) {
+                leftMean[i] = freqRel[i].toDouble() / leftMean[i]
+            }
+            if (rightMean[i] != 0.0) {
+                rightMean[i] = freqRel[i].toDouble() / rightMean[i]
             }
         }
         logger.info("relationNum=$relationNum")
@@ -241,7 +270,6 @@ class TransE : Embedding {
                             for (ii in 0 until n) {
                                 it[ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
                             }
-                            norm(it)
                         }
                         logger.info { "Relations initialization is finished." }
                     }
@@ -266,38 +294,39 @@ class TransE : Embedding {
     private fun bfgs() {
         logger.info("Start BFGS")
         res = 0.0
-        val batchsize = fbH.size / nbatches + 1
+        val batchsize = trainList.size / nbatches
+        val threadCount = threads.coerceAtLeast(1)
+        val stepsPerThread = batchsize / threadCount
         logger.info("batchsize: $batchsize")
         for (epoch in 0 until nepoch) {
             res = 0.0
             for (batch in 0 until nbatches) {
-                relationTmp = relationVec.clone()
-                entityTmp = entityVec.clone()
-                for (k in 0 until batchsize) {
-                    val i = randMax(fbH.size)
-                    var j = randMax(entityNum)
-                    var pr = 500.0
-                    if (method != 0) {
-                        pr = 1000.0 * rightNum[fbR[i]]!! / (rightNum[fbR[i]]!! + leftNum[fbR[i]]!!)
-                    }
-                    if (randMax(1000) < pr) {
-                        while (ok.contains(Triple(fbH[i], fbR[i], j))) {
-                            j = randMax(entityNum)
+                runBlocking {
+                    repeat(threadCount) {
+                        launch(Dispatchers.Default) {
+                            for (k in stepsPerThread downTo 0) {
+                                val i = randMax(trainList.size)
+                                var j = randMax(entityNum)
+                                var pr = 500.0
+                                if (method != 0) {
+                                    pr = 1000.0 * rightMean[trainList[i].r] /
+                                        (rightMean[trainList[i].r] + leftMean[trainList[i].r])
+                                }
+                                if (randMax(1000) < pr) {
+                                    j = corruptHead(trainList[i].h, trainList[i].r)
+                                    trainKb(trainList[i].h, trainList[i].t, trainList[i].r, trainList[i].h, j, trainList[i].r)
+                                } else {
+                                    j = corruptTail(trainList[i].t, trainList[i].r)
+                                    trainKb(trainList[i].h, trainList[i].t, trainList[i].r, j, trainList[i].t, trainList[i].r)
+                                }
+                                norm(relationVec[trainList[i].r])
+                                norm(entityVec[trainList[i].h])
+                                norm(entityVec[trainList[i].t])
+                                norm(entityVec[j])
+                            }
                         }
-                        trainKb(fbH[i], fbL[i], fbR[i], fbH[i], j, fbR[i])
-                    } else {
-                        while (ok.contains(Triple(j, fbR[i], fbL[i]))) {
-                            j = randMax(entityNum)
-                        }
-                        trainKb(fbH[i], fbL[i], fbR[i], j, fbL[i], fbR[i])
                     }
-                    norm(relationTmp[fbR[i]])
-                    norm(entityTmp[fbH[i]])
-                    norm(entityTmp[fbL[i]])
-                    norm(entityTmp[j])
                 }
-                relationVec = relationTmp.clone()
-                entityVec = entityTmp.clone()
             }
             logger.info("epoch:$epoch $res")
         }
@@ -312,14 +341,8 @@ class TransE : Embedding {
         val e2Vec = entityVec[e2]
         val e1Vec = entityVec[e1]
         val relVec = relationVec[rel]
-        if (l1Flag) {
-            for (ii in 0 until n) {
-                sum += Math.abs(e2Vec[ii] - e1Vec[ii] - relVec[ii])
-            }
-        } else {
-            for (ii in 0 until n) {
-                sum += Math.pow(e2Vec[ii] - e1Vec[ii] - relVec[ii], 2.0)
-            }
+        for (ii in 0 until n) {
+            sum += Math.abs(e2Vec[ii] - e1Vec[ii] - relVec[ii])
         }
         return sum
     }
@@ -338,37 +361,116 @@ class TransE : Embedding {
         val e2BVec = entityVec[e2B]
         val e1BVec = entityVec[e1B]
         val relBVec = relationVec[relB]
-        val e2ATmp = entityTmp[e2A]
-        val e1ATmp = entityTmp[e1A]
-        val relATmp = relationTmp[relA]
-        val e2BTmp = entityTmp[e2B]
-        val e1BTmp = entityTmp[e1B]
-        val relBTmp = relationTmp[relB]
 
         for (ii in 0 until n) {
-            var x = 2.0 * (e2AVec[ii] - e1AVec[ii] - relAVec[ii])
-            if (l1Flag) {
-                if (x > 0) {
-                    x = 1.0
-                } else {
-                    x = -1.0
-                }
-            }
-            relATmp[ii] -= -1.0 * rate * x
-            e1ATmp[ii] -= -1.0 * rate * x
-            e2ATmp[ii] += -1.0 * rate * x
-            x = 2.0 * (e2BVec[ii] - e1BVec[ii] - relBVec[ii])
-            if (l1Flag) {
-                if (x > 0) {
-                    x = 1.0
-                } else {
-                    x = -1.0
-                }
-            }
-            relBTmp[ii] -= rate * x
-            e1BTmp[ii] -= rate * x
-            e2BTmp[ii] += rate * x
+            var x = e2AVec[ii] - e1AVec[ii] - relAVec[ii]
+            x = if (x > 0) -rate else rate
+            relAVec[ii] -= x
+            e1AVec[ii] -= x
+            e2AVec[ii] += x
+            x = e2BVec[ii] - e1BVec[ii] - relBVec[ii]
+            x = if (x > 0) rate else -rate
+            relBVec[ii] -= x
+            e1BVec[ii] -= x
+            e2BVec[ii] += x
         }
+    }
+
+    private fun l1Distance(
+        a: DoubleArray,
+        b: DoubleArray,
+    ): Double {
+        var sum = 0.0
+        for (i in a.indices) {
+            sum += kotlin.math.abs(a[i] - b[i])
+        }
+        return sum
+    }
+
+    private fun corruptHead(h: Int, r: Int): Int {
+        var lef = lefHead[h] - 1
+        var rig = rigHead[h]
+        while (lef + 1 < rig) {
+            val mid = (lef + rig) shr 1
+            if (trainHead[mid].r >= r) {
+                rig = mid
+            } else {
+                lef = mid
+            }
+        }
+        val ll = rig
+        lef = lefHead[h]
+        rig = rigHead[h] + 1
+        while (lef + 1 < rig) {
+            val mid = (lef + rig) shr 1
+            if (trainHead[mid].r <= r) {
+                lef = mid
+            } else {
+                rig = mid
+            }
+        }
+        val rr = lef
+        val tmp = randMax(entityNum - (rr - ll + 1))
+        if (tmp < trainHead[ll].t) {
+            return tmp
+        }
+        if (tmp > trainHead[rr].t - rr + ll - 1) {
+            return tmp + rr - ll + 1
+        }
+        lef = ll
+        rig = rr + 1
+        while (lef + 1 < rig) {
+            val mid = (lef + rig) shr 1
+            if (trainHead[mid].t - mid + ll - 1 < tmp) {
+                lef = mid
+            } else {
+                rig = mid
+            }
+        }
+        return tmp + lef - ll + 1
+    }
+
+    private fun corruptTail(t: Int, r: Int): Int {
+        var lef = lefTail[t] - 1
+        var rig = rigTail[t]
+        while (lef + 1 < rig) {
+            val mid = (lef + rig) shr 1
+            if (trainTail[mid].r >= r) {
+                rig = mid
+            } else {
+                lef = mid
+            }
+        }
+        val ll = rig
+        lef = lefTail[t]
+        rig = rigTail[t] + 1
+        while (lef + 1 < rig) {
+            val mid = (lef + rig) shr 1
+            if (trainTail[mid].r <= r) {
+                lef = mid
+            } else {
+                rig = mid
+            }
+        }
+        val rr = lef
+        val tmp = randMax(entityNum - (rr - ll + 1))
+        if (tmp < trainTail[ll].h) {
+            return tmp
+        }
+        if (tmp > trainTail[rr].h - rr + ll - 1) {
+            return tmp + rr - ll + 1
+        }
+        lef = ll
+        rig = rr + 1
+        while (lef + 1 < rig) {
+            val mid = (lef + rig) shr 1
+            if (trainTail[mid].h - mid + ll - 1 < tmp) {
+                lef = mid
+            } else {
+                rig = mid
+            }
+        }
+        return tmp + lef - ll + 1
     }
 
     private fun trainKb(

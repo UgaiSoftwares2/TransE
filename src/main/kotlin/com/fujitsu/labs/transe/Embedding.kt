@@ -12,7 +12,6 @@ import smile.neighbor.Neighbor
 import java.io.FileInputStream
 import java.io.InputStream
 import java.util.Properties
-import java.util.SplittableRandom
 import java.util.concurrent.ThreadLocalRandom
 
 abstract class Embedding {
@@ -26,6 +25,7 @@ abstract class Embedding {
     protected val method: Int
     protected val rate: Double
     protected val margin: Double
+    protected val threads: Int
 
     /**
      *  学習がヘッドのエンティティの数/nbatches 回動くので, エンティティの数が少ない場合は nbatches も小さくする
@@ -48,7 +48,6 @@ abstract class Embedding {
     protected val fbL: MutableList<Int> = mutableListOf()
     protected val fbR: MutableList<Int> = mutableListOf()
 
-    private val srandom = SplittableRandom(System.currentTimeMillis())
     var entities: List<String>? = null
     var relations: List<String>? = null
 
@@ -123,6 +122,7 @@ abstract class Embedding {
         l1Flag = property.getProperty("l1Flag").toBoolean()
         nbatches = property.getProperty("nbatches").toInt()
         nepoch = property.getProperty("nepoch").toInt()
+        threads = property.getProperty("threads")?.toInt() ?: Runtime.getRuntime().availableProcessors()
     }
 
     abstract fun run()
@@ -297,7 +297,7 @@ abstract class Embedding {
         }
     }
 
-    protected fun randMax(x: Int): Int = srandom.nextInt(x)
+    protected fun randMax(x: Int): Int = ThreadLocalRandom.current().nextInt(x)
 
     protected fun add(
         e1: Int,
