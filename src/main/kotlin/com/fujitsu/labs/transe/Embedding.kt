@@ -14,9 +14,9 @@ import java.util.SplittableRandom
 import java.util.concurrent.ThreadLocalRandom
 
 abstract class Embedding {
-
     protected val property = Properties()
     protected val l1Flag: Boolean
+
     /**
      * Dimension
      */
@@ -80,9 +80,20 @@ abstract class Embedding {
     }
 
     abstract fun run()
-    abstract fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): Embedding
 
-    fun predict(head: String, relation: String, tail: String, location: String, score: Double): Map<String, Double> {
+    abstract fun prepare(
+        entities: List<String>,
+        relations: List<String>,
+        triples: List<Triple<String, String, String>>,
+    ): Embedding
+
+    fun predict(
+        head: String,
+        relation: String,
+        tail: String,
+        location: String,
+        score: Double,
+    ): Map<String, Double> {
         if (location.equals("tail")) {
             return predictTail(head, relation, score)
         } else if (location.equals("relation")) {
@@ -97,7 +108,10 @@ abstract class Embedding {
     /**
      * ヘッドとテールからリレーションを予測するメソッド.
      */
-    private fun predictRelation0(head: String, tail: String): Map<String, Double> {
+    private fun predictRelation0(
+        head: String,
+        tail: String,
+    ): Map<String, Double> {
         val entityMap = getEntityNdMap()
         val relationMap = getRelationNdMap()
         val vecA = entityMap[head]
@@ -110,13 +124,20 @@ abstract class Embedding {
                 map[it.key] = Transforms.cosineSim(vecC, relationMap[it.key]!!)
             }
         }
-        return map.toList().sortedBy { (_, value) -> value }.reversed().toMap()
+        return map
+            .toList()
+            .sortedBy { (_, value) -> value }
+            .reversed()
+            .toMap()
     }
 
     /**
      * リレーションとテールからヘッドを予測するメソッド.
      */
-    private fun predictHead0(relation: String, tail: String): Map<String, Double> {
+    private fun predictHead0(
+        relation: String,
+        tail: String,
+    ): Map<String, Double> {
         val entityMap = getEntityNdMap()
         val relationMap = getRelationNdMap()
         val vecA = relationMap[relation]
@@ -129,13 +150,20 @@ abstract class Embedding {
                 map[it.key] = Transforms.cosineSim(vecC, entityMap[it.key]!!)
             }
         }
-        return map.toList().sortedBy { (_, value) -> value }.reversed().toMap()
+        return map
+            .toList()
+            .sortedBy { (_, value) -> value }
+            .reversed()
+            .toMap()
     }
 
     /**
      * ヘッドとリレーションからテールを予測するメソッド.
      */
-    fun predictTail0(head: String, relation: String): Map<String, Double> {
+    fun predictTail0(
+        head: String,
+        relation: String,
+    ): Map<String, Double> {
         val entityMap = getEntityNdMap()
         val relationMap = getRelationNdMap()
         val vecA = entityMap[head]
@@ -148,14 +176,22 @@ abstract class Embedding {
                 map[it.key] = Transforms.cosineSim(vecC, entityMap[it.key]!!)
             }
         }
-        return map.toList().sortedBy { (_, value) -> value }.reversed().toMap()
+        return map
+            .toList()
+            .sortedBy { (_, value) -> value }
+            .reversed()
+            .toMap()
     }
 
     /**
      * ヘッドとリレーションからテールを予測するメソッド.
      * @param minScore コサイン類似度がminScoreより大きい場合に出力
      */
-    fun predictTail(head: String, relation: String, minScore: Double): Map<String, Double> {
+    fun predictTail(
+        head: String,
+        relation: String,
+        minScore: Double,
+    ): Map<String, Double> {
         val r: MutableMap<String, Double> = mutableMapOf()
         val tails = predictTail0(head, relation)
         tails.forEach {
@@ -172,7 +208,11 @@ abstract class Embedding {
      * ヘッドとテールからリレーションを予測するメソッド.
      * @param minScore コサイン類似度がminScoreより大きい場合に出力
      */
-    private fun predictRelation(head: String, tail: String, minScore: Double): Map<String, Double> {
+    private fun predictRelation(
+        head: String,
+        tail: String,
+        minScore: Double,
+    ): Map<String, Double> {
         val r: MutableMap<String, Double> = mutableMapOf()
         val heads = predictRelation0(head, tail)
         heads.forEach {
@@ -189,7 +229,11 @@ abstract class Embedding {
      * ヘッドとリレーションからテールを予測するメソッド.
      * @param minScore コサイン類似度がminScoreより大きい場合に出力
      */
-    private fun predictHead(relation: String, tail: String, minScore: Double): Map<String, Double> {
+    private fun predictHead(
+        relation: String,
+        tail: String,
+        minScore: Double,
+    ): Map<String, Double> {
         val r: MutableMap<String, Double> = mutableMapOf()
         val heads = predictHead0(relation, tail)
         heads.forEach {
@@ -202,13 +246,23 @@ abstract class Embedding {
         return r
     }
 
-    protected fun rand(min: Double, max: Double): Double = min + (max - min) * ThreadLocalRandom.current().nextDouble()
+    protected fun rand(
+        min: Double,
+        max: Double,
+    ): Double = min + (max - min) * ThreadLocalRandom.current().nextDouble()
 
-    protected fun normal(x: Double, miu: Double, sigma: Double): Double {
-        return 1.0 / Math.sqrt(2.0 * Math.PI) / sigma * Math.exp(-1.0 * (x - miu) * (x - miu) / (2.0 * sigma * sigma))
-    }
+    protected fun normal(
+        x: Double,
+        miu: Double,
+        sigma: Double,
+    ): Double = 1.0 / Math.sqrt(2.0 * Math.PI) / sigma * Math.exp(-1.0 * (x - miu) * (x - miu) / (2.0 * sigma * sigma))
 
-    protected fun randn(miu: Double, sigma: Double, min: Double, max: Double): Double {
+    protected fun randn(
+        miu: Double,
+        sigma: Double,
+        min: Double,
+        max: Double,
+    ): Double {
         var x: Double
         var y: Double
         var dScope: Double
@@ -230,14 +284,20 @@ abstract class Embedding {
 
     protected fun norm(a: DoubleArray) {
         val x = vecLen(a)
-        if (x > 1)
-            for (ii in a.indices)
+        if (x > 1) {
+            for (ii in a.indices) {
                 a[ii] /= x
+            }
+        }
     }
 
     protected fun randMax(x: Int): Int = (srandom.nextDouble() * x).toInt()
 
-    protected fun add(e1: Int, e2: Int, r: Int) {
+    protected fun add(
+        e1: Int,
+        e2: Int,
+        r: Int,
+    ) {
         fbH.add(e1)
         fbR.add(r)
         fbL.add(e2)
@@ -260,20 +320,50 @@ abstract class Embedding {
     fun loadVectors(fileName: String) {
         val oos = ObjectInputStream(FileInputStream(fileName))
         var x = oos.readObject()
-        when (x) {
-            is Array<*> -> entityVec = x as Array<DoubleArray>
+        if (x is Array<*>) {
+            val tmp = x.mapNotNull { it as? DoubleArray }.toTypedArray()
+            if (tmp.size == x.size) {
+                entityVec = tmp
+            }
         }
         x = oos.readObject()
-        when (x) {
-            is Array<*> -> relationVec = x as Array<DoubleArray>
+        if (x is Array<*>) {
+            val tmp = x.mapNotNull { it as? DoubleArray }.toTypedArray()
+            if (tmp.size == x.size) {
+                relationVec = tmp
+            }
         }
         x = oos.readObject()
-        when (x) {
-            is MutableMap<*, *> -> id2entity = x as MutableMap<Int, String>
+        if (x is Map<*, *>) {
+            val tmp = mutableMapOf<Int, String>()
+            var valid = true
+            for ((k, v) in x) {
+                if (k is Int && v is String) {
+                    tmp[k] = v
+                } else {
+                    valid = false
+                    break
+                }
+            }
+            if (valid) {
+                id2entity = tmp
+            }
         }
         x = oos.readObject()
-        when (x) {
-            is MutableMap<*, *> -> id2relation = x as MutableMap<Int, String>
+        if (x is Map<*, *>) {
+            val tmp = mutableMapOf<Int, String>()
+            var valid = true
+            for ((k, v) in x) {
+                if (k is Int && v is String) {
+                    tmp[k] = v
+                } else {
+                    valid = false
+                    break
+                }
+            }
+            if (valid) {
+                id2relation = tmp
+            }
         }
         oos.close()
     }

@@ -6,7 +6,6 @@ import org.apache.jena.query.ResultSetFormatter
 import org.junit.Assert.assertEquals
 
 class TransETest {
-
     @org.junit.Test
     fun he2() {
         val transE = TransE()

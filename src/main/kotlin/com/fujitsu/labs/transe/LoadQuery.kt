@@ -1,7 +1,7 @@
 package com.fujitsu.labs.transe
 
 import com.opencsv.CSVReader
-import mu.KotlinLogging
+import io.github.oshai.kotlinlogging.KotlinLogging
 import java.io.BufferedReader
 import java.io.FileReader
 
@@ -23,14 +23,14 @@ class LoadQuery {
         val fileReader: BufferedReader = BufferedReader(FileReader(fileName))
         val csvReader: CSVReader = CSVReader(fileReader)
 
-        logger.info("--- Read line by line ---")
+        logger.info { "--- Read line by line ---" }
         var record: Array<String>? = csvReader.readNext()
         while (record != null) {
             parseRecord(record)
             record = csvReader.readNext()
         }
         queryString = "PREFIX ex: <http://ex.com/>\nSELECT * WHERE {\n $queryString}"
-        logger.debug(queryString)
+        logger.debug { queryString }
         fileReader.close()
         csvReader.close()
     }
@@ -39,7 +39,7 @@ class LoadQuery {
         val head: String
         val relation: String
         val tail: String
-        logger.debug(record[0] + " | " + record[1] + " | " + record[2])
+        logger.debug { record[0] + " | " + record[1] + " | " + record[2] }
         if (isVar(record[0])) {
             val variable = parseVar(record[0])
             head = variable.first

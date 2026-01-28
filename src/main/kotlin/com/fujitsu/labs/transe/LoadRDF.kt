@@ -1,19 +1,25 @@
 package com.fujitsu.labs.transe
 
-import mu.KotlinLogging
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.apache.jena.rdf.model.Model
 import org.apache.jena.rdf.model.ModelFactory
 
-class LoadRDF(fileName: String, lang: String = "TURTLE") : RDFModel {
+class LoadRDF(
+    fileName: String,
+    lang: String = "TURTLE",
+) : RDFModel {
     private val logger = KotlinLogging.logger {}
+
     /**
      * リレーションのリストを得る.
      */
     override val relations: List<String>
+
     /**
      * エンティティのリストを得る.
      */
     override val entities: List<String>
+
     /**
      * 3つ組のリストを得る.
      */

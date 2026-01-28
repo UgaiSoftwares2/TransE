@@ -1,9 +1,9 @@
 package com.fujitsu.labs.transe
 
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import mu.KotlinLogging
 import org.apache.jena.rdf.model.Model
 import org.apache.jena.rdf.model.ModelFactory
 import kotlin.system.measureTimeMillis
@@ -11,7 +11,11 @@ import kotlin.system.measureTimeMillis
 /**
  * 予測結果で拡張したRDFモデル.
  */
-class ExtendedModel(transE: Embedding, val model0: Model, expList: MutableList<Exp>) {
+class ExtendedModel(
+    transE: Embedding,
+    val model0: Model,
+    expList: MutableList<Exp>,
+) {
     private val logger = KotlinLogging.logger {}
 
     /**
@@ -27,19 +31,20 @@ class ExtendedModel(transE: Embedding, val model0: Model, expList: MutableList<E
     init {
         model = ModelFactory.createDefaultModel().add(model0)
         predictMap = mutableMapOf()
-        logger.info("Start Predictions...")
-        val timeElapsed = measureTimeMillis {
-            runBlocking {
-                expList.forEach { exp ->
-                    launch(Dispatchers.Default) {
-                        logger.debug("Start(${exp.valName})")
-                        predictMap[exp.valName] = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
-                        logger.debug("End(${exp.valName})")
+        logger.info { "Start Predictions..." }
+        val timeElapsed =
+            measureTimeMillis {
+                runBlocking {
+                    expList.forEach { exp ->
+                        launch(Dispatchers.Default) {
+                            logger.debug { "Start(${exp.valName})" }
+                            predictMap[exp.valName] = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
+                            logger.debug { "End(${exp.valName})" }
+                        }
                     }
                 }
             }
-        }
-        logger.info("End Predictions.($timeElapsed)")
+        logger.info { "End Predictions.($timeElapsed)" }
         expList.forEach { exp ->
             if (exp.varLocation.equals("tail")) {
                 val head = fixURI(exp.head)
@@ -66,7 +71,5 @@ class ExtendedModel(transE: Embedding, val model0: Model, expList: MutableList<E
         }
     }
 
-    private fun fixURI(str: String): String {
-        return str
-    }
+    private fun fixURI(str: String): String = str
 }
