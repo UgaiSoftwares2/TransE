@@ -1,6 +1,5 @@
 package com.fujitsu.labs.transe
 
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -33,7 +32,7 @@ class ExtendedModel(
         predictMap = mutableMapOf()
         runBlocking {
             expList.forEach { exp ->
-                launch(Dispatchers.Default) {
+                launch(transE.predictionDispatcher) {
                     logger.warn { "Start(${exp.valName})" }
                     val predict = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
                     synchronized(predictMap) {

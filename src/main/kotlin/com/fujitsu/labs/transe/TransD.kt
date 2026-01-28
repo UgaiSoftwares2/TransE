@@ -66,7 +66,7 @@ class TransD : Embedding {
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
             entityVec.forEachIndexed { index, value ->
-                launch(Dispatchers.Default) {
+                launch(predictionDispatcher) {
                     val tmp1 = DoubleArray(m)
                     var ee1 = 0.0
                     val headVecIndex = value
@@ -118,7 +118,7 @@ class TransD : Embedding {
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
             relationVec.forEachIndexed { index, value ->
-                launch(Dispatchers.Default) {
+                launch(predictionDispatcher) {
                     val relVec = value
                     val relTransVec = relationTransVec[index]
                     var tmp1 = DoubleArray(m)
@@ -173,7 +173,7 @@ class TransD : Embedding {
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
             entityVec.forEachIndexed { index, value ->
-                launch(Dispatchers.Default) {
+                launch(predictionDispatcher) {
                     val tmp1 = DoubleArray(m)
                     var ee1 = 0.0
                     val headVecIndex = value

@@ -1,5 +1,6 @@
 package com.fujitsu.labs.transe
 
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -32,6 +33,7 @@ abstract class Embedding {
      */
     protected val nbatches: Int
     protected val nepoch: Int
+    val predictionDispatcher: CoroutineDispatcher
     var id2entity: MutableMap<Int, String> = mutableMapOf()
     var id2relation: MutableMap<Int, String> = mutableMapOf()
     var relationVec: Array<DoubleArray> = arrayOf()
@@ -123,6 +125,7 @@ abstract class Embedding {
         nbatches = property.getProperty("nbatches").toInt()
         nepoch = property.getProperty("nepoch").toInt()
         threads = property.getProperty("threads")?.toInt() ?: Runtime.getRuntime().availableProcessors()
+        predictionDispatcher = Dispatchers.Default.limitedParallelism(threads.coerceAtLeast(1))
     }
 
     abstract fun run()
@@ -196,7 +199,7 @@ abstract class Embedding {
         val vecC = entityVec[entity2id[node]!!]
         runBlocking {
             entityVec.forEachIndexed { index, value ->
-                launch(Dispatchers.Default) {
+                launch(predictionDispatcher) {
                     val predict = euc.d(vecC, value)
                     if (predict > score) {
                         synchronized(map) {

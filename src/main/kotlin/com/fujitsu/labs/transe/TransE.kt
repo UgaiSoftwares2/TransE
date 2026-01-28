@@ -53,7 +53,7 @@ class TransE : Embedding {
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
             relationVec.forEachIndexed { index, value ->
-                launch(Dispatchers.Default) {
+                launch(predictionDispatcher) {
                     val eucVal = l1Distance(vecCC, value)
                     synchronized(map) {
                         map[id2relation[index]!!] = eucVal
@@ -82,7 +82,7 @@ class TransE : Embedding {
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
             entityVec.forEachIndexed { index, value ->
-                launch(Dispatchers.Default) {
+                launch(predictionDispatcher) {
                     val eucVal = l1Distance(vecCC, value)
                     synchronized(map) {
                         map[id2entity[index]!!] = eucVal
@@ -121,7 +121,7 @@ class TransE : Embedding {
         val ret: MutableList<Triple<String, String, String>> = mutableListOf()
         runBlocking {
             entityVec.forEachIndexed { indexH, vecH ->
-                launch(Dispatchers.Default) {
+                launch(predictionDispatcher) {
                     relationVec.forEachIndexed { indexR, vecR ->
                         entityVec.forEachIndexed { indexT, vecT ->
                             val distance = l1Distance(vecT, arrayAdd(vecH, vecR))
@@ -154,7 +154,7 @@ class TransE : Embedding {
         runBlocking {
             logger.info { "${entityVec.size}" }
             entityVec.forEachIndexed { index, value ->
-                launch(Dispatchers.Default) {
+                launch(predictionDispatcher) {
                     val predict = l1Distance(vecC, value)
                     synchronized(map) {
                         map[id2entity[index]!!] = predict

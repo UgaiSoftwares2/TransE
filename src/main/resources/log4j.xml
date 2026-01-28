@@ -7,7 +7,7 @@
         </layout>
     </appender>
     <logger name="com">
-        <level value="debug" />
+        <level value="error" />
         <appender-ref ref="demo" />
     </logger>
     <logger name="org">
