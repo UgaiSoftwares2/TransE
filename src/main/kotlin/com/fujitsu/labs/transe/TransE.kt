@@ -8,11 +8,14 @@ package com.fujitsu.labs.transe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import mu.KotlinLogging
+import io.github.oshai.kotlinlogging.KotlinLogging
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.ObjectInputStream
 import java.io.ObjectOutputStream
+import java.util.SplittableRandom
+import java.util.concurrent.ThreadLocalRandom
+import java.util.concurrent.atomic.DoubleAdder
 import kotlin.system.measureTimeMillis
 
 /**
@@ -80,7 +83,7 @@ class TransE : Embedding {
         val vecR = relationVec[relation2id[relation]!!]
         val vecT = entityVec[entity2id[tail]!!]
         val distance = euc.d(vecT, arrayAdd(vecH, vecR))
-        logger.debug("Distance: $distance")
+        logger.debug { "Distance: $distance" }
         return (distance < score)
     }
 
@@ -96,7 +99,7 @@ class TransE : Embedding {
                         entityVec.forEachIndexed { indexT, vecT ->
                             val distance = euc.d(vecT, arrayAdd(vecH, vecR))
                             if (distance < score) {
-                                logger.debug("Distance: $distance")
+                                logger.debug { "Distance: $distance" }
                                 synchronized(ret) {
                                     ret.add(Triple(id2entity[indexH]!!, id2relation[indexR]!!, id2entity[indexT]!!))
                                 }
@@ -185,13 +188,13 @@ class TransE : Embedding {
                 }
             }
         }
-        logger.info("relationNum=$relationNum")
-        logger.info("entityNum=$entityNum")
+        logger.info { "relationNum=$relationNum" }
+        logger.info { "entityNum=$entityNum" }
         return this
     }
 
     override fun run() {
-        logger.info("Start Initializing")
+        logger.info { "Start Initializing" }
         val timeElapsed = measureTimeMillis {
             relationVec = Array(relationNum) { DoubleArray(n) }
             entityVec = Array(entityNum) { DoubleArray(n) }
@@ -219,45 +222,87 @@ class TransE : Embedding {
                 }
             }
         }
-        logger.info("End Initializing (${timeElapsed}ms)")
+        logger.info { "End Initializing (${timeElapsed}ms)" }
         bfgs()
     }
 
     private fun bfgs() {
-        logger.info("Start BFGS")
-        res = 0.0
+        logger.info { "Start BFGS" }
         val batchsize = fbH.size / nbatches
-        logger.info("batchsize: $batchsize")
+        logger.info { "batchsize: $batchsize" }
+        val entityLocks = Array(entityNum) { Any() }
+        val relationLocks = Array(relationNum) { Any() }
+        val workers = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
+        val fbHArr = fbH.toIntArray()
+        val fbLArr = fbL.toIntArray()
+        val fbRArr = fbR.toIntArray()
         for (epoch in 0 until nepoch) {
-            res = 0.0
+            val resAdder = DoubleAdder()
             for (batch in 0 until nbatches) {
                 relationTmp = relationVec.clone()
                 entityTmp = entityVec.clone()
-                for (k in 0 until batchsize) {
-                    var i = randMax(fbH.size)
-                    var j = randMax(entityNum)
-                    var pr = 500.0
-                    if (method != 0)
-                        pr = 1000.0 * rightNum[fbR[i]]!! / (rightNum[fbR[i]]!! + leftNum[fbR[i]]!!)
-                    if (randMax(1000) < pr) {
-                        while (ok.contains(Triple(fbH[i], fbR[i], j))) {
-                            j = randMax(entityNum)
+                val batchWorkers = kotlin.math.min(workers, batchsize.coerceAtLeast(1))
+                val chunkSize = (batchsize + batchWorkers - 1) / batchWorkers
+                runBlocking {
+                    repeat(batchWorkers) { worker ->
+                        launch(Dispatchers.Default) {
+                            val localRand = SplittableRandom(ThreadLocalRandom.current().nextLong())
+                            val start = worker * chunkSize
+                            val end = kotlin.math.min(batchsize, start + chunkSize)
+                            var localRes = 0.0
+                            repeat(end - start) {
+                                val i = localRand.nextInt(fbHArr.size)
+                                var j = localRand.nextInt(entityNum)
+                                var pr = 500.0
+                                if (method != 0) {
+                                    pr = 1000.0 * rightNum[fbRArr[i]]!! / (rightNum[fbRArr[i]]!! + leftNum[fbRArr[i]]!!)
+                                }
+                                val rel = fbRArr[i]
+                                if (localRand.nextInt(1000) < pr) {
+                                    while (ok.contains(Triple(fbHArr[i], fbRArr[i], j))) {
+                                        j = localRand.nextInt(entityNum)
+                                    }
+                                    val e1A = fbHArr[i]
+                                    val e2A = fbLArr[i]
+                                    val e1B = fbHArr[i]
+                                    val e2B = j
+                                    localRes += withLocks(entityLocks, relationLocks, intArrayOf(e1A, e2A, e1B, e2B), rel) {
+                                        val delta = trainKb(e1A, e2A, rel, e1B, e2B, rel)
+                                        norm(relationTmp[rel])
+                                        norm(entityTmp[e1A])
+                                        norm(entityTmp[e2A])
+                                        norm(entityTmp[e2B])
+                                        delta
+                                    }
+                                } else {
+                                    while (ok.contains(Triple(j, fbRArr[i], fbLArr[i]))) {
+                                        j = localRand.nextInt(entityNum)
+                                    }
+                                    val e1A = fbHArr[i]
+                                    val e2A = fbLArr[i]
+                                    val e1B = j
+                                    val e2B = fbLArr[i]
+                                    localRes += withLocks(entityLocks, relationLocks, intArrayOf(e1A, e2A, e1B, e2B), rel) {
+                                        val delta = trainKb(e1A, e2A, rel, e1B, e2B, rel)
+                                        norm(relationTmp[rel])
+                                        norm(entityTmp[e1A])
+                                        norm(entityTmp[e2A])
+                                        norm(entityTmp[e1B])
+                                        delta
+                                    }
+                                }
+                            }
+                            if (localRes != 0.0) {
+                                resAdder.add(localRes)
+                            }
                         }
-                        trainKb(fbH[i], fbL[i], fbR[i], fbH[i], j, fbR[i])
-                    } else {
-                        while (ok.contains(Triple(j, fbR[i], fbL[i])))
-                            j = randMax(entityNum)
-                        trainKb(fbH[i], fbL[i], fbR[i], j, fbL[i], fbR[i])
                     }
-                    norm(relationTmp[fbR[i]])
-                    norm(entityTmp[fbH[i]])
-                    norm(entityTmp[fbL[i]])
-                    norm(entityTmp[j])
                 }
                 relationVec = relationTmp.clone()
                 entityVec = entityTmp.clone()
             }
-            logger.info("epoch:$epoch $res")
+            res = resAdder.sum()
+            logger.info { "epoch:$epoch $res" }
         }
     }
 
@@ -312,13 +357,36 @@ class TransE : Embedding {
         }
     }
 
-    private fun trainKb(e1A: Int, e2A: Int, relA: Int, e1B: Int, e2B: Int, relB: Int) {
+    private fun trainKb(e1A: Int, e2A: Int, relA: Int, e1B: Int, e2B: Int, relB: Int): Double {
         val sum1 = calcSum(e1A, e2A, relA)
         val sum2 = calcSum(e1B, e2B, relB)
         if (sum1 + margin > sum2) {
-            res += margin + sum1 - sum2
             gradient(e1A, e2A, relA, e1B, e2B, relB)
+            return margin + sum1 - sum2
         }
+        return 0.0
+    }
+
+    private fun <T> withLocks(
+        entityLocks: Array<Any>,
+        relationLocks: Array<Any>,
+        entityIds: IntArray,
+        relationId: Int,
+        action: () -> T
+    ): T {
+        val uniqueEntities = entityIds.distinct().sorted()
+        fun lockEntityAt(index: Int): T {
+            return if (index >= uniqueEntities.size) {
+                synchronized(relationLocks[relationId]) {
+                    action()
+                }
+            } else {
+                synchronized(entityLocks[uniqueEntities[index]]) {
+                    lockEntityAt(index + 1)
+                }
+            }
+        }
+        return lockEntityAt(0)
     }
 
     /**

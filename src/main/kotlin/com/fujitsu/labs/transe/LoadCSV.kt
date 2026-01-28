@@ -2,7 +2,7 @@ package com.fujitsu.labs.transe
 
 import com.opencsv.CSVParserBuilder
 import com.opencsv.CSVReaderBuilder
-import mu.KotlinLogging
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.apache.jena.rdf.model.Model
 import org.apache.jena.rdf.model.ModelFactory
 import java.io.BufferedReader
@@ -27,7 +27,7 @@ class LoadCSV(private val fileName: String, private val separator: Char = ',') :
 
     init {
 
-        logger.info("--- Read line by line ---")
+        logger.info { "--- Read line by line ---" }
         val entityList: MutableList<String> = mutableListOf()
         val relationList: MutableList<String> = mutableListOf()
         val tripleList: MutableList<Triple<String, String, String>> = mutableListOf()
@@ -42,21 +42,22 @@ class LoadCSV(private val fileName: String, private val separator: Char = ',') :
             .build()
 
         var record: Array<String>? = csvReader.readNext()
-        while (record != null) {
-            logger.debug(record[0] + " | " + record[1] + " | " + record[2])
-            entityList.add(record[0])
-            entityList.add(record[2])
-            relationList.add(record[1])
-            tripleList.add(Triple(record[0], record[2], record[1]))
-            var head = record[0]
+        while (true) {
+            val current = record ?: break
+            logger.debug { current[0] + " | " + current[1] + " | " + current[2] }
+            entityList.add(current[0])
+            entityList.add(current[2])
+            relationList.add(current[1])
+            tripleList.add(Triple(current[0], current[2], current[1]))
+            var head = current[0]
             if (!head.startsWith("http")) {
                 head = "http://ex.com/" + head
             }
-            var relation = record[1]
+            var relation = current[1]
             if (!relation.startsWith("http")) {
                 relation = "http://ex.com/" + relation
             }
-            var tail = record[2]
+            var tail = current[2]
             if (!tail.startsWith("http")) {
                 tail = "http://ex.com/" + tail
             }

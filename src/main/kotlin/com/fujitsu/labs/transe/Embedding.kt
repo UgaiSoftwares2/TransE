@@ -3,7 +3,8 @@ package com.fujitsu.labs.transe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import mu.KotlinLogging
+import io.github.oshai.kotlinlogging.KotlinLogging
+import smile.clustering.CentroidClustering
 import smile.clustering.KMeans
 import smile.math.distance.EuclideanDistance
 import smile.neighbor.KDTree
@@ -67,12 +68,12 @@ abstract class Embedding {
         return relationTree0!!
     }
 
-    fun getCluster(n: Int = 5): KMeans {
-        return KMeans.fit(entityVec, n)
+    fun getCluster(n: Int = 5): CentroidClustering<DoubleArray, DoubleArray> {
+        return KMeans.fit(entityVec, n, 100)
     }
 
     fun getNearestNeighbour(predictVec: DoubleArray, topn: Int = 5): Array<Neighbor<DoubleArray, String>> {
-        return getEntityTree().knn(predictVec, topn).reversedArray()
+        return getEntityTree().search(predictVec, topn).reversedArray()
     }
 
     private var entityTree0: KDTree<String>? = null
@@ -112,7 +113,7 @@ abstract class Embedding {
     private constructor(stream: InputStream) {
         val property = Properties()
         property.load(stream)
-        logger.debug(property.toString())
+        logger.debug { property.toString() }
         rate = property.getProperty("rate").toDouble()
         method = property.getProperty("method").toInt()
         margin = property.getProperty("margin").toDouble()

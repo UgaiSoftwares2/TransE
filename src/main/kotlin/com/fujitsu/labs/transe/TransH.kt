@@ -3,7 +3,7 @@ package com.fujitsu.labs.transe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import mu.KotlinLogging
+import io.github.oshai.kotlinlogging.KotlinLogging
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.ObjectInputStream
@@ -250,8 +250,8 @@ class TransH : Embedding {
                 }
             }
         }
-        logger.info("relationNum=$relationNum")
-        logger.info("entityNum=$entityNum")
+        logger.info { "relationNum=$relationNum" }
+        logger.info { "entityNum=$entityNum" }
         return this
     }
 
@@ -308,7 +308,7 @@ class TransH : Embedding {
     private fun bfgs() {
         res = 0.0
         val batchSize = fbH.size / nbatches
-        logger.info("batchsize : $batchSize")
+        logger.info { "batchsize : $batchSize" }
         relationTmp = relationVec.clone()
         entityTmp = entityVec.clone()
         aTmp = a.clone()
@@ -342,7 +342,7 @@ class TransH : Embedding {
                 entityVec = entityTmp.clone()
                 a = aTmp.clone()
             }
-            logger.info("epoch:$epoch $res")
+            logger.info { "epoch:$epoch $res" }
         }
     }
 

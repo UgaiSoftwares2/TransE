@@ -3,7 +3,7 @@ package com.fujitsu.labs.transe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import mu.KotlinLogging
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.apache.jena.rdf.model.Model
 import org.apache.jena.rdf.model.ModelFactory
 
@@ -24,22 +24,22 @@ class ExtendedModel(private val transE: Embedding, private val model0: Model, pr
     val predictMap: Map<String, Map<String, Double>>
 
     init {
-        logger.debug("Start Predictions...")
+        logger.debug { "Start Predictions..." }
         model = ModelFactory.createDefaultModel().add(model0)
         predictMap = mutableMapOf()
         runBlocking {
             expList.forEach { exp ->
                 launch(Dispatchers.Default) {
-                    logger.warn("Start(${exp.valName})")
+                    logger.warn { "Start(${exp.valName})" }
                     val predict = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
                     synchronized(predictMap) {
                         predictMap[exp.valName] = predict
                     }
-                    logger.warn("End(${exp.valName})")
+                    logger.warn { "End(${exp.valName})" }
                 }
             }
         }
-        logger.debug("End Predictions...")
+        logger.debug { "End Predictions..." }
         expList.forEach { exp ->
             if (exp.varLocation.equals("tail")) {
                 val head = fixURI(exp.head)

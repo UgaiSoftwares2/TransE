@@ -2,7 +2,7 @@ package com.fujitsu.labs.transe
 
 import com.opencsv.CSVParserBuilder
 import com.opencsv.CSVReaderBuilder
-import mu.KotlinLogging
+import io.github.oshai.kotlinlogging.KotlinLogging
 import java.io.BufferedReader
 import java.io.FileReader
 
@@ -18,7 +18,7 @@ class ReadVector(private val entityVector: String, private val relationVector: S
 
     init {
 
-        logger.info("--- Read line by line ---")
+        logger.info { "--- Read line by line ---" }
 
         val parser = CSVParserBuilder()
             .withSeparator(separator)
@@ -30,11 +30,12 @@ class ReadVector(private val entityVector: String, private val relationVector: S
             .build()
 
         var record: Array<String>? = csvReader.readNext()
-        while (record != null) {
-            logger.debug(record[0] + " | " + record[1] + " | " + record[2])
-            val vec0 = DoubleArray(record.size - 1)
-            for (i in 1 until record.size) {
-                vec0[i - 1] = record[i].toDouble()
+        while (true) {
+            val current = record ?: break
+            logger.debug { current[0] + " | " + current[1] + " | " + current[2] }
+            val vec0 = DoubleArray(current.size - 1)
+            for (i in 1 until current.size) {
+                vec0[i - 1] = current[i].toDouble()
             }
             record = csvReader.readNext()
         }
@@ -47,11 +48,12 @@ class ReadVector(private val entityVector: String, private val relationVector: S
             .withCSVParser(parser)
             .build()
         record = csvReader.readNext()
-        while (record != null) {
-            logger.debug(record[0] + " | " + record[1] + " | " + record[2])
-            val vec0 = DoubleArray(record.size - 1)
-            for (i in 1 until record.size) {
-                vec0[i - 1] = record[i].toDouble()
+        while (true) {
+            val current = record ?: break
+            logger.debug { current[0] + " | " + current[1] + " | " + current[2] }
+            val vec0 = DoubleArray(current.size - 1)
+            for (i in 1 until current.size) {
+                vec0[i - 1] = current[i].toDouble()
             }
             record = csvReader.readNext()
         }
