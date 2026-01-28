@@ -52,7 +52,7 @@ plugins {
 }
 
 application {
-    mainClass.set("com.fujitsu.labs.test1.Hello")
+    mainClass.set("com.fujitsu.labs.transe.example.Example1Kt")
 }
 
 tasks {
