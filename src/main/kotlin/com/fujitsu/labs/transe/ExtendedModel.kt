@@ -10,7 +10,11 @@ import org.apache.jena.rdf.model.ModelFactory
 /**
  * 予測結果で拡張したRDFモデル.
  */
-class ExtendedModel(private val transE: Embedding, private val model0: Model, private val expList: MutableList<Exp>) {
+class ExtendedModel(
+    private val transE: Embedding,
+    private val model0: Model,
+    private val expList: MutableList<Exp>,
+) {
     private val logger = KotlinLogging.logger {}
 
     /**
@@ -66,7 +70,5 @@ class ExtendedModel(private val transE: Embedding, private val model0: Model, pr
         }
     }
 
-    private fun fixURI(str: String): String {
-        return str
-    }
+    private fun fixURI(str: String): String = str
 }

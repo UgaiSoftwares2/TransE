@@ -2,9 +2,9 @@ package com.fujitsu.labs.transe
 
 import com.opencsv.CSVParserBuilder
 import com.opencsv.CSVReaderBuilder
+import mu.KotlinLogging
 import java.io.BufferedReader
 import java.io.FileReader
-import mu.KotlinLogging
 
 /**
  * CSVからグラフデータを読み込む.
@@ -13,19 +13,25 @@ import mu.KotlinLogging
  * CSVのファイル名を入力として、予測モジュールの入力を作成する
  * @param fileName ファイル名.
  */
-class ReadVector(private val entityVector: String, private val relationVector: String, private val separator: Char = ',') {
+class ReadVector(
+    private val entityVector: String,
+    private val relationVector: String,
+    private val separator: Char = ',',
+) {
     private val logger = KotlinLogging.logger {}
 
     init {
 
         logger.info("--- Read line by line ---")
 
-        val parser = CSVParserBuilder()
+        val parser =
+            CSVParserBuilder()
                 .withSeparator(separator)
                 .withIgnoreQuotations(true)
                 .build()
         var fileReader = BufferedReader(FileReader(entityVector))
-        var csvReader = CSVReaderBuilder(fileReader)
+        var csvReader =
+            CSVReaderBuilder(fileReader)
                 .withCSVParser(parser)
                 .build()
 
@@ -43,7 +49,8 @@ class ReadVector(private val entityVector: String, private val relationVector: S
         csvReader.close()
 
         fileReader = BufferedReader(FileReader(relationVector))
-        csvReader = CSVReaderBuilder(fileReader)
+        csvReader =
+            CSVReaderBuilder(fileReader)
                 .withCSVParser(parser)
                 .build()
         record = csvReader.readNext()

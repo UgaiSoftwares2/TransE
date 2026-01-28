@@ -1,9 +1,9 @@
 package com.fujitsu.labs.transe
 
 import com.opencsv.CSVReader
+import mu.KotlinLogging
 import java.io.BufferedReader
 import java.io.FileReader
-import mu.KotlinLogging
 
 /**
  * CSVからQueryを読み込んで SPARQLの構文を生成する..
@@ -51,7 +51,11 @@ class LoadQuery {
         csvReader.close()
     }
 
-    private fun addTriple(first: String, second: String, third: String) {
+    private fun addTriple(
+        first: String,
+        second: String,
+        third: String,
+    ) {
         val head: String
         val relation: String
         val tail: String

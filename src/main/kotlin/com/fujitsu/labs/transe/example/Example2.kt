@@ -6,7 +6,6 @@ import com.fujitsu.labs.transe.LoadQuery
 import com.fujitsu.labs.transe.LoadRDF
 import com.fujitsu.labs.transe.ReadVector
 import com.fujitsu.labs.transe.TransE
-import kotlin.system.exitProcess
 import mu.KotlinLogging
 import org.apache.commons.cli.DefaultParser
 import org.apache.commons.cli.HelpFormatter
@@ -14,15 +13,17 @@ import org.apache.commons.cli.Options
 import org.apache.jena.query.QueryExecutionFactory
 import org.apache.jena.query.QueryFactory
 import org.apache.jena.query.ResultSetFormatter
+import kotlin.system.exitProcess
 
 private val logger = KotlinLogging.logger {}
 
 fun main(args: Array<String>) {
-    val options = Options().apply {
-        addOption("h", false, "display this help")
-        addOption("l", true, "load vectors from file")
-        addOption("r", true, "format of RDF (default: TURTLE) TURTLE, N-TRIPLES, N3, RDF/XML, CSV or TSV")
-    }
+    val options =
+        Options().apply {
+            addOption("h", false, "display this help")
+            addOption("l", true, "load vectors from file")
+            addOption("r", true, "format of RDF (default: TURTLE) TURTLE, N-TRIPLES, N3, RDF/XML, CSV or TSV")
+        }
     val cmd = DefaultParser().parse(options, args)
     if (cmd.hasOption("h")) {
         val formatter = HelpFormatter()
@@ -32,11 +33,11 @@ fun main(args: Array<String>) {
     val cmds = cmd.args
     logger.info("Start RDF Graph Loading... ${cmds[2]}")
     val csv =
-            if (cmd.hasOption("r")) {
-                LoadRDF(cmds[2], cmd.getOptionValue("r"))
-            } else {
-                LoadRDF(cmds[2])
-            }
+        if (cmd.hasOption("r")) {
+            LoadRDF(cmds[2], cmd.getOptionValue("r"))
+        } else {
+            LoadRDF(cmds[2])
+        }
     logger.info("End RDF Graph Loading...")
     val transE: Embedding = TransE()
     val readVector = ReadVector(cmds[0], cmds[1])

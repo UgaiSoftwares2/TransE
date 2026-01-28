@@ -6,17 +6,17 @@ import com.fujitsu.labs.transe.ExtendedModel
 import com.fujitsu.labs.transe.LoadQuery
 import com.fujitsu.labs.transe.LoadRDF
 import io.swagger.v3.oas.annotations.Operation
-import java.io.ByteArrayOutputStream
-import javax.inject.Singleton
-import javax.ws.rs.Consumes
-import javax.ws.rs.POST
-import javax.ws.rs.Path
-import javax.ws.rs.Produces
-import javax.ws.rs.core.MediaType
+import jakarta.inject.Singleton
+import jakarta.ws.rs.Consumes
+import jakarta.ws.rs.POST
+import jakarta.ws.rs.Path
+import jakarta.ws.rs.Produces
+import jakarta.ws.rs.core.MediaType
 import mu.KotlinLogging
 import org.apache.jena.query.QueryExecutionFactory
 import org.apache.jena.query.QueryFactory
 import org.apache.jena.query.ResultSetFormatter
+import java.io.ByteArrayOutputStream
 
 /**
  *
@@ -30,8 +30,10 @@ class QueryServer {
     val rdf: LoadRDF = Predictor.rdf
     val transE: Embedding = Predictor.transE
 
-    @Operation(summary = "Query API",
-            description = "SPARQL Like Query API")
+    @Operation(
+        summary = "Query API",
+        description = "SPARQL Like Query API",
+    )
     @Path("/query")
     @POST
     @Consumes(MediaType.APPLICATION_JSON)

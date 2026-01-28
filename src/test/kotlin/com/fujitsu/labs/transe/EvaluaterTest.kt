@@ -3,7 +3,6 @@ package com.fujitsu.labs.transe
 import org.junit.Assert
 
 class EvaluaterTest {
-
     val file = "SpeckledBand.ttl"
     val csv = LoadRDF(file, "TURTLE")
 
@@ -128,7 +127,7 @@ class EvaluaterTest {
         println(evaluater.evalTail(csv.triples, transE))
     }
 
-    //@org.junit.Test
+    // @org.junit.Test
     fun testTransDTail() {
         val transE = TransD(ClassLoader.getSystemResource("params0.properties").path)
         transE.prepare(csv.entities, csv.relations, csv.triples)

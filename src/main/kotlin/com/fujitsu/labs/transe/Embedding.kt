@@ -1,24 +1,21 @@
 package com.fujitsu.labs.transe
 
-import java.io.FileInputStream
-import java.io.FileOutputStream
-import java.io.InputStream
-import java.io.ObjectInputStream
-import java.io.ObjectOutputStream
-import java.util.Properties
-import java.util.SplittableRandom
-import java.util.concurrent.ThreadLocalRandom
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
+import smile.clustering.CentroidClustering
 import smile.clustering.KMeans
 import smile.math.distance.EuclideanDistance
 import smile.neighbor.KDTree
 import smile.neighbor.Neighbor
+import java.io.FileInputStream
+import java.io.InputStream
+import java.util.Properties
+import java.util.SplittableRandom
+import java.util.concurrent.ThreadLocalRandom
 
 abstract class Embedding {
-
     private val logger = KotlinLogging.logger {}
     protected val l1Flag: Boolean
 
@@ -67,15 +64,15 @@ abstract class Embedding {
         return relationTree0!!
     }
 
-    fun getCluster(n: Int = 5): KMeans {
-        return KMeans.fit(entityVec, n)
-    }
+    fun getCluster(n: Int = 5): CentroidClustering<DoubleArray, DoubleArray> = KMeans.fit(entityVec, n, 100)
 
-    fun getNearestNeighbour(predictVec: DoubleArray, topn: Int = 5): Array<Neighbor<DoubleArray, String>> {
-        return getEntityTree().knn(predictVec, topn).reversedArray()
-    }
+    fun getNearestNeighbour(
+        predictVec: DoubleArray,
+        topn: Int = 5,
+    ): Array<Neighbor<DoubleArray, String>> = getEntityTree().search(predictVec, topn).reversedArray()
 
     private var entityTree0: KDTree<String>? = null
+
     fun getEntityTree(): KDTree<String> {
         if (entityTree0 == null) {
             entityTree0 = KDTree(entityVec, entities?.toTypedArray())
@@ -83,7 +80,10 @@ abstract class Embedding {
         return entityTree0!!
     }
 
-    fun arrayAdd(d1: DoubleArray, d2: DoubleArray): DoubleArray {
+    fun arrayAdd(
+        d1: DoubleArray,
+        d2: DoubleArray,
+    ): DoubleArray {
         val ret = DoubleArray(d1.size)
         for (i in 0 until d1.size) {
             ret[i] = d1[i] + d2[i]
@@ -91,7 +91,10 @@ abstract class Embedding {
         return ret
     }
 
-    fun arraySub(d1: DoubleArray, d2: DoubleArray): DoubleArray {
+    fun arraySub(
+        d1: DoubleArray,
+        d2: DoubleArray,
+    ): DoubleArray {
         val ret = DoubleArray(d1.size)
         for (i in 0 until d1.size) {
             ret[i] = d1[i] - d2[i]
@@ -123,29 +126,54 @@ abstract class Embedding {
     }
 
     abstract fun run()
-    abstract fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): Embedding
+
+    abstract fun prepare(
+        entities: List<String>,
+        relations: List<String>,
+        triples: List<Triple<String, String, String>>,
+    ): Embedding
 
     /**
      * ヘッドとテールからリレーションを予測するメソッド.
      */
-    abstract fun predictRelation0(head: String, tail: String): Map<String, Double>
+    abstract fun predictRelation0(
+        head: String,
+        tail: String,
+    ): Map<String, Double>
 
     /**
      * リレーションとテールからヘッドを予測するメソッド.
      */
-    abstract fun predictHead0(relation: String, tail: String): Map<String, Double>
+    abstract fun predictHead0(
+        relation: String,
+        tail: String,
+    ): Map<String, Double>
 
     /**
      * ヘッドとリレーションからテールを予測するメソッド.
      */
-    abstract fun predictTail0(head: String, relation: String): Map<String, Double>
+    abstract fun predictTail0(
+        head: String,
+        relation: String,
+    ): Map<String, Double>
 
     /**
      *　3つ組がナレッジグラフに含まれていそうかどうか予測するメソッド.
      */
-    abstract fun classify(head: String, relation: String, tail: String, score: Double): Boolean
+    abstract fun classify(
+        head: String,
+        relation: String,
+        tail: String,
+        score: Double,
+    ): Boolean
 
-    fun predict(head: String, relation: String, tail: String, location: String, score: Double): Map<String, Double> {
+    fun predict(
+        head: String,
+        relation: String,
+        tail: String,
+        location: String,
+        score: Double,
+    ): Map<String, Double> {
         if (location.equals("tail")) {
             return predictTail(head, relation, score)
         } else if (location.equals("relation")) {
@@ -160,7 +188,10 @@ abstract class Embedding {
     /**
      * 類似エンティティの検索
      */
-    fun getNeighbours(node: String, score: Double): Map<String, Double> {
+    fun getNeighbours(
+        node: String,
+        score: Double,
+    ): Map<String, Double> {
         val map: MutableMap<String, Double> = mutableMapOf()
         val vecC = entityVec[entity2id[node]!!]
         runBlocking {
@@ -175,43 +206,69 @@ abstract class Embedding {
                 }
             }
         }
-        return map.toList().sortedBy { it.second }.associate { it.first to it.second }.toMap()
+        return map
+            .toList()
+            .sortedBy { it.second }
+            .associate { it.first to it.second }
+            .toMap()
     }
 
     /**
      * ヘッドとリレーションからテールを予測するメソッド.
      * @param score コサイン類似度がminScoreより大きい場合に出力
      */
-    open fun predictTail(head: String, relation: String, score: Double): Map<String, Double> =
-            predictTail0(head, relation).filter {
-                it.value < score
-            }
+    open fun predictTail(
+        head: String,
+        relation: String,
+        score: Double,
+    ): Map<String, Double> =
+        predictTail0(head, relation).filter {
+            it.value < score
+        }
 
     /**
      * ヘッドとテールからリレーションを予測するメソッド.
      * @param score コサイン類似度がminScoreより大きい場合に出力
      */
-    open fun predictRelation(head: String, tail: String, score: Double): Map<String, Double> =
-            predictRelation0(head, tail).filter {
-                it.value < score
-            }
+    open fun predictRelation(
+        head: String,
+        tail: String,
+        score: Double,
+    ): Map<String, Double> =
+        predictRelation0(head, tail).filter {
+            it.value < score
+        }
 
     /**
      * ヘッドとリレーションからテールを予測するメソッド.
      * @param score コサイン類似度がminScoreより大きい場合に出力
      */
-    open fun predictHead(relation: String, tail: String, score: Double): Map<String, Double> =
-            predictHead0(relation, tail).filter {
-                it.value < score
-            }
+    open fun predictHead(
+        relation: String,
+        tail: String,
+        score: Double,
+    ): Map<String, Double> =
+        predictHead0(relation, tail).filter {
+            it.value < score
+        }
 
-    protected fun rand(min: Double, max: Double): Double = min + (max - min) * ThreadLocalRandom.current().nextDouble()
+    protected fun rand(
+        min: Double,
+        max: Double,
+    ): Double = min + (max - min) * ThreadLocalRandom.current().nextDouble()
 
-    protected fun normal(x: Double, miu: Double, sigma: Double): Double {
-        return 1.0 / Math.sqrt(2.0 * Math.PI) / sigma * Math.exp(-1.0 * (x - miu) * (x - miu) / (2.0 * sigma * sigma))
-    }
+    protected fun normal(
+        x: Double,
+        miu: Double,
+        sigma: Double,
+    ): Double = 1.0 / Math.sqrt(2.0 * Math.PI) / sigma * Math.exp(-1.0 * (x - miu) * (x - miu) / (2.0 * sigma * sigma))
 
-    protected fun randn(miu: Double, sigma: Double, min: Double, max: Double): Double {
+    protected fun randn(
+        miu: Double,
+        sigma: Double,
+        min: Double,
+        max: Double,
+    ): Double {
         var x: Double
         var y: Double
         var dScope: Double
@@ -233,14 +290,20 @@ abstract class Embedding {
 
     protected open fun norm(a: DoubleArray) {
         val x = vecLen(a)
-        if (x > 1)
-            for (ii in a.indices)
+        if (x > 1) {
+            for (ii in a.indices) {
                 a[ii] /= x
+            }
+        }
     }
 
     protected fun randMax(x: Int): Int = srandom.nextInt(x)
 
-    protected fun add(e1: Int, e2: Int, r: Int) {
+    protected fun add(
+        e1: Int,
+        e2: Int,
+        r: Int,
+    ) {
         fbH.add(e1)
         fbR.add(r)
         fbL.add(e2)
@@ -257,5 +320,4 @@ abstract class Embedding {
      * 学習済みベクトルを読み込む.
      */
     abstract fun loadVectors(fileName: String)
-
 }

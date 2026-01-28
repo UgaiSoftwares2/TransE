@@ -9,13 +9,11 @@ import java.io.FileOutputStream
 import java.io.ObjectInputStream
 import java.io.ObjectOutputStream
 
-
 /**
  * TransRを用いた学習、予測を行うクラス.
  * @author ugai@fujitsu.com
  */
 class TransD : Embedding {
-
     private val logger = KotlinLogging.logger {}
 
     private val leftEntity: MutableMap<Int, MutableMap<Int, MutableList<Int>>> = mutableMapOf()
@@ -47,7 +45,10 @@ class TransD : Embedding {
     /**
      * ヘッドとリレーションからテールを予測するメソッド.
      */
-    override fun predictTail0(head: String, relation: String): Map<String, Double> {
+    override fun predictTail0(
+        head: String,
+        relation: String,
+    ): Map<String, Double> {
         val relationId = relation2id[relation]!!
         val relTransVec = relationTransVec[relationId]
         val tailVec = entityVec[entity2id[head]!!]
@@ -92,13 +93,20 @@ class TransD : Embedding {
         }
         map.remove(head)
         map.remove(relation)
-        return map.toList().sortedBy { it.second }.associate { it.first to it.second }.toMap()
+        return map
+            .toList()
+            .sortedBy { it.second }
+            .associate { it.first to it.second }
+            .toMap()
     }
 
     /**
      * ヘッドとテールからリレーションを予測するメソッド.
      */
-    override fun predictRelation0(head: String, tail: String): Map<String, Double> {
+    override fun predictRelation0(
+        head: String,
+        tail: String,
+    ): Map<String, Double> {
         val headVec = entityVec[entity2id[head]!!]
         val tailVec = entityVec[entity2id[tail]!!]
         val headTransVec = entityTransVec[entity2id[head]!!]
@@ -134,13 +142,20 @@ class TransD : Embedding {
                 }
             }
         }
-        return map.toList().sortedBy { it.second }.associate { it.first to it.second }.toMap()
+        return map
+            .toList()
+            .sortedBy { it.second }
+            .associate { it.first to it.second }
+            .toMap()
     }
 
     /**
      * リレーションとテールからヘッドを予測するメソッド.
      */
-    override fun predictHead0(relation: String, tail: String): Map<String, Double> {
+    override fun predictHead0(
+        relation: String,
+        tail: String,
+    ): Map<String, Double> {
         val relationId = relation2id[relation]!!
         val relTransVec = relationTransVec[relationId]
         val tailVec = entityVec[entity2id[tail]!!]
@@ -185,13 +200,22 @@ class TransD : Embedding {
         }
         map.remove(tail)
         map.remove(relation)
-        return map.toList().sortedBy { it.second }.associate { it.first to it.second }.toMap()
+        return map
+            .toList()
+            .sortedBy { it.second }
+            .associate { it.first to it.second }
+            .toMap()
     }
 
     /**
      * 3つ組がナレッジグラフに含まれていそうかどうか予測する
      */
-    override fun classify(head: String, relation: String, tail: String, score: Double): Boolean {
+    override fun classify(
+        head: String,
+        relation: String,
+        tail: String,
+        score: Double,
+    ): Boolean {
         val relationId = relation2id[relation]!!
         val relTransVec = relationTransVec[relationId]
         val headVec = entityVec[entity2id[head]!!]
@@ -217,7 +241,11 @@ class TransD : Embedding {
         return (euc.d(tmp2, arrayAdd(tmp1, relationVec[relation2id[relation]!!])) < score)
     }
 
-    override fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransD {
+    override fun prepare(
+        entities: List<String>,
+        relations: List<String>,
+        triples: List<Triple<String, String, String>>,
+    ): TransD {
         this.entities = entities
         this.relations = relations
         entityNum = entities.size
@@ -252,8 +280,9 @@ class TransD : Embedding {
                 leftEntity[relation2id[triple.third]]!![entity2id[triple.first]!!] = mutableListOf()
             }
             leftEntity[relation2id[triple.third]!!]!![entity2id[triple.first]!!]!!.add(entity2id[triple.second]!!)
-            if (!rightEntity.containsKey(relation2id[triple.third]))
+            if (!rightEntity.containsKey(relation2id[triple.third])) {
                 rightEntity.put(relation2id[triple.third]!!, mutableMapOf())
+            }
             if (!rightEntity[relation2id[triple.third]]!!.containsKey(entity2id[triple.second])) {
                 rightEntity[relation2id[triple.third]]!![entity2id[triple.second]!!] = mutableListOf()
             }
@@ -295,7 +324,13 @@ class TransD : Embedding {
         return this
     }
 
-    private fun calcSum(e1: Int, e2: Int, rel: Int, tmp1: DoubleArray, tmp2: DoubleArray): Triple<Double, Double, Double> {
+    private fun calcSum(
+        e1: Int,
+        e2: Int,
+        rel: Int,
+        tmp1: DoubleArray,
+        tmp2: DoubleArray,
+    ): Triple<Double, Double, Double> {
         var sum = 0.0
         var ee1 = 0.0
         var ee2 = 0.0
@@ -315,26 +350,38 @@ class TransD : Embedding {
         return Triple(sum, ee1, ee2)
     }
 
-    private fun norm(con: DoubleArray, dimension: Int) {
+    private fun norm(
+        con: DoubleArray,
+        dimension: Int,
+    ) {
         var x = 0.0
-        for (ii in 0 until dimension)
+        for (ii in 0 until dimension) {
             x += con[ii] * con[ii]
+        }
         x = Math.sqrt(x)
-        if (x > 1)
-            for (ii in 0 until dimension)
+        if (x > 1) {
+            for (ii in 0 until dimension) {
                 con[ii] /= x
+            }
+        }
     }
 
-    private fun norm(con: DoubleArray, conTrans: DoubleArray, relTrans: DoubleArray) {
+    private fun norm(
+        con: DoubleArray,
+        conTrans: DoubleArray,
+        relTrans: DoubleArray,
+    ) {
         var x = 0.0
         var ee = 0.0
         var tmp1 = 0.0
-        for (i in 0 until n)
+        for (i in 0 until n) {
             ee += con[i] * conTrans[i]
+        }
         for (i in 0 until m) {
             var tmp = ee * relTrans[i]
-            if (i < n)
+            if (i < n) {
                 tmp = tmp + con[i]
+            }
             x += tmp * tmp
             tmp1 += tmp * 2 * relTrans[i]
         }
@@ -342,12 +389,14 @@ class TransD : Embedding {
             var lambda = 1.0
             for (i in 0 until m) {
                 var tmp = ee * relTrans[i]
-                if (i < n)
+                if (i < n) {
                     tmp = tmp + con[i]
+                }
                 tmp = tmp + tmp
                 relTrans[i] -= rate * lambda * tmp * ee
-                if (i < n)
+                if (i < n) {
                     con[i] -= rate * lambda * tmp
+                }
             }
             for (i in 0 until n) {
                 con[i] -= rate * lambda * tmp1 * conTrans[i]
@@ -356,7 +405,12 @@ class TransD : Embedding {
         }
     }
 
-    fun norm(h: Int, t: Int, r: Int, j: Int) {
+    fun norm(
+        h: Int,
+        t: Int,
+        r: Int,
+        j: Int,
+    ) {
         norm(relationTmp[r], m)
         norm(entityTmp[h], n)
         norm(entityTmp[t], n)
@@ -424,15 +478,18 @@ class TransD : Embedding {
                             val i = randMax(fbH.size)
                             var j = randMax(entityNum)
                             var pr = 1000 * rightMean[fbR[i]]!! / (rightMean[fbR[i]]!! + leftMean[fbR[i]]!!)
-                            if (method == 0)
+                            if (method == 0) {
                                 pr = 500.0
+                            }
                             if (randMax(1000) < pr) {
-                                while (ok.contains(Triple(fbH[i], fbR[i], j)))
+                                while (ok.contains(Triple(fbH[i], fbR[i], j))) {
                                     j = randMax(entityNum)
+                                }
                                 trainKb(fbH[i], fbL[i], fbR[i], fbH[i], j, fbR[i], tmpValue)
                             } else {
-                                while (ok.contains(Triple(j, fbR[i], fbL[i])))
+                                while (ok.contains(Triple(j, fbR[i], fbL[i]))) {
                                     j = randMax(entityNum)
+                                }
                                 trainKb(fbH[i], fbL[i], fbR[i], j, fbL[i], fbR[i], tmpValue)
                             }
                             norm(fbH[i], fbL[i], fbR[i], j)
@@ -448,7 +505,17 @@ class TransD : Embedding {
         }
     }
 
-    private fun gradient(e1A: Int, e2A: Int, relA: Int, belta: Int, same: Int, tmp1: DoubleArray, tmp2: DoubleArray, e1: Double, e2: Double) {
+    private fun gradient(
+        e1A: Int,
+        e2A: Int,
+        relA: Int,
+        belta: Int,
+        same: Int,
+        tmp1: DoubleArray,
+        tmp2: DoubleArray,
+        e1: Double,
+        e2: Double,
+    ) {
         var s = 0.0
         for (ii in 0 until m) {
             var x = tmp2[ii] - tmp1[ii] - relationVec[relA][ii]
@@ -471,7 +538,15 @@ class TransD : Embedding {
         }
     }
 
-    private fun trainKb(e1_a: Int, e2_a: Int, rel_a: Int, e1_b: Int, e2_b: Int, rel_b: Int, tmp: Array<DoubleArray>) {
+    private fun trainKb(
+        e1_a: Int,
+        e2_a: Int,
+        rel_a: Int,
+        e1_b: Int,
+        e2_b: Int,
+        rel_b: Int,
+        tmp: Array<DoubleArray>,
+    ) {
         val sum1 = calcSum(e1_a, e2_a, rel_a, tmp[0], tmp[1])
         val sum2 = calcSum(e1_b, e2_b, rel_b, tmp[2], tmp[3])
         if (sum1.first + margin > sum2.first) {
@@ -479,12 +554,9 @@ class TransD : Embedding {
             gradient(e1_a, e2_a, rel_a, -1, 1, tmp[0], tmp[1], sum1.second, sum1.third)
             gradient(e1_b, e2_b, rel_b, 1, 1, tmp[2], tmp[3], sum2.second, sum2.third)
         }
-
     }
 
-    private fun sqr(x: Double): Double {
-        return x * x
-    }
+    private fun sqr(x: Double): Double = x * x
 
     /**
      * 学習したベクトルをファイルに保存する.

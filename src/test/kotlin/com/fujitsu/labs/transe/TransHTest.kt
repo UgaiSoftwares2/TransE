@@ -44,6 +44,7 @@ class TransHTest {
         transE.run()
         val query = LoadQuery(ClassLoader.getSystemResource("query.csv").path)
         val exp = query.exps[0]
+
         /**
          * TAIL の予測
          */
@@ -51,6 +52,7 @@ class TransHTest {
         Assert.assertEquals(5, predict.size)
         println(predict)
 //        Assert.assertEquals("http://ex.com/C", predict.toList()[0].first)
+
         /**
          * RELATIONの予測
          */
@@ -74,6 +76,7 @@ class TransHTest {
         transE.run()
         val query = LoadQuery(ClassLoader.getSystemResource("query.csv").path)
         val exp = query.exps[0]
+
         /**
          * TAIL の予測
          */
@@ -81,12 +84,14 @@ class TransHTest {
         Assert.assertEquals(5, predict.size)
         println(predict)
 //        Assert.assertEquals("http://ex.com/C", predict.toList()[0].first)
+
         /**
          * RELATIONの予測
          */
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "relation", exp.score)
         Assert.assertEquals(3, predict.size)
 //        Assert.assertEquals("http://ex.com/r3", predict.toList()[0].first)
+
         /**
          * HEADの予測
          */
@@ -98,7 +103,12 @@ class TransHTest {
     private fun makeSampleData(): Triple<List<String>, List<String>, List<Triple<String, String, String>>> {
         val entities = listOf("http://ex.com/A", "http://ex.com/B", "http://ex.com/C", "http://ex.com/D")
         val relations = listOf("http://ex.com/r1", "http://ex.com/r2")
-        val triples = listOf(Triple("http://ex.com/A", "http://ex.com/B", "http://ex.com/r1"), Triple("http://ex.com/A", "http://ex.com/C", "http://ex.com/r1"), Triple("http://ex.com/A", "http://ex.com/D", "http://ex.com/r2"))
+        val triples =
+            listOf(
+                Triple("http://ex.com/A", "http://ex.com/B", "http://ex.com/r1"),
+                Triple("http://ex.com/A", "http://ex.com/C", "http://ex.com/r1"),
+                Triple("http://ex.com/A", "http://ex.com/D", "http://ex.com/r2"),
+            )
         return Triple(entities, relations, triples)
     }
 }
