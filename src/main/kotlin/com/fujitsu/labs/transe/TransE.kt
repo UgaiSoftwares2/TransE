@@ -8,7 +8,7 @@ package com.fujitsu.labs.transe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import mu.KotlinLogging
+import io.github.oshai.kotlinlogging.KotlinLogging
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.ObjectInputStream
@@ -110,7 +110,7 @@ class TransE : Embedding {
         val vecR = relationVec[relation2id[relation]!!]
         val vecT = entityVec[entity2id[tail]!!]
         val distance = l1Distance(vecT, arrayAdd(vecH, vecR))
-        logger.debug("Distance: $distance")
+        logger.debug { "Distance: $distance" }
         return (distance < score)
     }
 
@@ -126,7 +126,7 @@ class TransE : Embedding {
                         entityVec.forEachIndexed { indexT, vecT ->
                             val distance = l1Distance(vecT, arrayAdd(vecH, vecR))
                             if (distance < score) {
-                                logger.debug("Distance: $distance")
+                                logger.debug { "Distance: $distance" }
                                 synchronized(ret) {
                                     ret.add(Triple(id2entity[indexH]!!, id2relation[indexR]!!, id2entity[indexT]!!))
                                 }
@@ -253,13 +253,13 @@ class TransE : Embedding {
                 rightMean[i] = freqRel[i].toDouble() / rightMean[i]
             }
         }
-        logger.info("relationNum=$relationNum")
-        logger.info("entityNum=$entityNum")
+        logger.info { "relationNum=$relationNum" }
+        logger.info { "entityNum=$entityNum" }
         return this
     }
 
     override fun run() {
-        logger.info("Start Initializing")
+        logger.info { "Start Initializing" }
         val timeElapsed =
             measureTimeMillis {
                 relationVec = Array(relationNum) { DoubleArray(n) }
@@ -287,17 +287,17 @@ class TransE : Embedding {
                     }
                 }
             }
-        logger.info("End Initializing (${timeElapsed}ms)")
+        logger.info { "End Initializing (${timeElapsed}ms)" }
         bfgs()
     }
 
     private fun bfgs() {
-        logger.info("Start BFGS")
+        logger.info { "Start BFGS" }
         res = 0.0
         val batchsize = trainList.size / nbatches
         val threadCount = threads.coerceAtLeast(1)
         val stepsPerThread = batchsize / threadCount
-        logger.info("batchsize: $batchsize")
+        logger.info { "batchsize: $batchsize" }
         for (epoch in 0 until nepoch) {
             res = 0.0
             for (batch in 0 until nbatches) {
@@ -328,7 +328,7 @@ class TransE : Embedding {
                     }
                 }
             }
-            logger.info("epoch:$epoch $res")
+            logger.info { "epoch:$epoch $res" }
         }
     }
 

@@ -25,8 +25,9 @@ dependencies {
     implementation("com.opencsv:opencsv:5.12.0")
     implementation("org.apache.jena:jena-core:5.6.0")
     implementation("org.apache.jena:jena-arq:5.6.0")
-    implementation("io.github.microutils:kotlin-logging:3.0.5")
+    implementation("io.github.oshai:kotlin-logging:5.1.0")
     implementation("org.slf4j:slf4j-api:2.0.17")
+    implementation("ch.qos.logback:logback-classic:1.5.6")
     implementation("com.github.haifengl:smile-core:4.4.2")
     implementation("com.github.haifengl:smile-kotlin:4.4.2")
     testImplementation("junit:junit:4.13.2")
@@ -52,7 +53,7 @@ plugins {
 }
 
 application {
-    mainClass.set("com.fujitsu.labs.test1.Hello")
+    mainClass.set("com.fujitsu.labs.transe.example.Example1Kt")
 }
 
 tasks {

@@ -3,7 +3,7 @@ package com.fujitsu.labs.transe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import mu.KotlinLogging
+import io.github.oshai.kotlinlogging.KotlinLogging
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.ObjectInputStream
@@ -18,14 +18,11 @@ class TransH : Embedding {
 
     private val leftEntity: MutableMap<Int, MutableMap<Int, MutableList<Int>>> = mutableMapOf()
     private val rightEntity: MutableMap<Int, MutableMap<Int, MutableList<Int>>> = mutableMapOf()
-    private var relationTmp: Array<DoubleArray> = arrayOf()
-    private var entityTmp: Array<DoubleArray> = arrayOf()
     private var leftMean: MutableMap<Int, Double> = mutableMapOf()
     private var rightMean: MutableMap<Int, Double> = mutableMapOf()
     private var leftVar: MutableMap<Int, Double> = mutableMapOf()
     private var rightVar: MutableMap<Int, Double> = mutableMapOf()
     private var a: Array<DoubleArray> = arrayOf()
-    private var aTmp: Array<DoubleArray> = arrayOf()
 
     constructor(fileName: String) : super(fileName)
 
@@ -280,8 +277,8 @@ class TransH : Embedding {
                 }
             }
         }
-        logger.info("relationNum=$relationNum")
-        logger.info("entityNum=$entityNum")
+        logger.info { "relationNum=$relationNum" }
+        logger.info { "entityNum=$entityNum" }
         return this
     }
 
@@ -346,49 +343,47 @@ class TransH : Embedding {
 
     private fun bfgs() {
         res = 0.0
-        val batchSize = fbH.size / nbatches + 1
-        logger.info("batchsize : $batchSize")
-        relationTmp = relationVec.clone()
-        entityTmp = entityVec.clone()
-        aTmp = a.clone()
+        val batchSize = fbH.size / nbatches
+        val threadCount = threads.coerceAtLeast(1)
+        val stepsPerThread = batchSize / threadCount
+        logger.info { "batchsize : $batchSize" }
         for (epoch in 0 until nepoch) {
             res = 0.0
-            runBlocking {
-                for (batch in 0 until nbatches) {
-                    launch(Dispatchers.Default) {
-                        for (k in 0 until batchSize) {
-                            val i = randMax(fbH.size)
-                            var j = randMax(entityNum)
-                            var pr = 1000 * rightMean[fbR[i]]!! / (rightMean[fbR[i]]!! + leftMean[fbR[i]]!!)
-                            if (method == 0) {
-                                pr = 500.0
-                            }
-                            if (randMax(1000) < pr) {
-                                while (ok.contains(Triple(fbH[i], fbR[i], j))) {
-                                    j = randMax(entityNum)
+            for (batch in 0 until nbatches) {
+                runBlocking {
+                    repeat(threadCount) {
+                        launch(Dispatchers.Default) {
+                            for (k in stepsPerThread downTo 0) {
+                                val i = randMax(fbH.size)
+                                var j = randMax(entityNum)
+                                var pr = 1000 * rightMean[fbR[i]]!! / (rightMean[fbR[i]]!! + leftMean[fbR[i]]!!)
+                                if (method == 0) {
+                                    pr = 500.0
                                 }
-                                trainKb(fbH[i], fbL[i], fbR[i], fbH[i], j, fbR[i])
-                            } else {
-                                while (ok.contains(Triple(j, fbR[i], fbL[i]))) {
-                                    j = randMax(entityNum)
+                                if (randMax(1000) < pr) {
+                                    while (ok.contains(Triple(fbH[i], fbR[i], j))) {
+                                        j = randMax(entityNum)
+                                    }
+                                    trainKb(fbH[i], fbL[i], fbR[i], fbH[i], j, fbR[i])
+                                } else {
+                                    while (ok.contains(Triple(j, fbR[i], fbL[i]))) {
+                                        j = randMax(entityNum)
+                                    }
+                                    trainKb(fbH[i], fbL[i], fbR[i], j, fbL[i], fbR[i])
                                 }
-                                trainKb(fbH[i], fbL[i], fbR[i], j, fbL[i], fbR[i])
+                                norm(relationVec[fbR[i]])
+                                norm(entityVec[fbH[i]])
+                                norm(entityVec[fbL[i]])
+                                norm(entityVec[j])
+                                norm(entityVec[fbH[i]], a[fbR[i]])
+                                norm(entityVec[fbL[i]], a[fbR[i]])
+                                norm(entityVec[j], a[fbR[i]])
                             }
-                            norm(relationTmp[fbR[i]])
-                            norm(entityTmp[fbH[i]])
-                            norm(entityTmp[fbL[i]])
-                            norm(entityTmp[j])
-                            norm(entityTmp[fbH[i]], aTmp[fbR[i]])
-                            norm(entityTmp[fbL[i]], aTmp[fbR[i]])
-                            norm(entityTmp[j], aTmp[fbR[i]])
                         }
-                        relationVec = relationTmp.clone()
-                        entityVec = entityTmp.clone()
-                        a = aTmp.clone()
                     }
                 }
             }
-            logger.info("epoch:$epoch $res")
+            logger.info { "epoch:$epoch $res" }
         }
     }
 
@@ -438,23 +433,23 @@ class TransH : Embedding {
             // for L1 distance function
             x = if (x > 0) 1.0 else -1.0
             sumX += x * a[rel][ii]
-            relationTmp[rel][ii] -= belta * rate * x
-            entityTmp[e1][ii] -= belta * rate * x
-            entityTmp[e2][ii] += belta * rate * x
-            aTmp[rel][ii] += belta * rate * x * tmp1
-            aTmp[rel][ii] -= belta * rate * x * tmp2
+            relationVec[rel][ii] -= belta * rate * x
+            entityVec[e1][ii] -= belta * rate * x
+            entityVec[e2][ii] += belta * rate * x
+            a[rel][ii] += belta * rate * x * tmp1
+            a[rel][ii] -= belta * rate * x * tmp2
         }
         for (ii in 0 until n) {
-            aTmp[rel][ii] += belta * rate * sumX * entityVec[e1][ii]
-            aTmp[rel][ii] -= belta * rate * sumX * entityVec[e2][ii]
+            a[rel][ii] += belta * rate * sumX * entityVec[e1][ii]
+            a[rel][ii] -= belta * rate * sumX * entityVec[e2][ii]
         }
 
-        norm(relationTmp[rel])
-        norm(entityTmp[e1])
-        norm(entityTmp[e2])
+        norm(relationVec[rel])
+        norm(entityVec[e1])
+        norm(entityVec[e2])
 
-        norm2one(aTmp[rel])
-        norm(relationTmp[rel], aTmp[rel])
+        norm2one(a[rel])
+        norm(relationVec[rel], a[rel])
     }
 
     private fun norm(

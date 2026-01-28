@@ -3,7 +3,7 @@ package com.fujitsu.labs.transe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import mu.KotlinLogging
+import io.github.oshai.kotlinlogging.KotlinLogging
 import smile.clustering.CentroidClustering
 import smile.clustering.KMeans
 import smile.math.distance.EuclideanDistance
@@ -114,7 +114,7 @@ abstract class Embedding {
     private constructor(stream: InputStream) {
         val property = Properties()
         property.load(stream)
-        logger.debug(property.toString())
+        logger.debug { property.toString() }
         rate = property.getProperty("rate").toDouble()
         method = property.getProperty("method").toInt()
         margin = property.getProperty("margin").toDouble()

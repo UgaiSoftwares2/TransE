@@ -9,7 +9,7 @@ import com.fujitsu.labs.transe.TransD
 import com.fujitsu.labs.transe.TransE
 import com.fujitsu.labs.transe.TransH
 import com.fujitsu.labs.transe.TransR
-import mu.KotlinLogging
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.apache.commons.cli.DefaultParser
 import org.apache.commons.cli.HelpFormatter
 import org.apache.commons.cli.Options
@@ -38,7 +38,12 @@ fun main(args: Array<String>) {
         exitProcess(0)
     }
     val cmds = cmd.args
-    logger.info("Start RDF Graph Loading...")
+    if (cmds.isEmpty() || (!cmd.hasOption("s") && cmds.size < 2)) {
+        val formatter = HelpFormatter()
+        formatter.printHelp("TransE [OPTIONS] graph.ttl query.csv", options)
+        exitProcess(1)
+    }
+    logger.info { "Start RDF Graph Loading..." }
     val csv =
         if (cmd.hasOption("r")) {
             val lang = cmd.getOptionValue("r")
@@ -50,7 +55,7 @@ fun main(args: Array<String>) {
         } else {
             LoadRDF(cmds[0])
         }
-    logger.info("End RDF Graph Loading...")
+    logger.info { "End RDF Graph Loading..." }
     val transE: Embedding =
         if (cmd.hasOption("e")) {
             when (cmd.getOptionValue("e")) {
@@ -90,42 +95,42 @@ fun main(args: Array<String>) {
         val entities = csv.entities
         val relations = csv.relations
         val triples = csv.triples
-        logger.info("Start Preparing")
+        logger.info { "Start Preparing" }
         var timeElapsed =
             measureTimeMillis {
                 transE.prepare(entities, relations, triples)
             }
-        logger.info("End Preparing (${timeElapsed}ms)")
+        logger.info { "End Preparing (${timeElapsed}ms)" }
         timeElapsed =
             measureTimeMillis {
                 transE.run()
             }
-        logger.info("End Learning (${timeElapsed}ms)")
+        logger.info { "End Learning (${timeElapsed}ms)" }
         transE.saveVectors(cmd.getOptionValue("s"))
     } else {
         if (cmd.hasOption("l")) {
-            logger.info("Vector Loading...")
+            logger.info { "Vector Loading..." }
             transE.loadVectors(cmd.getOptionValue("l"))
         } else {
             val entities = csv.entities
             val relations = csv.relations
             val triples = csv.triples
             transE.prepare(entities, relations, triples)
-            logger.info("Start Learning")
+            logger.info { "Start Learning" }
             val timeElapsed =
                 measureTimeMillis {
                     transE.run()
                 }
-            logger.info("End Learning (${timeElapsed}ms)")
+            logger.info { "End Learning (${timeElapsed}ms)" }
         }
-        logger.info("Query CSV Loading...")
+        logger.info { "Query CSV Loading..." }
         val queryObject = LoadQuery(cmds[1])
         val exps = queryObject.exps
         val extendedModel = ExtendedModel(transE, csv.model, exps)
         val query = QueryFactory.create(queryObject.getQueryString())
-        logger.info("Start Query Execution...")
+        logger.info { "Start Query Execution..." }
         val resultSet = QueryExecutionFactory.create(query, extendedModel.model).execSelect()
-        logger.info("End Query Execution...")
+        logger.info { "End Query Execution..." }
         ResultSetFormatter.out(System.out, resultSet, query)
         exps.forEach { exp ->
             print("Score of " + exp.valName + " = ")

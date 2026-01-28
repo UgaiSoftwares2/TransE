@@ -3,7 +3,7 @@ package com.fujitsu.labs.transe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import mu.KotlinLogging
+import io.github.oshai.kotlinlogging.KotlinLogging
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.ObjectInputStream
@@ -18,14 +18,11 @@ class TransR : Embedding {
 
     private val leftEntity: MutableMap<Int, MutableMap<Int, MutableList<Int>>> = mutableMapOf()
     private val rightEntity: MutableMap<Int, MutableMap<Int, MutableList<Int>>> = mutableMapOf()
-    private var relationTmp: Array<DoubleArray> = arrayOf()
-    private var entityTmp: Array<DoubleArray> = arrayOf()
     private var leftMean: MutableMap<Int, Double> = mutableMapOf()
     private var rightMean: MutableMap<Int, Double> = mutableMapOf()
     private var leftVar: MutableMap<Int, Double> = mutableMapOf()
     private var rightVar: MutableMap<Int, Double> = mutableMapOf()
     private var a: Array<Array<DoubleArray>> = arrayOf()
-    private var aTmp: Array<Array<DoubleArray>> = arrayOf()
     private var m: Int = 0
 
     constructor(fileName: String) : super(fileName) {
@@ -269,8 +266,8 @@ class TransR : Embedding {
                 }
             }
         }
-        logger.info("relationNum=$relationNum")
-        logger.info("entityNum=$entityNum")
+        logger.info { "relationNum=$relationNum" }
+        logger.info { "entityNum=$entityNum" }
         return this
     }
 
@@ -347,49 +344,47 @@ class TransR : Embedding {
 
     private fun bfgs() {
         res = 0.0
-        val batchSize = fbH.size / nbatches + 1
-        logger.info("batchsize : $batchSize")
-        relationTmp = relationVec.clone()
-        entityTmp = entityVec.clone()
-        aTmp = a.clone()
+        val batchSize = fbH.size / nbatches
+        val threadCount = threads.coerceAtLeast(1)
+        val stepsPerThread = batchSize / threadCount
+        logger.info { "batchsize : $batchSize" }
         for (epoch in 0 until nepoch) {
             res = 0.0
-            runBlocking {
-                for (batch in 0 until nbatches) {
-                    launch(Dispatchers.Default) {
-                        for (k in 0 until batchSize) {
-                            val i = randMax(fbH.size)
-                            var j = randMax(entityNum)
-                            var pr = 1000 * rightMean[fbR[i]]!! / (rightMean[fbR[i]]!! + leftMean[fbR[i]]!!)
-                            if (method == 0) {
-                                pr = 500.0
-                            }
-                            if (randMax(1000) < pr) {
-                                while (ok.contains(Triple(fbH[i], fbR[i], j))) {
-                                    j = randMax(entityNum)
+            for (batch in 0 until nbatches) {
+                runBlocking {
+                    repeat(threadCount) {
+                        launch(Dispatchers.Default) {
+                            for (k in stepsPerThread downTo 0) {
+                                val i = randMax(fbH.size)
+                                var j = randMax(entityNum)
+                                var pr = 1000 * rightMean[fbR[i]]!! / (rightMean[fbR[i]]!! + leftMean[fbR[i]]!!)
+                                if (method == 0) {
+                                    pr = 500.0
                                 }
-                                trainKb(fbH[i], fbL[i], fbR[i], fbH[i], j, fbR[i])
-                            } else {
-                                while (ok.contains(Triple(j, fbR[i], fbL[i]))) {
-                                    j = randMax(entityNum)
+                                if (randMax(1000) < pr) {
+                                    while (ok.contains(Triple(fbH[i], fbR[i], j))) {
+                                        j = randMax(entityNum)
+                                    }
+                                    trainKb(fbH[i], fbL[i], fbR[i], fbH[i], j, fbR[i])
+                                } else {
+                                    while (ok.contains(Triple(j, fbR[i], fbL[i]))) {
+                                        j = randMax(entityNum)
+                                    }
+                                    trainKb(fbH[i], fbL[i], fbR[i], j, fbL[i], fbR[i])
                                 }
-                                trainKb(fbH[i], fbL[i], fbR[i], j, fbL[i], fbR[i])
+                                norm(relationVec[fbR[i]])
+                                norm(entityVec[fbH[i]])
+                                norm(entityVec[fbL[i]])
+                                norm(entityVec[j])
+                                norm(entityVec[fbH[i]], a[fbR[i]])
+                                norm(entityVec[fbL[i]], a[fbR[i]])
+                                norm(entityVec[j], a[fbR[i]])
                             }
-                            norm(relationTmp[fbR[i]])
-                            norm(entityTmp[fbH[i]])
-                            norm(entityTmp[fbL[i]])
-                            norm(entityTmp[j])
-                            norm(entityTmp[fbH[i]], aTmp[fbR[i]])
-                            norm(entityTmp[fbL[i]], aTmp[fbR[i]])
-                            norm(entityTmp[j], aTmp[fbR[i]])
                         }
-                        relationVec = relationTmp.clone()
-                        entityVec = entityTmp.clone()
-                        a = aTmp.clone()
                     }
                 }
             }
-            logger.info("epoch:$epoch $res")
+            logger.info { "epoch:$epoch $res" }
         }
     }
 
@@ -436,20 +431,16 @@ class TransR : Embedding {
         val e1Vec = entityVec[e1]
         val e2Vec = entityVec[e2]
         val relVec = relationVec[rel]
-        val e1Tmp = entityTmp[e1]
-        val e2Tmp = entityTmp[e2]
-        val relTmp = relationTmp[rel]
         val relA = a[rel]
-        val relATmp = aTmp[rel]
         for (ii in 0 until m) {
             var x = 2 * (tmp2Vec[ii] - tmp1Vec[ii] - relVec[ii])
             if (l1Flag) x = if (x > 0) 1.0 else -1.0
             for (jj in 0 until n) {
-                relATmp[jj][ii] -= belta * rate * x * (e1Vec[jj] - e2Vec[jj])
-                e1Tmp[jj] -= belta * rate * x * relA[jj][ii]
-                e2Tmp[jj] += belta * rate * x * relA[jj][ii]
+                relA[jj][ii] -= belta * rate * x * (e1Vec[jj] - e2Vec[jj])
+                e1Vec[jj] -= belta * rate * x * relA[jj][ii]
+                e2Vec[jj] += belta * rate * x * relA[jj][ii]
             }
-            relTmp[ii] -= belta * rate * x
+            relVec[ii] -= belta * rate * x
         }
     }
 

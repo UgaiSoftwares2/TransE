@@ -12,7 +12,7 @@ import jakarta.ws.rs.POST
 import jakarta.ws.rs.Path
 import jakarta.ws.rs.Produces
 import jakarta.ws.rs.core.MediaType
-import mu.KotlinLogging
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.apache.jena.query.QueryExecutionFactory
 import org.apache.jena.query.QueryFactory
 import org.apache.jena.query.ResultSetFormatter
@@ -39,16 +39,16 @@ class QueryServer {
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     fun postDiseases(queryTriple: List<List<String>>): String {
-        logger.info("Query CSV Loading...")
+        logger.info { "Query CSV Loading..." }
         val queryObject = LoadQuery(makeTripleList(queryTriple))
         val exps = queryObject.exps
-        logger.debug(exps.toString())
-        logger.debug(queryObject.getQueryString())
+        logger.debug { exps.toString() }
+        logger.debug { queryObject.getQueryString() }
         val extendedModel = ExtendedModel(transE, rdf.model, exps)
         val query = QueryFactory.create(queryObject.getQueryString())
-        logger.info("Start Query Execution...")
+        logger.info { "Start Query Execution..." }
         val resultSet = QueryExecutionFactory.create(query, extendedModel.model).execSelect()
-        logger.info("End Query Execution...")
+        logger.info { "End Query Execution..." }
         val st = ByteArrayOutputStream()
         ResultSetFormatter.outputAsJSON(st, resultSet)
         st.close()

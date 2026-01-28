@@ -1,6 +1,6 @@
 package com.fujitsu.labs.transe
 
-import mu.KotlinLogging
+import io.github.oshai.kotlinlogging.KotlinLogging
 
 class Evaluater {
     private val logger = KotlinLogging.logger {}
@@ -13,15 +13,15 @@ class Evaluater {
         var zero = 0
         var skip = 0
         val entities = transE.entity2id.keys
-        logger.debug("getEntities")
+        logger.debug { "getEntities" }
 
         val relations = transE.relation2id.keys
-        logger.debug("getRelations")
+        logger.debug { "getRelations" }
         triples.forEach {
             if (entities.contains(it.first) && entities.contains(it.second) && relations.contains(it.third)) {
                 val predict0 = transE.predictTail0(it.first, it.third)
                 val rank = predict0.toList().indexOf(Pair(it.second, predict0[it.second]))
-                logger.debug("Rank = $rank")
+                logger.debug { "Rank = $rank" }
                 if (rank == -1) {
                     zero++
                 } else {
@@ -31,8 +31,8 @@ class Evaluater {
                 skip++
             }
         }
-        logger.info("Self = $zero")
-        logger.info("Skip = $skip")
+        logger.info { "Self = $zero" }
+        logger.info { "Skip = $skip" }
         return ret / (triples.size - zero - skip)
     }
 
@@ -44,17 +44,17 @@ class Evaluater {
         var zero = 0
         var skip = 0
         val entities = transE.entity2id.keys
-        logger.debug("getEntities")
+        logger.debug { "getEntities" }
 
         val relations = transE.relation2id.keys
-        logger.debug("getRelations")
+        logger.debug { "getRelations" }
         triples.forEach {
             if (entities.contains(it.first) && entities.contains(it.second) && relations.contains(it.third)) {
                 val predict0 = transE.predictHead0(it.third, it.second)
                 val rank = predict0.toList().indexOf(Pair(it.first, predict0[it.first]))
-                logger.debug("Rank = $rank")
-                logger.debug("${predict0.size} : ${predict0.toList()[0]}")
-                logger.debug("${predict0.size} : ${predict0.toList()[1]}")
+                logger.debug { "Rank = $rank" }
+                logger.debug { "${predict0.size} : ${predict0.toList()[0]}" }
+                logger.debug { "${predict0.size} : ${predict0.toList()[1]}" }
                 if (rank == -1) {
                     zero++
                 } else {
@@ -64,8 +64,8 @@ class Evaluater {
                 skip++
             }
         }
-        logger.info("Self = $zero")
-        logger.info("Skip = $skip")
+        logger.info { "Self = $zero" }
+        logger.info { "Skip = $skip" }
         return ret / (triples.size - zero - skip)
     }
 
@@ -92,8 +92,8 @@ class Evaluater {
                 skip++
             }
         }
-        logger.info("Self = $zero")
-        logger.info("Skip = $skip")
+        logger.info { "Self = $zero" }
+        logger.info { "Skip = $skip" }
         return ret / (triples.size - zero - skip)
     }
 }

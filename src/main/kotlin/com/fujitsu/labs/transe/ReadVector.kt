@@ -2,7 +2,7 @@ package com.fujitsu.labs.transe
 
 import com.opencsv.CSVParserBuilder
 import com.opencsv.CSVReaderBuilder
-import mu.KotlinLogging
+import io.github.oshai.kotlinlogging.KotlinLogging
 import java.io.BufferedReader
 import java.io.FileReader
 
@@ -22,7 +22,7 @@ class ReadVector(
 
     init {
 
-        logger.info("--- Read line by line ---")
+        logger.info { "--- Read line by line ---" }
 
         val parser =
             CSVParserBuilder()
@@ -37,10 +37,11 @@ class ReadVector(
 
         var record: Array<String>? = csvReader.readNext()
         while (record != null) {
-            logger.debug(record[0] + " | " + record[1] + " | " + record[2])
-            val vec0 = DoubleArray(record.size - 1)
-            for (i in 1 until record.size) {
-                vec0[i - 1] = record[i].toDouble()
+            val current = record
+            logger.debug { current[0] + " | " + current[1] + " | " + current[2] }
+            val vec0 = DoubleArray(current.size - 1)
+            for (i in 1 until current.size) {
+                vec0[i - 1] = current[i].toDouble()
             }
             record = csvReader.readNext()
         }
@@ -55,10 +56,11 @@ class ReadVector(
                 .build()
         record = csvReader.readNext()
         while (record != null) {
-            logger.debug(record[0] + " | " + record[1] + " | " + record[2])
-            val vec0 = DoubleArray(record.size - 1)
-            for (i in 1 until record.size) {
-                vec0[i - 1] = record[i].toDouble()
+            val current = record
+            logger.debug { current[0] + " | " + current[1] + " | " + current[2] }
+            val vec0 = DoubleArray(current.size - 1)
+            for (i in 1 until current.size) {
+                vec0[i - 1] = current[i].toDouble()
             }
             record = csvReader.readNext()
         }

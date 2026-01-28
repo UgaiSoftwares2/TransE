@@ -6,7 +6,7 @@ import com.fujitsu.labs.transe.LoadQuery
 import com.fujitsu.labs.transe.LoadRDF
 import com.fujitsu.labs.transe.ReadVector
 import com.fujitsu.labs.transe.TransE
-import mu.KotlinLogging
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.apache.commons.cli.DefaultParser
 import org.apache.commons.cli.HelpFormatter
 import org.apache.commons.cli.Options
@@ -31,26 +31,26 @@ fun main(args: Array<String>) {
         exitProcess(0)
     }
     val cmds = cmd.args
-    logger.info("Start RDF Graph Loading... ${cmds[2]}")
+    logger.info { "Start RDF Graph Loading... ${cmds[2]}" }
     val csv =
         if (cmd.hasOption("r")) {
             LoadRDF(cmds[2], cmd.getOptionValue("r"))
         } else {
             LoadRDF(cmds[2])
         }
-    logger.info("End RDF Graph Loading...")
+    logger.info { "End RDF Graph Loading..." }
     val transE: Embedding = TransE()
     val readVector = ReadVector(cmds[0], cmds[1])
 //    transE.entityNdMap0 = readVector.entityMap
 //    transE.relationNdMap0 = readVector.relationMap
-    logger.info("Query CSV Loading...")
+    logger.info { "Query CSV Loading..." }
     val queryObject = LoadQuery(cmds[3])
     val exps = queryObject.exps
     val extendedModel = ExtendedModel(transE, csv.model, exps)
     val query = QueryFactory.create(queryObject.getQueryString())
-    logger.info("Start Query Execution...")
+    logger.info { "Start Query Execution..." }
     val resultSet = QueryExecutionFactory.create(query, extendedModel.model).execSelect()
-    logger.info("End Query Execution...")
+    logger.info { "End Query Execution..." }
     ResultSetFormatter.out(System.out, resultSet, query)
     exps.forEach { exp ->
         print("Score of " + exp.valName + " = ")

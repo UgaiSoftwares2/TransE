@@ -3,7 +3,7 @@ package com.fujitsu.labs.transe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import mu.KotlinLogging
+import io.github.oshai.kotlinlogging.KotlinLogging
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.ObjectInputStream
@@ -18,10 +18,6 @@ class TransD : Embedding {
 
     private val leftEntity: MutableMap<Int, MutableMap<Int, MutableList<Int>>> = mutableMapOf()
     private val rightEntity: MutableMap<Int, MutableMap<Int, MutableList<Int>>> = mutableMapOf()
-    private var relationTmp: Array<DoubleArray> = arrayOf()
-    private var entityTmp: Array<DoubleArray> = arrayOf()
-    private var relationTransTmp: Array<DoubleArray> = arrayOf()
-    private var entityTransTmp: Array<DoubleArray> = arrayOf()
     private var leftMean: MutableMap<Int, Double> = mutableMapOf()
     private var rightMean: MutableMap<Int, Double> = mutableMapOf()
     private var leftVar: MutableMap<Int, Double> = mutableMapOf()
@@ -319,8 +315,8 @@ class TransD : Embedding {
                 }
             }
         }
-        logger.info("relationNum=$relationNum")
-        logger.info("entityNum=$entityNum")
+        logger.info { "relationNum=$relationNum" }
+        logger.info { "entityNum=$entityNum" }
         return this
     }
 
@@ -411,13 +407,13 @@ class TransD : Embedding {
         r: Int,
         j: Int,
     ) {
-        norm(relationTmp[r], m)
-        norm(entityTmp[h], n)
-        norm(entityTmp[t], n)
-        norm(entityTmp[j], n)
-        norm(entityTmp[h], entityTransTmp[h], relationTransTmp[r])
-        norm(entityTmp[t], entityTransTmp[t], relationTransTmp[r])
-        norm(entityTmp[j], entityTransTmp[j], relationTransTmp[r])
+        norm(relationVec[r], m)
+        norm(entityVec[h], n)
+        norm(entityVec[t], n)
+        norm(entityVec[j], n)
+        norm(entityVec[h], entityTransVec[h], relationTransVec[r])
+        norm(entityVec[t], entityTransVec[t], relationTransVec[r])
+        norm(entityVec[j], entityTransVec[j], relationTransVec[r])
     }
 
     override fun run() {
@@ -458,50 +454,42 @@ class TransD : Embedding {
 
     private fun bfgs() {
         res = 0.0
-        val batchSize = fbH.size / nbatches + 1
-        logger.info("batchsize : $batchSize")
-//        relationTmp = relationVec.clone()
-//        entityTmp = entityVec.clone()
-//        relationTransTmp = relationTransVec.clone()
-//        entityTransTmp = entityTransVec.clone()
-        relationTmp = relationVec
-        entityTmp = entityVec
-        relationTransTmp = relationTransVec
-        entityTransTmp = entityTransVec
-        var tmpValue: Array<DoubleArray> = Array(4) { DoubleArray(m) }
+        val batchSize = fbH.size / nbatches
+        val threadCount = threads.coerceAtLeast(1)
+        val stepsPerThread = batchSize / threadCount
+        logger.info { "batchsize : $batchSize" }
+        val tmpValue: Array<DoubleArray> = Array(4) { DoubleArray(m) }
         for (epoch in 0 until nepoch) {
             res = 0.0
-            runBlocking {
-                for (batch in 0 until nbatches) {
-                    launch(Dispatchers.Default) {
-                        for (k in 0 until batchSize) {
-                            val i = randMax(fbH.size)
-                            var j = randMax(entityNum)
-                            var pr = 1000 * rightMean[fbR[i]]!! / (rightMean[fbR[i]]!! + leftMean[fbR[i]]!!)
-                            if (method == 0) {
-                                pr = 500.0
-                            }
-                            if (randMax(1000) < pr) {
-                                while (ok.contains(Triple(fbH[i], fbR[i], j))) {
-                                    j = randMax(entityNum)
+            for (batch in 0 until nbatches) {
+                runBlocking {
+                    repeat(threadCount) {
+                        launch(Dispatchers.Default) {
+                            for (k in stepsPerThread downTo 0) {
+                                val i = randMax(fbH.size)
+                                var j = randMax(entityNum)
+                                var pr = 1000 * rightMean[fbR[i]]!! / (rightMean[fbR[i]]!! + leftMean[fbR[i]]!!)
+                                if (method == 0) {
+                                    pr = 500.0
                                 }
-                                trainKb(fbH[i], fbL[i], fbR[i], fbH[i], j, fbR[i], tmpValue)
-                            } else {
-                                while (ok.contains(Triple(j, fbR[i], fbL[i]))) {
-                                    j = randMax(entityNum)
+                                if (randMax(1000) < pr) {
+                                    while (ok.contains(Triple(fbH[i], fbR[i], j))) {
+                                        j = randMax(entityNum)
+                                    }
+                                    trainKb(fbH[i], fbL[i], fbR[i], fbH[i], j, fbR[i], tmpValue)
+                                } else {
+                                    while (ok.contains(Triple(j, fbR[i], fbL[i]))) {
+                                        j = randMax(entityNum)
+                                    }
+                                    trainKb(fbH[i], fbL[i], fbR[i], j, fbL[i], fbR[i], tmpValue)
                                 }
-                                trainKb(fbH[i], fbL[i], fbR[i], j, fbL[i], fbR[i], tmpValue)
+                                norm(fbH[i], fbL[i], fbR[i], j)
                             }
-                            norm(fbH[i], fbL[i], fbR[i], j)
                         }
-//                        relationVec = relationTmp.clone()
-//                        entityVec = entityTmp.clone()
-//                        relationTransVec = relationTransTmp.clone()
-//                        entityTransVec = entityTransTmp.clone()
                     }
                 }
             }
-            logger.info("epoch:$epoch $res")
+            logger.info { "epoch:$epoch $res" }
         }
     }
 
@@ -521,20 +509,20 @@ class TransD : Embedding {
             var x = tmp2[ii] - tmp1[ii] - relationVec[relA][ii]
             if (x > 0) x = belta * rate else x = -belta * rate
             s += x * relationTransVec[relA][ii]
-            relationTransTmp[relA][ii] -= same * x * e1
-            relationTransTmp[relA][ii] += same * x * e2
-            relationTmp[relA][ii] -= same * x
+            relationTransVec[relA][ii] -= same * x * e1
+            relationTransVec[relA][ii] += same * x * e2
+            relationVec[relA][ii] -= same * x
             if (ii < n) {
-                entityTmp[e1A][ii] -= same * x
-                entityTmp[e2A][ii] += same * x
+                entityVec[e1A][ii] -= same * x
+                entityVec[e2A][ii] += same * x
             }
         }
         s = s * same
         for (ii in 0 until n) {
-            entityTmp[e1A][ii] -= s * entityTransVec[e1A][ii]
-            entityTransTmp[e1A][ii] -= s * entityVec[e1A][ii]
-            entityTmp[e2A][ii] += s * entityTransVec[e2A][ii]
-            entityTransTmp[e2A][ii] += s * entityVec[e2A][ii]
+            entityVec[e1A][ii] -= s * entityTransVec[e1A][ii]
+            entityTransVec[e1A][ii] -= s * entityVec[e1A][ii]
+            entityVec[e2A][ii] += s * entityTransVec[e2A][ii]
+            entityTransVec[e2A][ii] += s * entityVec[e2A][ii]
         }
     }
 
