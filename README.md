@@ -40,6 +40,11 @@ query.csvは
 
 動作環境：Windows10とLinuxで確認済み (JDK8) MacOSでも動くはず
 
+params.properties の追加パラメータ（ComplEx）
+
+    complex.regWeight = 0.001
+    complex.epsilon = 1.0E-8
+
 - 現在 master, coroutine, fastTransE の3つのブランチがあります。
 - master : ベタな実装で　ほぼ　https://github.com/thunlp/KB2E/blob/master/TransE/Train_TransE.cpp　のパクリです。初期化の部分などでthreadを使って高速化しています。
 - coroutine: threadを使って、高速化を図っています。乱数発生器を高速なものに入れ替えるなどの工夫も行っています。アルゴリズム的にはmasterと同じです
