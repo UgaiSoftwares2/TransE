@@ -30,7 +30,7 @@ dependencies {
     implementation("com.github.haifengl:smile-core:4.4.2")
     implementation("com.github.haifengl:smile-kotlin:4.4.2")
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.assertj:assertj-core:3.27.6")
+    testImplementation("org.assertj:assertj-core:3.27.7")
     testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.2.0")
 }
 
