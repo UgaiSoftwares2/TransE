@@ -23,8 +23,8 @@ dependencies {
 //  implementation(kotlin("stdlib-jdk8"))
     implementation("org.nd4j:nd4j-native-platform:0.9.1")
     implementation("com.opencsv:opencsv:5.12.0")
-    implementation("org.apache.jena:jena-core:5.6.0")
-    implementation("org.apache.jena:jena-arq:5.6.0")
+    implementation("org.apache.jena:jena-core:6.0.0")
+    implementation("org.apache.jena:jena-arq:6.0.0")
     implementation("io.github.microutils:kotlin-logging:3.0.5")
     implementation("org.slf4j:slf4j-api:2.0.17")
     implementation("com.github.haifengl:smile-core:4.4.2")
@@ -136,7 +136,7 @@ tasks {
 
     withType<Detekt>().configureEach {
         // Target version of the generated JVM bytecode. It is used for type resolution.
-        jvmTarget = "11"
+        jvmTarget = "21"
         reports {
             // observe findings in your browser with structure and code snippets
             html.required.set(true)
