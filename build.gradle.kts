@@ -15,7 +15,7 @@ dependencies {
     testImplementation("jakarta.servlet:jakarta.servlet-api:6.1.0")
     implementation("org.glassfish.jersey.containers:jersey-container-servlet:4.0.2")
     implementation("org.glassfish.jersey.media:jersey-media-json-jackson:4.0.2")
-    implementation("org.glassfish.jersey.inject:jersey-hk2:4.0.1")
+    implementation("org.glassfish.jersey.inject:jersey-hk2:4.0.2")
     implementation("org.glassfish.jersey.media:jersey-media-multipart:4.0.2")
     implementation("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.21.0")
     implementation("io.swagger.core.v3:swagger-jaxrs2:2.2.41")
@@ -136,7 +136,7 @@ tasks {
 
     withType<Detekt>().configureEach {
         // Target version of the generated JVM bytecode. It is used for type resolution.
-        jvmTarget = "11"
+        jvmTarget = "21"
         reports {
             // observe findings in your browser with structure and code snippets
             html.required.set(true)
