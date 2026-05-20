@@ -10,7 +10,7 @@ repositories {
 
 dependencies {
     implementation("commons-cli:commons-cli:1.11.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
     compileOnly("jakarta.servlet:jakarta.servlet-api:6.1.0")
     testImplementation("jakarta.servlet:jakarta.servlet-api:6.1.0")
     implementation("org.glassfish.jersey.containers:jersey-container-servlet:4.0.2")
