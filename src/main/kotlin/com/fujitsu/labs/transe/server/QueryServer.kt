@@ -1,6 +1,6 @@
 package com.fujitsu.labs.transe.server
 
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import com.fujitsu.labs.transe.Embedding
 import com.fujitsu.labs.transe.ExtendedModel
 import com.fujitsu.labs.transe.LoadQuery
