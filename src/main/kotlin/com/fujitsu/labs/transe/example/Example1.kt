@@ -9,8 +9,8 @@ import com.fujitsu.labs.transe.TransE
 import com.fujitsu.labs.transe.TransR
 import mu.KotlinLogging
 import org.apache.commons.cli.DefaultParser
-import org.apache.commons.cli.HelpFormatter
 import org.apache.commons.cli.Options
+import org.apache.commons.cli.help.HelpFormatter
 import org.apache.jena.query.QueryExecutionFactory
 import org.apache.jena.query.QueryFactory
 import org.apache.jena.query.ResultSetFormatter
@@ -31,8 +31,8 @@ fun main(args: Array<String>) {
         }
     val cmd = DefaultParser().parse(options, args)
     if (cmd.hasOption("h")) {
-        val formatter = HelpFormatter()
-        formatter.printHelp("TransE [OPTIONS] graph.ttl query.csv", options)
+        val formatter = HelpFormatter.builder().get()
+        formatter.printHelp("TransE [OPTIONS] graph.ttl query.csv", null, options, null, false)
         exitProcess(0)
     }
     val cmds = cmd.args

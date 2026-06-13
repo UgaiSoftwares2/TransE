@@ -289,6 +289,7 @@ abstract class Embedding {
     /**
      * 学習済みベクトルを読み込む.
      */
+    @Suppress("UNCHECKED_CAST")
     fun loadVectors(fileName: String) {
         val oos = ObjectInputStream(FileInputStream(fileName))
         var x = oos.readObject()
