@@ -1,6 +1,5 @@
 package com.fujitsu.labs.transe.server
 
-import tools.jackson.databind.ObjectMapper
 import com.fujitsu.labs.transe.Embedding
 import com.fujitsu.labs.transe.ExtendedModel
 import com.fujitsu.labs.transe.LoadQuery
@@ -16,6 +15,7 @@ import mu.KotlinLogging
 import org.apache.jena.query.QueryExecutionFactory
 import org.apache.jena.query.QueryFactory
 import org.apache.jena.query.ResultSetFormatter
+import tools.jackson.databind.ObjectMapper
 import java.io.ByteArrayOutputStream
 
 /**

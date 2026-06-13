@@ -40,6 +40,7 @@ plugins {
     application
     java
     id("org.jetbrains.dokka") version "2.2.0"
+    id("org.jetbrains.dokka-javadoc") version "2.2.0"
     id("io.gitlab.arturbosch.detekt") version "1.23.8"
     id("com.gradleup.shadow") version "9.4.2"
     id("com.github.jk1.dependency-license-report") version "3.1.2"
@@ -54,6 +55,13 @@ plugins {
 
 application {
     mainClass.set("com.fujitsu.labs.transe.example.Example1Kt")
+}
+
+dokka {
+    dokkaSourceSets.configureEach {
+        jdkVersion.set(21)
+        enableKotlinStdLibDocumentationLink.set(false)
+    }
 }
 
 tasks {
@@ -108,24 +116,6 @@ tasks {
         classDirectories.setFrom(files(listOf("build/classes/kotlin/main")))
         //  sourceDirectories = files(listOf("src/main/java", "src/main/kotlin"))
         sourceDirectories.setFrom(files(listOf("src/main/java", "src/main/kotlin")))
-    }
-
-    dokkaHtml.configure {
-        dokkaSourceSets {
-            configureEach {
-                jdkVersion.set(21)
-                noStdlibLink.set(true)
-            }
-        }
-    }
-
-    dokkaJavadoc.configure {
-        dokkaSourceSets {
-            configureEach {
-                jdkVersion.set(21)
-                noStdlibLink.set(true)
-            }
-        }
     }
 
     test {
