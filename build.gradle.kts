@@ -18,7 +18,7 @@ dependencies {
     implementation("tools.jackson.core:jackson-databind:3.2.3")
     implementation("tools.jackson.jakarta.rs:jackson-jakarta-rs-json-provider:3.2.3")
     implementation("org.glassfish.jersey.inject:jersey-hk2:4.0.2")
-    implementation("org.glassfish.jersey.media:jersey-media-multipart:4.0.2")
+    implementation("org.glassfish.jersey.media:jersey-media-multipart:4.0.3")
     implementation("io.swagger.core.v3:swagger-jaxrs2:2.2.55")
     implementation("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.2.55")
 //  implementation(kotlin("stdlib-jdk8"))
