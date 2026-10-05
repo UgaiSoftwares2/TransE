@@ -14,7 +14,7 @@ dependencies {
     implementation("jakarta.ws.rs:jakarta.ws.rs-api:4.0.0")
     compileOnly("jakarta.servlet:jakarta.servlet-api:6.1.0")
     testImplementation("jakarta.servlet:jakarta.servlet-api:6.1.0")
-    implementation("org.glassfish.jersey.containers:jersey-container-servlet:4.0.2")
+    implementation("org.glassfish.jersey.containers:jersey-container-servlet:4.0.3")
     implementation("tools.jackson.core:jackson-databind:3.2.3")
     implementation("tools.jackson.jakarta.rs:jackson-jakarta-rs-json-provider:3.2.3")
     implementation("org.glassfish.jersey.inject:jersey-hk2:4.0.2")
