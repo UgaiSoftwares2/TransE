@@ -44,7 +44,7 @@ plugins {
     id("io.gitlab.arturbosch.detekt") version "1.23.8"
     id("com.gradleup.shadow") version "9.6.1"
     id("com.github.jk1.dependency-license-report") version "3.1.5"
-    id("com.diffplug.spotless") version "8.10.4"
+    id("com.diffplug.spotless") version "8.11.0"
     id("com.github.spotbugs") version "6.5.13"
     id("org.jlleitschuh.gradle.ktlint") version "14.2.0"
     id("org.gretty") version "5.1.0"
