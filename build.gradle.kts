@@ -19,7 +19,7 @@ dependencies {
     implementation("tools.jackson.jakarta.rs:jackson-jakarta-rs-json-provider:3.3.0")
     implementation("org.glassfish.jersey.inject:jersey-hk2:4.0.3")
     implementation("org.glassfish.jersey.media:jersey-media-multipart:4.0.3")
-    implementation("io.swagger.core.v3:swagger-jaxrs2:2.2.55")
+    implementation("io.swagger.core.v3:swagger-jaxrs2:2.2.56")
     implementation("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.2.55")
 //  implementation(kotlin("stdlib-jdk8"))
     implementation("org.nd4j:nd4j-native-platform:0.9.1")
