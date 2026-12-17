@@ -29,7 +29,7 @@ dependencies {
     implementation("io.github.microutils:kotlin-logging:3.0.5")
     implementation("org.slf4j:slf4j-api:2.0.20")
     implementation("com.github.haifengl:smile-core:4.4.2")
-    implementation("com.github.haifengl:smile-kotlin:4.4.2")
+    implementation("com.github.haifengl:smile-kotlin:7.4.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.assertj:assertj-core:3.27.7")
     testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.2.0")
