@@ -150,6 +150,7 @@ tasks {
 
 ktlint {
     verbose.set(true)
+    version.set("2.0.0")
     outputToConsole.set(true)
     coloredOutput.set(true)
     reporters {
@@ -176,7 +177,7 @@ gretty {
 }
 
 jacoco {
-    toolVersion = "0.8.13"
+    toolVersion = "0.8.16"
 }
 
 spotbugs {
