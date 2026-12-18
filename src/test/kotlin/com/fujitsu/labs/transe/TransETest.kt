@@ -77,15 +77,11 @@ class TransETest {
         val query = LoadQuery(ClassLoader.getSystemResource("query.csv").path)
         val exp = query.exps[0]
 
-        /**
-         * TAIL の予測
-         */
+        // TAIL の予測
         var predict = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
         assertEquals(6, predict.size)
         assertEquals("http://ex.com/C", predict.toList()[0].first)
-        /**
-         * RELATIONの予測
-         */
+        // RELATIONの予測
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "relation", exp.score)
         assertEquals(3, predict.size)
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "head", exp.score)
@@ -102,23 +98,17 @@ class TransETest {
         val query = LoadQuery(ClassLoader.getSystemResource("query.csv").path)
         val exp = query.exps[0]
 
-        /**
-         * TAIL の予測
-         */
+        // TAIL の予測
         var predict = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
         assertEquals(6, predict.size)
 //        assertEquals("http://ex.com/C", predict.toList()[0].first)
 
-        /**
-         * RELATIONの予測
-         */
+        // RELATIONの予測
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "relation", exp.score)
         assertEquals(3, predict.size)
         assertEquals("http://ex.com/r2", predict.toList()[0].first)
 
-        /**
-         * HEADの予測
-         */
+        // HEADの予測
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "head", exp.score)
         assertEquals(6, predict.size)
 //        assertEquals("http://ex.com/C", predict.toList()[0].first)
@@ -138,22 +128,16 @@ class TransETest {
         val query = LoadQuery(ClassLoader.getSystemResource("query.csv").path)
         val exp = query.exps[0]
 
-        /**
-         * TAIL の予測
-         */
+        // TAIL の予測
         var predict = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
 //        assertEquals(6, predict.size)
         println("Predict.size ${predict.size}")
         assertEquals("http://ex.com/D", predict.toList()[0].first)
-        /**
-         * RELATIONの予測
-         */
+        // RELATIONの予測
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "relation", exp.score)
         assertEquals(3, predict.size)
         assertEquals("http://ex.com/r2", predict.toList()[0].first)
-        /**
-         * HEADの予測
-         */
+        // HEADの予測
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "head", exp.score)
         assertEquals(6, predict.size)
         assertEquals("http://ex.com/C", predict.toList()[0].first)

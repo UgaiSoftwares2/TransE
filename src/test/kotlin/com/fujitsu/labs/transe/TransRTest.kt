@@ -45,23 +45,17 @@ class TransRTest {
         val query = LoadQuery(ClassLoader.getSystemResource("query.csv").path)
         val exp = query.exps[0]
 
-        /**
-         * TAIL の予測
-         */
+        // TAIL の予測
         var predict = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
         Assert.assertEquals(6, predict.size)
         println(predict)
 //        Assert.assertEquals("http://ex.com/C", predict.toList()[0].first)
 
-        /**
-         * RELATIONの予測
-         */
+        // RELATIONの予測
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "relation", exp.score)
         Assert.assertEquals(3, predict.size)
         Assert.assertEquals("http://ex.com/r2", predict.toList()[0].first)
-        /**
-         * HEADの予測
-         */
+        // HEADの予測
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "head", exp.score)
         Assert.assertEquals(6, predict.size)
         Assert.assertEquals("http://ex.com/C", predict.toList()[0].first)
@@ -77,23 +71,17 @@ class TransRTest {
         val query = LoadQuery(ClassLoader.getSystemResource("query.csv").path)
         val exp = query.exps[0]
 
-        /**
-         * TAIL の予測
-         */
+        // TAIL の予測
         var predict = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
         Assert.assertEquals(6, predict.size)
         println(predict)
 //        Assert.assertEquals("http://ex.com/C", predict.toList()[0].first)
 
-        /**
-         * RELATIONの予測
-         */
+        // RELATIONの予測
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "relation", exp.score)
         Assert.assertEquals(3, predict.size)
         Assert.assertEquals("http://ex.com/r2", predict.toList()[0].first)
-        /**
-         * HEADの予測
-         */
+        // HEADの予測
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "head", exp.score)
         Assert.assertEquals(6, predict.size)
         Assert.assertEquals("http://ex.com/C", predict.toList()[0].first)
