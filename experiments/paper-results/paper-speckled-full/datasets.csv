@@ -1,0 +1,2 @@
+dataset,train,valid,test,evaluated_test,graph_entities,relations,entity_candidates,property_endpoint_triples
+SpeckledBand,4342,0,4342,4342,2234,43,2243,68

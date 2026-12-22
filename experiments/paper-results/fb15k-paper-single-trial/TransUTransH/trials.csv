@@ -1,0 +1,2 @@
+dataset,model,task,statistic,trial,seed,epochs,dimension,rate,optimizer,queries,mean_rank_raw,mean_rank_filtered,hits10_raw_percent,hits10_filtered_percent
+FB15K,TransU(TransH),entity,trial,1,0,1000,200,0.001,adam,118142,173.53950330957662,61.95085574986034,45.69331821028931,63.38897259230418

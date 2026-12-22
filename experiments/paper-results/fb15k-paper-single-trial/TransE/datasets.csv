@@ -1,0 +1,2 @@
+dataset,train,valid,test,evaluated_test,graph_entities,relations,entity_candidates,property_endpoint_triples
+FB15K,483142,50000,59071,59071,14951,1345,14951,0
