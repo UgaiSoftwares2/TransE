@@ -262,6 +262,8 @@ abstract class Embedding {
         }
     }
 
+    internal fun samplesInBatch(batch: Int): Int = fbH.size / nbatches + if (batch < fbH.size % nbatches) 1 else 0
+
     protected fun randMax(x: Int): Int = (srandom.nextDouble() * x).toInt()
 
     protected fun add(

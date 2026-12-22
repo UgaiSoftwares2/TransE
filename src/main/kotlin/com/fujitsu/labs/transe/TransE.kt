@@ -236,15 +236,14 @@ class TransE : Embedding {
     private fun bfgs() {
         logger.info("Start BFGS")
         res = 0.0
-        val batchsize = fbH.size / nbatches
-        val remainder = fbH.size % nbatches
-        logger.info("batchsize: $batchsize")
+        val batchSize = fbH.size / nbatches
+        logger.info("batchsize: $batchSize")
         for (epoch in 0 until nepoch) {
             res = 0.0
             for (batch in 0 until nbatches) {
                 relationTmp = relationVec.clone()
                 entityTmp = entityVec.clone()
-                for (k in 0 until batchsize + if (batch < remainder) 1 else 0) {
+                for (k in 0 until samplesInBatch(batch)) {
                     val i = randMax(fbH.size)
                     var j = randMax(entityNum)
                     var pr = 500.0
