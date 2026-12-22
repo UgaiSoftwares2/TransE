@@ -141,6 +141,8 @@ fun main(args: Array<String>) {
                                 setProperty("transh.epsilon", "0.01")
                                 setProperty("complex.regWeight", "0.001")
                                 setProperty("complex.epsilon", "1e-8")
+                                setProperty("complex.negativeRatio", "1")
+                                setProperty("complex.validationInterval", "50")
                             }
                         val parameterFile = output.resolve("${data.name}-${model.name}-trial-${i + 1}.properties")
                         parameterFile.outputStream().use { properties.store(it, "TransU paper experiment") }

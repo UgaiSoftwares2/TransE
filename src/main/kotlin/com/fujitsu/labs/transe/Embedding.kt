@@ -82,9 +82,9 @@ abstract class Embedding {
      */
     constructor(fileName: String) : this(FileInputStream(fileName))
 
-    private constructor(stream: InputStream) {
-        val property = Properties()
-        stream.use { property.load(it) }
+    private constructor(stream: InputStream) : this(Properties().apply { stream.use { load(it) } })
+
+    protected constructor(property: Properties) {
         logger.debug(property.toString())
         rate = property.getProperty("rate").toDouble()
         method = property.getProperty("method").toInt()

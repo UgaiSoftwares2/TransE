@@ -11,6 +11,7 @@ import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
 import org.nd4j.linalg.api.ndarray.INDArray
 import org.nd4j.linalg.ops.transforms.Transforms
+import java.util.Properties
 import kotlin.math.abs
 import kotlin.math.sign
 import kotlin.math.sqrt
@@ -33,6 +34,7 @@ open class TransE : Embedding {
 
     constructor(fileName: String) : super(fileName)
     constructor() : super()
+    internal constructor(properties: Properties) : super(properties)
 
     /**
      * ヘッドとテールからリレーションを予測するメソッド.
@@ -224,11 +226,21 @@ open class TransE : Embedding {
     fun run(
         validationTriples: List<Triple<String, String, String>>,
         patience: Int? = null,
+    ) = runTraining(validationTriples, patience, nepoch)
+
+    internal fun pretrain(epochs: Int) = runTraining(emptyList(), null, epochs)
+
+    internal fun copyRelationVectors(): Array<DoubleArray> = Array(relationVec.size) { relationVec[it].copyOf() }
+
+    private fun runTraining(
+        validationTriples: List<Triple<String, String, String>>,
+        patience: Int?,
+        epochs: Int,
     ) {
         require(n > 0) { "Embedding dimension must be positive" }
         require(rate.isFinite() && rate > 0) { "Learning rate must be finite and positive" }
         require(margin.isFinite() && margin >= 0) { "Margin must be finite and non-negative" }
-        require(nbatches > 0 && nepoch >= 0) { "Invalid batch or epoch count" }
+        require(nbatches > 0 && epochs >= 0) { "Invalid batch or epoch count" }
         require(patience == null || (patience > 0 && validationTriples.isNotEmpty())) { "Patience requires validation triples" }
         val validation =
             validationTriples.map { (head, tail, relation) ->
@@ -243,7 +255,7 @@ open class TransE : Embedding {
         logger.info("Start Initializing")
         val timeElapsed = measureTimeMillis { initializeVectors() }
         logger.info("End Initializing (${timeElapsed}ms)")
-        train(validation, patience)
+        train(validation, patience, epochs)
         clearPredictionCaches()
     }
 
@@ -271,6 +283,7 @@ open class TransE : Embedding {
     private fun train(
         validation: List<Triple<Int, Int, Int>>,
         patience: Int?,
+        epochs: Int,
     ) {
         logger.info("Start Learning")
         val vectors = trainingEntityVec
@@ -281,7 +294,7 @@ open class TransE : Embedding {
         var bestRank = Double.POSITIVE_INFINITY
         var bestVectors: List<DoubleArray>? = null
         var staleEpochs = 0
-        for (epoch in 0 until nepoch) {
+        for (epoch in 0 until epochs) {
             res = 0.0
             for (i in order.lastIndex downTo 1) {
                 val j = randMax(i + 1)

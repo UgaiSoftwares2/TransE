@@ -8,9 +8,15 @@ import org.nd4j.linalg.api.ndarray.INDArray
 import org.nd4j.linalg.factory.Nd4j
 import org.nd4j.linalg.ops.transforms.Transforms
 import java.io.EOFException
+import java.io.FileInputStream
 import java.io.IOException
 import java.io.ObjectInputStream
 import java.io.ObjectOutputStream
+import java.util.BitSet
+import java.util.Properties
+import kotlin.math.abs
+import kotlin.math.sign
+import kotlin.math.sqrt
 
 /**
  * TransRを用いた学習、予測を行うクラス.
@@ -28,13 +34,28 @@ open class TransR : Embedding {
     private var rightVar: MutableMap<Int, Double> = mutableMapOf()
     private var a: Array<Array<DoubleArray>> = arrayOf()
     private var m: Int = 0
+    private val pretrainingProperties: Properties
+    private var pretrainEpochs = 0
+    private var batchSize: Int? = null
+    protected val relationDimension: Int get() = m
 
-    constructor(fileName: String) : super(fileName) {
-        m = n
+    constructor(fileName: String) : this(Properties().apply { FileInputStream(fileName).use { load(it) } })
+
+    constructor() : this(Properties().apply { ClassLoader.getSystemResourceAsStream("params.properties").use { load(it) } })
+
+    private constructor(properties: Properties) : super(properties) {
+        pretrainingProperties = properties
+        loadParameters(properties)
     }
 
-    constructor() : super() {
-        m = n
+    private fun loadParameters(properties: Properties) {
+        m = properties.getProperty("transr.relationDimension", n.toString()).toInt()
+        pretrainEpochs = properties.getProperty("transr.pretrainEpochs", nepoch.toString()).toInt()
+        batchSize = properties.getProperty("transr.batchSize")?.toInt()
+        require(n > 0 && m > 0) { "Embedding dimensions must be positive" }
+        require(nepoch >= 0 && pretrainEpochs >= 0) { "Epoch counts must be non-negative" }
+        require(nbatches > 0 && (batchSize == null || batchSize!! > 0)) { "Batch count and size must be positive" }
+        require(rate.isFinite() && rate > 0 && margin.isFinite() && margin >= 0) { "Invalid learning rate or margin" }
     }
 
     private var relationMatrixMap: Map<String, INDArray> = mapOf()
@@ -107,7 +128,7 @@ open class TransR : Embedding {
         runBlocking {
             entityMap.forEach {
                 launch(Dispatchers.Default) {
-                    val predict = Transforms.euclideanDistance(vecC, entityMap[it.key]!!.mmul(rMatrix))
+                    val predict = distance(vecC, entityMap[it.key]!!.mmul(rMatrix))
                     synchronized(map) {
                         map[it.key] = predict
                     }
@@ -135,7 +156,7 @@ open class TransR : Embedding {
         runBlocking {
             relationMap.forEach {
                 launch(Dispatchers.Default) {
-                    val predict = Transforms.euclideanDistance(vecC.mmul(erMatrix[it.key]), relationMap[it.key]!!)
+                    val predict = distance(vecC.mmul(erMatrix[it.key]), relationMap[it.key]!!)
                     synchronized(map) {
                         map[it.key] = predict
                     }
@@ -164,7 +185,7 @@ open class TransR : Embedding {
         runBlocking {
             entityMap.forEach {
                 launch(Dispatchers.Default) {
-                    val predict = Transforms.euclideanDistance(vecC, entityMap[it.key]!!.mmul(rMatrix))
+                    val predict = distance(vecC, entityMap[it.key]!!.mmul(rMatrix))
                     synchronized(map) {
                         map[it.key] = predict
                     }
@@ -189,7 +210,7 @@ open class TransR : Embedding {
         val vecR = relationMap[relation]
         val vecT = entityMap[tail]
         val relationMatrix = getRelationMatrixMap()[relation]
-        return Transforms.euclideanDistance(vecH!!.mmul(relationMatrix).add(vecR), vecT!!.mmul(relationMatrix)) < score
+        return distance(vecH!!.mmul(relationMatrix).add(vecR), vecT!!.mmul(relationMatrix)) < score
     }
 
     override fun prepare(
@@ -281,175 +302,223 @@ open class TransR : Embedding {
         return this
     }
 
+    private fun distance(
+        first: INDArray,
+        second: INDArray,
+    ): Double {
+        if (l1Flag) return Transforms.manhattanDistance(first, second)
+        val euclidean = Transforms.euclideanDistance(first, second)
+        return euclidean * euclidean
+    }
+
     private fun residual(
         head: Int,
         tail: Int,
         relation: Int,
-    ): DoubleArray =
-        DoubleArray(m) { column ->
-            var value = relationVec[relation][column]
-            for (row in 0 until n) {
-                value += (trainingEntities[head][row] - trainingEntities[tail][row]) * a[relation][row][column]
-            }
-            value
+    ): DoubleArray {
+        val values = relationVec[relation].copyOf()
+        val matrix = a[relation]
+        for (row in 0 until n) {
+            val difference = trainingEntities[head][row] - trainingEntities[tail][row]
+            for (column in 0 until m) values[column] += difference * matrix[row][column]
         }
+        return values
+    }
 
-    private fun distance(residual: DoubleArray): Double = residual.sumOf { if (l1Flag) kotlin.math.abs(it) else it * it }
+    private fun distance(residual: DoubleArray): Double = residual.sumOf { if (l1Flag) abs(it) else it * it }
 
     protected open fun initializeTrainingEntities(): Array<DoubleArray> = entityVec
 
     protected open fun samplesPerEpoch(): Int = fbH.size
 
     override fun run() {
+        adam?.reset()
         clearPredictionCaches()
         relationMatrixMap = emptyMap()
-        relationVec = Array(relationNum) { DoubleArray(m) }
-        entityVec = Array(entityNum) { DoubleArray(n) }
-        a = Array(relationNum) { Array(n) { DoubleArray(m) } }
-        runBlocking {
-            launch(Dispatchers.Default) {
-                for (i in 0 until relationNum) {
-                    for (jj in 0 until n) {
-                        for (ii in 0 until m) {
-                            if (ii == jj) {
-                                a[i][jj][ii] = 1.0
-                            } else {
-                                a[i][jj][ii] = 0.0
-                            }
-                        }
-                    }
-                }
-            }
-            launch(Dispatchers.Default) {
-                for (i in 0 until relationNum) {
-                    for (ii in 0 until m)
-                        relationVec[i][ii] = randn(0.0, 1.0 / m.toDouble(), -1.0, 1.0)
-                }
-            }
-            launch(Dispatchers.Default) {
-                for (i in 0 until entityNum) {
-                    for (ii in 0 until n)
-                        entityVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
-                    norm(entityVec[i])
-                }
-            }
-        }
+        initializeFromTransE()
+        a = Array(relationNum) { Array(n) { row -> DoubleArray(m) { column -> if (row == column) 1.0 else 0.0 } } }
         trainingEntities = initializeTrainingEntities()
-        entityNdMap0 = emptyMap()
-        relationNdMap0 = emptyMap()
+        trainingEntities.forEach { norm(it) }
+        relationVec.forEach { norm(it) }
+        train()
+        clearPredictionCaches()
         relationMatrixMap = emptyMap()
-        bfgs()
     }
 
-    private fun bfgs() {
+    private fun initializeFromTransE() {
+        val model = TransE(pretrainingProperties)
+        val entities = List(entityNum) { id2entity.getValue(it) }
+        val relations = List(relationNum) { id2relation.getValue(it) }
+        val triples =
+            fbH.indices.map { i ->
+                Triple(id2entity.getValue(fbH[i]), id2entity.getValue(fbL[i]), id2relation.getValue(fbR[i]))
+            }
+        model.prepare(entities, relations, triples)
+        model.pretrain(pretrainEpochs)
+        entityVec = model.entityVec
+        // The rectangular identity maps the common coordinates. Nonzero initial values let extra relation axes learn.
+        val bound = 1.0 / sqrt(m.toDouble())
+        relationVec =
+            model.copyRelationVectors().map { pretrained ->
+                DoubleArray(m) { i -> if (i < pretrained.size) pretrained[i] else rand(-bound, bound) }
+            }.toTypedArray()
+    }
+
+    internal data class TrainingPair(val head: Int, val tail: Int, val relation: Int, val negativeHead: Int, val negativeTail: Int)
+
+    private fun train() {
         val samples = samplesPerEpoch()
+        val order = (0 until samples).toMutableList()
+        val seenEndpoints = Array(relationNum) { BitSet(trainingEntities.size) }
+        for (i in fbH.indices) {
+            seenEndpoints[fbR[i]].set(fbH[i])
+            seenEndpoints[fbR[i]].set(fbL[i])
+        }
         logger.info("samples per epoch: $samples")
         for (epoch in 0 until nepoch) {
             res = 0.0
-            for (k in 0 until samples) {
-                val i = randMax(fbH.size)
-                val head = fbH[i]
-                val tail = fbL[i]
-                val relation = fbR[i]
-                val probability =
-                    if (method == 0) {
-                        0.5
-                    } else {
-                        rightMean.getValue(relation) /
-                            (rightMean.getValue(relation) + leftMean.getValue(relation))
-                    }
-                val corruptTail = rand(0.0, 1.0) < probability
-                val replacement = negativeEntity(head, tail, relation, corruptTail, trainingEntities.size)
-                val replaceTail = if (replacement == null) !corruptTail else corruptTail
-                val j = replacement ?: negativeEntity(head, tail, relation, replaceTail, trainingEntities.size) ?: continue
-                val negativeHead = if (replaceTail) head else j
-                val negativeTail = if (replaceTail) j else tail
-                trainKb(head, tail, relation, negativeHead, negativeTail)
-                norm(relationVec[relation])
-                for (entity in setOf(head, tail, j)) {
-                    norm(trainingEntities[entity])
-                    norm(trainingEntities[entity], a[relation])
+            for (i in order.lastIndex downTo 1) {
+                val j = randMax(i + 1)
+                val value = order[i]
+                order[i] = order[j]
+                order[j] = value
+            }
+            var start = 0
+            var batch = 0
+            while (start < samples) {
+                val count = minOf(batchSize ?: samplesInBatch(batch), samples - start)
+                val end = start + count
+                val pairs = ArrayList<TrainingPair>(count)
+                val endpoints = mutableMapOf<Int, BitSet>()
+                for (position in start until end) {
+                    val i = order[position]
+                    val head = fbH[i]
+                    val tail = fbL[i]
+                    val relation = fbR[i]
+                    val probability =
+                        if (method == 0) {
+                            0.5
+                        } else {
+                            rightMean.getValue(relation) /
+                                (rightMean.getValue(relation) + leftMean.getValue(relation))
+                        }
+                    val (replacement, replaceTail) =
+                        sampleNegative(head, tail, relation, rand(0.0, 1.0) < probability, trainingEntities.size)
+                            ?: continue
+                    pairs.add(
+                        TrainingPair(head, tail, relation, if (replaceTail) head else replacement, if (replaceTail) replacement else tail),
+                    )
+                    val ids = endpoints.getOrPut(relation) { BitSet(trainingEntities.size) }
+                    ids.set(head)
+                    ids.set(tail)
+                    ids.set(replacement)
                 }
+                updateBatch(pairs)
+                for ((relation, ids) in endpoints) {
+                    seenEndpoints[relation].or(ids)
+                    enforceConstraints(relation, ids)
+                }
+                start = end
+                batch++
             }
             logger.info("epoch:$epoch $res")
+            epochListener?.invoke(epoch + 1, res)
         }
+        // A later update can change a shared entity or its projection. Recheck every observed positive and negative endpoint.
+        // Scaling an entity down cannot violate a constraint already checked with another fixed matrix.
+        for (relation in seenEndpoints.indices) enforceConstraints(relation, seenEndpoints[relation])
     }
 
-    private fun trainKb(
-        head: Int,
-        tail: Int,
-        relation: Int,
-        negativeHead: Int,
-        negativeTail: Int,
-    ) {
-        val positive = residual(head, tail, relation)
-        val negative = residual(negativeHead, negativeTail, relation)
-        val loss = margin + distance(positive) - distance(negative)
-        if (loss <= 0.0) return
-        res += loss
-
-        // Evaluate both residuals before updating any shared vector or projection matrix.
-        val positiveGradient = DoubleArray(m) { if (l1Flag) kotlin.math.sign(positive[it]) else 2 * positive[it] }
-        val negativeGradient = DoubleArray(m) { if (l1Flag) kotlin.math.sign(negative[it]) else 2 * negative[it] }
-        val matrix = a[relation]
-        val relationVector = relationVec[relation]
-        val headVector = trainingEntities[head]
-        val tailVector = trainingEntities[tail]
-        val negativeHeadVector = trainingEntities[negativeHead]
-        val negativeTailVector = trainingEntities[negativeTail]
-        for (row in 0 until n) {
-            val difference = headVector[row] - tailVector[row]
-            val negativeDifference = negativeHeadVector[row] - negativeTailVector[row]
-            var entityGradient = 0.0
-            var negativeEntityGradient = 0.0
-            for (column in 0 until m) {
-                val p = positiveGradient[column]
-                val q = negativeGradient[column]
-                entityGradient += matrix[row][column] * p
-                negativeEntityGradient += matrix[row][column] * q
-                matrix[row][column] -= rate * (difference * p - negativeDifference * q)
-            }
-            headVector[row] -= rate * entityGradient
-            tailVector[row] += rate * entityGradient
-            negativeHeadVector[row] += rate * negativeEntityGradient
-            negativeTailVector[row] -= rate * negativeEntityGradient
-        }
-        for (column in 0 until m) {
-            relationVector[column] -= rate * (positiveGradient[column] - negativeGradient[column])
-        }
-    }
-
-    private fun norm(
-        a: DoubleArray,
-        aa: Array<DoubleArray>,
-    ) {
-        while (true) {
-            var x = 0.0
-            for (ii in 0 until m) {
-                var tmp = 0.0
-                for (jj in 0 until n)
-                    tmp += aa[jj][ii] * a[jj]
-                x += sqr(tmp)
-            }
-            if (x > 1) {
-                val lambda = 1.0
-                for (ii in 0 until m) {
-                    var tmp = 0.0
-                    for (jj in 0 until n)
-                        tmp += aa[jj][ii] * a[jj]
-                    tmp *= 2.0
-                    for (jj in 0 until n) {
-                        aa[jj][ii] -= rate * lambda * tmp * a[jj]
-                        a[jj] -= rate * lambda * tmp * aa[jj][ii]
-                    }
+    internal fun updateBatch(pairs: List<TrainingPair>) {
+        val vectorGradients = mutableMapOf<DoubleArray, DoubleArray>()
+        val matrixGradients = mutableMapOf<Int, Array<DoubleArray>>()
+        for ((head, tail, relation, negativeHead, negativeTail) in pairs) {
+            val positive = residual(head, tail, relation)
+            val negative = residual(negativeHead, negativeTail, relation)
+            val loss = margin + distance(positive) - distance(negative)
+            check(loss.isFinite()) { "Non-finite TransR training loss" }
+            if (loss <= 0.0) continue
+            res += loss
+            val p = DoubleArray(m) { if (l1Flag) sign(positive[it]) else 2 * positive[it] }
+            val q = DoubleArray(m) { if (l1Flag) sign(negative[it]) else 2 * negative[it] }
+            val matrix = a[relation]
+            val matrixGradient = matrixGradients.getOrPut(relation) { Array(n) { DoubleArray(m) } }
+            val headVector = trainingEntities[head]
+            val tailVector = trainingEntities[tail]
+            val negativeHeadVector = trainingEntities[negativeHead]
+            val negativeTailVector = trainingEntities[negativeTail]
+            val headGradient = vectorGradients.getOrPut(headVector) { DoubleArray(n) }
+            val tailGradient = vectorGradients.getOrPut(tailVector) { DoubleArray(n) }
+            val negativeHeadGradient = vectorGradients.getOrPut(negativeHeadVector) { DoubleArray(n) }
+            val negativeTailGradient = vectorGradients.getOrPut(negativeTailVector) { DoubleArray(n) }
+            val relationGradient = vectorGradients.getOrPut(relationVec[relation]) { DoubleArray(m) }
+            for (row in 0 until n) {
+                val difference = headVector[row] - tailVector[row]
+                val negativeDifference = negativeHeadVector[row] - negativeTailVector[row]
+                var entityGradient = 0.0
+                var negativeEntityGradient = 0.0
+                for (column in 0 until m) {
+                    entityGradient += matrix[row][column] * p[column]
+                    negativeEntityGradient += matrix[row][column] * q[column]
+                    matrixGradient[row][column] += difference * p[column] - negativeDifference * q[column]
                 }
+                headGradient[row] += entityGradient
+                tailGradient[row] -= entityGradient
+                negativeHeadGradient[row] -= negativeEntityGradient
+                negativeTailGradient[row] += negativeEntityGradient
+            }
+            for (column in 0 until m) relationGradient[column] += p[column] - q[column]
+        }
+        // All gradients use the same pre-update parameters, including shared TransU rows.
+        for ((vector, gradient) in vectorGradients) {
+            if (adam != null) {
+                adam.update(vector, gradient)
             } else {
-                break
+                for (i in vector.indices) vector[i] -= rate * gradient[i]
+            }
+        }
+        for ((relation, gradient) in matrixGradients) {
+            for (row in 0 until n) {
+                if (adam != null) {
+                    adam.update(a[relation][row], gradient[row])
+                } else {
+                    for (column in 0 until m) a[relation][row][column] -= rate * gradient[row][column]
+                }
             }
         }
     }
 
-    private fun sqr(x: Double): Double {
-        return x * x
+    private fun enforceConstraints(
+        relation: Int,
+        endpoints: BitSet,
+    ) {
+        norm(relationVec[relation])
+        var entity = endpoints.nextSetBit(0)
+        while (entity >= 0) {
+            val vector = trainingEntities[entity]
+            norm(vector)
+            constrainProjection(vector, a[relation])
+            entity = endpoints.nextSetBit(entity + 1)
+        }
     }
+
+    // A finite projection onto the radial bound ||e M_r||_2 <= 1, leaving the learned matrix unchanged.
+    private fun constrainProjection(
+        vector: DoubleArray,
+        matrix: Array<DoubleArray>,
+    ) {
+        var squaredLength = 0.0
+        for (column in 0 until m) {
+            var projected = 0.0
+            for (row in 0 until n) projected += vector[row] * matrix[row][column]
+            squaredLength += projected * projected
+        }
+        check(squaredLength.isFinite()) { "Non-finite TransR projection" }
+        if (squaredLength > 1.0) {
+            val length = sqrt(squaredLength)
+            for (i in vector.indices) vector[i] /= length
+        }
+    }
+
+    private fun sqr(x: Double): Double = x * x
 }

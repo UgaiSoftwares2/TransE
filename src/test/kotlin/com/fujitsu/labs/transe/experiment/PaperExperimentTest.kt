@@ -5,9 +5,11 @@ import com.fujitsu.labs.transe.Embedding
 import com.fujitsu.labs.transe.SparseAdam
 import com.fujitsu.labs.transe.TransE
 import com.fujitsu.labs.transe.TransH
+import com.fujitsu.labs.transe.TransR
 import com.fujitsu.labs.transe.TransU
 import com.fujitsu.labs.transe.TransUComplEx
 import com.fujitsu.labs.transe.TransUTransH
+import com.fujitsu.labs.transe.TransUTransR
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -85,8 +87,9 @@ class PaperExperimentTest {
     }
 
     @Test
-    fun adamUpdatesAreSeededForAllPaperModels() {
-        val factories: List<(String) -> Embedding> = listOf(::TransE, ::TransH, ::TransU, ::TransUTransH, ::ComplEx, ::TransUComplEx)
+    fun adamUpdatesAreSeededForAllModels() {
+        val factories: List<(String) -> Embedding> =
+            listOf(::TransE, ::TransH, ::TransR, ::TransU, ::TransUTransH, ::TransUTransR, ::ComplEx, ::TransUComplEx)
         val params = folder.newFile("model.properties")
         val entities = listOf("a", "b", "c", "r")
         val relations = listOf("r")

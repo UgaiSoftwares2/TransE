@@ -13,8 +13,13 @@ import kotlin.math.sqrt
  * TransH: Knowledge Graph Embedding by Translating on Hyperplanes (Wang et al., AAAI 2014).
  * https://doi.org/10.1609/aaai.v28i1.8870
  */
-class TransH : Embedding {
+open class TransH : Embedding {
     private val logger = KotlinLogging.logger {}
+    protected open val vectorFormat = "TransH:1"
+    protected var useL1Distance = false
+        private set
+    private var trainingEntities: Array<DoubleArray> = emptyArray()
+    private var explicitBatchSize: Int? = null
     private var normals: Array<DoubleArray> = emptyArray()
     private var headCorruptionProbability = DoubleArray(0)
     private var constraintWeight = 0.25
@@ -35,6 +40,8 @@ class TransH : Embedding {
     private fun loadParameters(properties: Properties) {
         constraintWeight = properties.getProperty("transh.constraintWeight", "0.25").toDouble()
         orthogonalityTolerance = properties.getProperty("transh.epsilon", "0.01").toDouble()
+        explicitBatchSize = properties.getProperty("transh.batchSize")?.toInt()
+        require(explicitBatchSize?.let { it > 0 } ?: true)
         require(n >= 2 && nbatches > 0 && nepoch >= 0)
         require(rate.isFinite() && rate > 0 && margin.isFinite() && margin >= 0)
         require(constraintWeight.isFinite() && constraintWeight >= 0)
@@ -70,6 +77,7 @@ class TransH : Embedding {
         entityVec = emptyArray()
         relationVec = emptyArray()
         normals = emptyArray()
+        trainingEntities = emptyArray()
         entityNdMap0 = emptyMap()
         relationNdMap0 = emptyMap()
 
@@ -106,23 +114,24 @@ class TransH : Embedding {
         fun randomVector() = DoubleArray(n) { rand(-bound, bound) }
         entityVec = Array(entityNum) { randomVector().also { norm(it) } }
         normals = Array(relationNum) { randomVector().also { normalizeNormal(it) } }
-        relationVec =
-            Array(relationNum) { r ->
-                randomVector().also { translation ->
-                    val normal = normals[r]
-                    val projection = dot(translation, normal)
-                    for (i in translation.indices) translation[i] -= projection * normal[i]
-                    norm(translation)
-                }
-            }
+        relationVec = Array(relationNum) { randomVector() }
+        trainingEntities = initializeTrainingEntities()
+        for (r in relationVec.indices) {
+            val translation = relationVec[r]
+            val normal = normals[r]
+            val projection = dot(translation, normal)
+            for (i in translation.indices) translation[i] -= projection * normal[i]
+            norm(translation)
+        }
+        useL1Distance = false
         entityNdMap0 = emptyMap()
         relationNdMap0 = emptyMap()
         res = 0.0
         val order = fbH.indices.toMutableList()
         if (order.isEmpty()) return
         val batches = minOf(nbatches, order.size)
-        val batchSize = order.size / batches
-        val remainder = order.size % batches
+        val batchSize = explicitBatchSize ?: (order.size / batches)
+        val remainder = if (explicitBatchSize == null) order.size % batches else 0
         repeat(nepoch) { epoch ->
             res = 0.0
             for (i in order.lastIndex downTo 1) {
@@ -132,108 +141,107 @@ class TransH : Embedding {
                 order[j] = value
             }
             var start = 0
-            repeat(batches) { batch ->
-                val end = start + batchSize + if (batch < remainder) 1 else 0
-                trainBatch(order.subList(start, end))
+            var batch = 0
+            while (start < order.size) {
+                val end = start + minOf(order.size - start, batchSize + if (batch < remainder) 1 else 0)
+                val indices = order.subList(start, end)
+                val pairs =
+                    indices.mapNotNull { index ->
+                        val head = fbH[index]
+                        val tail = fbL[index]
+                        val relation = fbR[index]
+                        val corruptTail = rand(0.0, 1.0) >= headCorruptionProbability[relation]
+                        val (replacement, replaceTail) =
+                            sampleNegative(head, tail, relation, corruptTail, trainingEntities.size) ?: return@mapNotNull null
+                        TrainingPair(head, tail, relation, if (replaceTail) head else replacement, if (replaceTail) replacement else tail)
+                    }
+                updateBatch(pairs)
                 start = end
+                batch++
             }
             logger.info("epoch:$epoch $res")
             epochListener?.invoke(epoch + 1, res)
         }
     }
 
-    private fun trainBatch(indices: List<Int>) {
-        val entityGradients = mutableMapOf<Int, DoubleArray>()
-        val translationGradients = mutableMapOf<Int, DoubleArray>()
-        val normalGradients = mutableMapOf<Int, DoubleArray>()
-        for (index in indices) {
-            val head = fbH[index]
-            val tail = fbL[index]
-            val relation = fbR[index]
-            val corruptHead = rand(0.0, 1.0) < headCorruptionProbability[relation]
-            val candidate = negativeEntity(head, tail, relation, !corruptHead)
-            val replaceHead = if (candidate == null) !corruptHead else corruptHead
-            val replacement = candidate ?: negativeEntity(head, tail, relation, !replaceHead) ?: continue
-            val negativeHead = if (replaceHead) replacement else head
-            val negativeTail = if (replaceHead) tail else replacement
-            val translation = relationVec[relation]
-            val normal = normals[relation]
-            val positive = residual(entityVec[head], entityVec[tail], translation, normal)
-            val negative = residual(entityVec[negativeHead], entityVec[negativeTail], translation, normal)
+    protected open fun initializeTrainingEntities(): Array<DoubleArray> = entityVec
+
+    internal data class TrainingPair(val head: Int, val tail: Int, val relation: Int, val negativeHead: Int, val negativeTail: Int)
+
+    internal fun updateBatch(pairs: List<TrainingPair>) {
+        // Arrays use reference identity, so shared entity/translation vectors receive a single combined update.
+        val gradients = mutableMapOf<DoubleArray, DoubleArray>()
+
+        fun gradient(vector: DoubleArray) = gradients.getOrPut(vector) { DoubleArray(n) }
+        for ((h, t, r, nh, nt) in pairs) {
+            val head = trainingEntities[h]
+            val tail = trainingEntities[t]
+            val negativeHead = trainingEntities[nh]
+            val negativeTail = trainingEntities[nt]
+            val translation = relationVec[r]
+            val normal = normals[r]
+            val positive = residual(head, tail, translation, normal)
+            val negative = residual(negativeHead, negativeTail, translation, normal)
             val loss = margin + dot(positive, positive) - dot(negative, negative)
-            val translationGradient = translationGradients.getOrPut(relation) { DoubleArray(n) }
-            val normalGradient = normalGradients.getOrPut(relation) { DoubleArray(n) }
-            val headGradient = entityGradients.getOrPut(head) { DoubleArray(n) }
-            val tailGradient = entityGradients.getOrPut(tail) { DoubleArray(n) }
-            val negativeHeadGradient = entityGradients.getOrPut(negativeHead) { DoubleArray(n) }
-            val negativeTailGradient = entityGradients.getOrPut(negativeTail) { DoubleArray(n) }
             if (loss <= 0.0) continue
             res += loss
             accumulateScoreGradient(
-                entityVec[head],
-                entityVec[tail],
+                head,
+                tail,
                 normal,
                 positive,
                 1.0,
-                headGradient,
-                tailGradient,
-                translationGradient,
-                normalGradient,
+                gradient(head),
+                gradient(tail),
+                gradient(translation),
+                gradient(normal),
             )
             accumulateScoreGradient(
-                entityVec[negativeHead],
-                entityVec[negativeTail],
+                negativeHead,
+                negativeTail,
                 normal,
                 negative,
                 -1.0,
-                negativeHeadGradient,
-                negativeTailGradient,
-                translationGradient,
-                normalGradient,
+                gradient(negativeHead),
+                gradient(negativeTail),
+                gradient(translation),
+                gradient(normal),
             )
         }
 
-        // Equation (4): add each participating parameter's soft constraint once per batch.
-        // Average the batch gradient so that the learning rate is independent of batch size.
-        val step = rate / indices.size
-        for ((id, gradient) in entityGradients) {
-            val entity = entityVec[id]
-            val violation = dot(entity, entity) - 1.0
-            if (violation > 0.0) {
-                res += constraintWeight * violation
-                for (i in entity.indices) gradient[i] += 2.0 * constraintWeight * entity[i]
+        // Equation (4): include every entity and relation in the soft constraints.
+        if (constraintWeight > 0.0) {
+            for (entity in trainingEntities) {
+                val violation = dot(entity, entity) - 1.0
+                if (violation > 0.0) {
+                    res += constraintWeight * violation
+                    val entityGradient = gradient(entity)
+                    for (i in entity.indices) entityGradient[i] += 2.0 * constraintWeight * entity[i]
+                }
             }
-            update(entity, gradient, step)
+            for (r in relationVec.indices) {
+                val translation = relationVec[r]
+                val normal = normals[r]
+                res += constraintWeight *
+                    accumulateOrthogonalityGradient(
+                        translation,
+                        normal,
+                        orthogonalityTolerance,
+                        constraintWeight,
+                        gradient(translation),
+                        gradient(normal),
+                    )
+            }
         }
-        for ((id, gradient) in translationGradients) {
-            val translation = relationVec[id]
-            val normal = normals[id]
-            val normalGradient = normalGradients.getValue(id)
-            res += constraintWeight *
-                accumulateOrthogonalityGradient(
-                    translation,
-                    normal,
-                    orthogonalityTolerance,
-                    constraintWeight,
-                    gradient,
-                    normalGradient,
-                )
-            update(translation, gradient, step)
-            update(normal, normalGradient, step)
-            normalizeNormal(normal)
+        // Sum the gradients before the SGD update, including shared parameters.
+        for ((vector, gradient) in gradients) {
+            if (adam != null) {
+                adam.update(vector, gradient)
+            } else {
+                for (i in vector.indices) vector[i] -= rate * gradient[i]
+            }
         }
-    }
-
-    private fun update(
-        vector: DoubleArray,
-        gradient: DoubleArray,
-        step: Double,
-    ) {
-        if (adam != null) {
-            adam.update(vector, gradient, step / rate)
-        } else {
-            for (i in vector.indices) vector[i] -= step * gradient[i]
-        }
+        for (normal in normals) normalizeNormal(normal)
     }
 
     private fun normalizeNormal(normal: DoubleArray) {
@@ -250,7 +258,7 @@ class TransH : Embedding {
         tail: Int,
         relation: Int,
     ): Double {
-        return hyperplaneDistance(entityVec[head], entityVec[tail], relationVec[relation], normals[relation], false)
+        return hyperplaneDistance(entityVec[head], entityVec[tail], relationVec[relation], normals[relation], useL1Distance)
     }
 
     internal override fun evaluationScore(
@@ -305,24 +313,31 @@ class TransH : Embedding {
     }
 
     override fun writeModelData(output: ObjectOutputStream) {
-        output.writeObject(VECTOR_FORMAT)
+        output.writeObject(vectorFormat)
         output.writeObject(normals)
     }
 
-    @Suppress("UNCHECKED_CAST")
     override fun readModelData(
         input: ObjectInputStream,
         entities: Array<DoubleArray>,
         relations: Array<DoubleArray>,
     ) {
-        val loadedNormals =
-            try {
-                val format = input.readObject()
-                if (format != VECTOR_FORMAT) throw IOException("Unsupported TransH vector format: $format")
-                input.readObject() as? Array<DoubleArray?> ?: throw IOException("Invalid TransH normals")
-            } catch (e: EOFException) {
-                throw IOException("TransH hyperplane data is missing", e)
-            }
+        try {
+            val format = input.readObject()
+            if (format != vectorFormat) throw IOException("Unsupported TransH vector format: $format")
+            restoreHyperplanes(readNormals(input, entities, relations), false)
+        } catch (e: EOFException) {
+            throw IOException("TransH hyperplane data is missing", e)
+        }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    protected fun readNormals(
+        input: ObjectInputStream,
+        entities: Array<DoubleArray>,
+        relations: Array<DoubleArray>,
+    ): Array<DoubleArray> {
+        val loadedNormals = input.readObject() as? Array<DoubleArray?> ?: throw IOException("Invalid TransH normals")
         val dimension = entities.firstOrNull()?.size ?: relations.firstOrNull()?.size ?: n
         if (dimension < 2 ||
             (entities.asSequence() + relations.asSequence()).any { it.size != dimension || it.any { value -> !value.isFinite() } } ||
@@ -333,18 +348,25 @@ class TransH : Embedding {
         ) {
             throw IOException("Invalid TransH vector dimensions or hyperplane normals")
         }
-        normals = loadedNormals as Array<DoubleArray>
+        return loadedNormals as Array<DoubleArray>
+    }
+
+    protected fun restoreHyperplanes(
+        loadedNormals: Array<DoubleArray>,
+        legacyL1: Boolean,
+    ) {
+        normals = loadedNormals
+        useL1Distance = legacyL1
+        trainingEntities = emptyArray()
         fbH.clear()
         fbL.clear()
         fbR.clear()
         ok.clear()
         entity2num.clear()
-        headCorruptionProbability = DoubleArray(relations.size)
+        headCorruptionProbability = DoubleArray(loadedNormals.size)
     }
 
     companion object {
-        private const val VECTOR_FORMAT = "TransH:1"
-
         private fun dot(
             a: DoubleArray,
             b: DoubleArray,
