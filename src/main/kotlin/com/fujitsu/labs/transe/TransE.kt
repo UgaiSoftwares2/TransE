@@ -210,6 +210,7 @@ open class TransE : Embedding {
     }
 
     override fun run() {
+        clearPredictionCaches()
         logger.info("Start Initializing")
         val timeElapsed = measureTimeMillis { initializeVectors() }
         entityNdMap0 = emptyMap()
