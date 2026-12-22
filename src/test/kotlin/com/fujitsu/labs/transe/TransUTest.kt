@@ -18,7 +18,7 @@ class TransUTest {
                 Triple("s", "B", "s"),
             )
         val model = TransU()
-        model.prepare(entities, relations, triples).run()
+        model.prepare(entities, relations, triples).run(listOf(Triple("B", "A", "r")), patience = 2)
 
         val file = File.createTempFile("transu", ".bin")
         try {

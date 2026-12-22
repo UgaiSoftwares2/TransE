@@ -190,7 +190,7 @@ http://example.org/Bob,http://example.org/birthplace,??PLACE(0.5)
 
 - `??PLACE(0.5)` は埋め込みによる予測変数です。主語、述語、目的語のどの位置にも指定できます。
 - `?PLACE` は SPARQL の通常の変数として使用できます。
-- TransE と TransU では予測スコアにユークリッド距離を用い、指定した閾値より小さい候補を採用します。
+- TransE と TransU では学習時と同じ距離（`l1Flag=true` は L1、`false` は L2）で予測し、指定した閾値より小さい候補を採用します。L1 の設定では従来のユークリッド距離を前提とした閾値を見直してください。
 
 プログラムは予測したトリプルを元の RDF グラフに追加し、CSV から生成した SPARQL を実行して、
 クエリの結果と予測スコアを出力します。
@@ -211,6 +211,7 @@ java -jar build/libs/TransE-all.jar -e TransU -l transu.bin graph.ttl query.csv
 | `-e` | モデル（TransE、TransH、TransR、TransU、TransUTransR、ComplEx、TransUComplEx、TransUTransH） |
 | `-r` | 入力形式（TURTLE、N-TRIPLES、N3、RDF/XML、CSV、TSV） |
 | `-p` | 学習パラメータファイル |
+| `-v` | TransE / TransU の学習時の検証グラフ（学習データと同じ入力形式） |
 | `-s` | 学習済みベクトルの保存先 |
 | `-l` | 学習済みベクトルの読み込み元 |
 | `-h` | ヘルプ |
@@ -248,12 +249,25 @@ Kotlin の `TransU("params.properties")` で指定できます。
 | `n` | 200 | 埋め込みベクトルの次元数 |
 | `rate` | 0.001 | 学習率 |
 | `margin` | 1.0 | 正例と負例のマージン |
-| `l1Flag` | true | 学習時の距離関数（true は L1、false は二乗 L2） |
+| `l1Flag` | true | 学習・予測時の距離関数（true は L1、false は L2） |
 | `method` | 0 | 負例生成（0 は一様、1 はリレーションごとの統計に基づくサンプリング） |
-| `nbatches` | 100 | バッチ数 |
+| `nbatches` | 100 | 1エポックあたりのミニバッチ数 |
 | `nepoch` | 1000 | エポック数 |
 
-TransU ではトリプル数がバッチ数より少ないグラフでも学習を実行します。
+### TransE 原論文の学習アルゴリズム
+
+[Bordes et al., 2013 の Algorithm 1](https://proceedings.neurips.cc/paper_files/paper/2013/file/1cecc7a77928ca8133fa24680a88d2f9-Paper.pdf#page=3) に従い、次元数 $n$ に対し $[-6/\sqrt{n},6/\sqrt{n}]$ の一様分布で初期化します。
+リレーションは初期化時に、エンティティは各ミニバッチの更新前（実装では初期化後と各更新後）にL2ノルムを1に正規化します。TransEの述語ベクトルには学習中のノルム制約を課しません。
+各エポックでトリプルを無作為に並べ替えてミニバッチに分け、正例ごとに既知正例を除く負例を生成します。マージンランキング損失の勾配をバッチ内で合計し、1回のSGD更新を行います。
+TransU は述語を含む学習候補の共有ベクトルをエンティティとして正規化し、1つのベクトルへの勾配を合算します。
+
+検証データを指定すると、各エポックのRaw Mean Rankを比較し、最良のパラメータを復元します。
+CLI では `-v validation.ttl` を指定します。検証データの識別子は学習グラフに含まれている必要があります。
+Kotlin API では、学習データを用いて `prepare` した後に `run(validationTriples)` を呼びます。任意の `patience` を指定すると、その回数のエポック連続で改善しない場合に終了します。
+検証データを指定しない場合は `nepoch` 回学習します。
+
+TransE / TransU ではトリプル数がバッチ数より少ないグラフでも学習を実行します。
+原論文のFB15Kの設定を試す場合は、`n=50`、`rate=0.01`、`margin=1.0`、`l1Flag=true`、`method=0`、`nepoch=1000` を学習パラメータファイルで指定してください。
 
 ComplEx の追加パラメータは次のとおりです。
 
