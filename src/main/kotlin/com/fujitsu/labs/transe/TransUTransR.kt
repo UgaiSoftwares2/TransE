@@ -11,6 +11,10 @@ class TransUTransR : TransR {
     constructor(fileName: String) : super(fileName)
     constructor() : super()
 
+    init {
+        require(relationDimension == n) { "TransU requires equal entity and relation dimensions" }
+    }
+
     override val vectorFormat: String = "TransU:1"
 
     override fun prepare(

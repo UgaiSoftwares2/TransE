@@ -46,6 +46,23 @@ TransU では各述語がエンティティとして現れた場合にも同一�
 - 主語・目的語の予測候補は $E$、述語の予測候補は $R$ とし、入力グラフでの役割に従って評価します。
 - 学習済みベクトルの保存・読み込みに対応しています。
 
+## TransR 原論文の学習アルゴリズム
+
+[Lin et al., 2015, Learning Entity and Relation Embeddings for Knowledge Graph Completion](https://doi.org/10.1609/aaai.v29i1.9491) に従い、まず TransE を事前学習し、得られたエンティティ・リレーションベクトルで初期化します。
+射影行列は初期化時に単位行列（異次元の場合は矩形の対角行列）とします。関係次元が異なる場合は、事前学習したリレーションの共通成分を引き継ぎ、余分な成分を切り詰めます。関係空間の方が広い場合は追加座標を $[-1/\sqrt{d},1/\sqrt{d}]$ の一様分布で初期化し、零勾配で追加次元が固定されることを防ぎます。
+
+正例と負例のマージンランキング損失を、ミニバッチ内の勾配を合計したSGDで最適化します。エンティティ・リレーションの L2 ノルムを1以下にし、射影後のエンティティの L2 ノルムが1を超える場合は元のベクトルを縮小します。
+バッチごとにサンプリングした主語・目的語・負例へ制約を適用し、学習終了時に観測済みの全エンティティ・リレーションの組を再検証します。
+学習と予測のスコアには共通して `l1Flag=true` なら L1、`false` なら論文の式(8)の二乗 L2 を使用します。従来のユークリッド距離の閾値はスコアに応じて調整してください。
+
+| 追加パラメータ | 既定値 | 説明 |
+| --- | --- | --- |
+| `transr.relationDimension` | `n` | 関係空間の次元。TransU(TransR)では `n` と同じ値を指定 |
+| `transr.pretrainEpochs` | `nepoch` | TransE 事前学習エポック数。0は初期化のみ |
+| `transr.batchSize` | 未指定 | 1バッチのサンプル数。未指定時は `nbatches` でエポックを分割 |
+
+原論文のFB15Kリンク予測条件は `n=50`、`transr.relationDimension=50`、`rate=0.001`、`margin=1.0`、`l1Flag=true`、`transr.batchSize=4800`、`nepoch=500` です。事前学習のエポック数は別途指定できます。負例生成は `method=0` (unif) または `method=1` (bern) です。
+
 ## TransU (TransR)
 
 [Embedding Method for Knowledge Graph with Densely Defined Ontology](https://arxiv.org/abs/2504.02889)
