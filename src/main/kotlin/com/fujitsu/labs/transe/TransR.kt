@@ -39,15 +39,9 @@ open class TransR : Embedding {
     }
 
     private var relationMatrixMap: Map<String, INDArray> = mapOf()
-    private var entityTable: PredictionTable? = null
-    private var relationTable: PredictionTable? = null
+    private var entityTable: GpuPredictionTable? = null
+    private var relationTable: GpuPredictionTable? = null
     private var projectionBlocks: List<ProjectionBlock> = emptyList()
-
-    private class PredictionTable(vectors: Array<DoubleArray>, ids: Map<Int, String>) {
-        val values: INDArray = Nd4j.create(vectors)
-        val names = vectors.indices.map { ids.getValue(it) }
-        val rows = names.withIndex().associate { (index, name) -> name to values.getRow(index.toLong(), true) }
-    }
 
     private class ProjectionBlock(val names: List<String>, val values: INDArray, val dimension: Int)
 
@@ -104,7 +98,7 @@ open class TransR : Embedding {
     @Synchronized
     override fun getEntityNdMap(): Map<String, INDArray> {
         if (entityNdMap0.isEmpty() && entityVec.isNotEmpty()) {
-            val table = PredictionTable(entityVec, id2entity)
+            val table = GpuPredictionTable(entityVec, id2entity)
             entityTable = table
             entityNdMap0 = table.rows
         }
@@ -114,7 +108,7 @@ open class TransR : Embedding {
     @Synchronized
     override fun getRelationNdMap(): Map<String, INDArray> {
         if (relationNdMap0.isEmpty() && relationVec.isNotEmpty()) {
-            val table = PredictionTable(relationVec, id2relation)
+            val table = GpuPredictionTable(relationVec, id2relation)
             relationTable = table
             relationNdMap0 = table.rows
         }
@@ -153,20 +147,7 @@ open class TransR : Embedding {
         candidates: Map<String, INDArray>,
         target: INDArray,
         projection: INDArray? = null,
-    ): Map<String, Double> {
-        val table = entityTable?.takeIf { it.rows === candidates }
-        val names = table?.names ?: candidates.keys.toList()
-        val scores = mutableListOf<Pair<String, Double>>()
-        for (start in names.indices step 8192) {
-            val end = minOf(start + 8192, names.size)
-            val block = table?.values?.get(NDArrayIndex.interval(start.toLong(), end.toLong()), NDArrayIndex.all())
-                ?: Nd4j.vstack(names.subList(start, end).map { candidates.getValue(it) })
-            val residual = if (projection == null) block.subRowVector(target) else block.mmul(projection).subiRowVector(target)
-            val distances = residual.norm2(1).toDoubleVector()
-            for (index in start until end) scores.add(names[index] to distances[index - start])
-        }
-        return scores.sortedBy { it.second }.toMap()
-    }
+    ): Map<String, Double> = scorePredictionRows(candidates, entityTable, target, projection)
 
     /**
      * ヘッドとリレーションからテールを予測するメソッド.

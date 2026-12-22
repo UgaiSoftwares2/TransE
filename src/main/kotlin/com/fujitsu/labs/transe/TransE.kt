@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
+import org.nd4j.linalg.api.ndarray.INDArray
 import org.nd4j.linalg.ops.transforms.Transforms
 import kotlin.system.measureTimeMillis
 
@@ -19,16 +20,44 @@ import kotlin.system.measureTimeMillis
 open class TransE : Embedding {
     private val logger = KotlinLogging.logger {}
 
-    private val leftEntity: MutableMap<Int, MutableMap<Int, Int>> = mutableMapOf()
-    private val rightEntity: MutableMap<Int, MutableMap<Int, Int>> = mutableMapOf()
+    private val leftEntity: MutableMap<Int, MutableMap<Int, MutableList<Int>>> = mutableMapOf()
+    private val rightEntity: MutableMap<Int, MutableMap<Int, MutableList<Int>>> = mutableMapOf()
     private val leftNum: MutableMap<Int, Double?> = mutableMapOf()
     private val rightNum: MutableMap<Int, Double?> = mutableMapOf()
+    private var entityTable: GpuPredictionTable? = null
+    private var relationTable: GpuPredictionTable? = null
 
     protected open val trainingEntityVec: Array<DoubleArray>
         get() = entityVec
 
     constructor(fileName: String) : super(fileName)
     constructor() : super()
+
+    override fun clearPredictionCaches() {
+        super.clearPredictionCaches()
+        entityTable = null
+        relationTable = null
+    }
+
+    @Synchronized
+    override fun getEntityNdMap(): Map<String, INDArray> {
+        if (entityNdMap0.isEmpty() && entityVec.isNotEmpty()) {
+            val table = GpuPredictionTable(entityVec, id2entity)
+            entityTable = table
+            entityNdMap0 = table.rows
+        }
+        return entityNdMap0
+    }
+
+    @Synchronized
+    override fun getRelationNdMap(): Map<String, INDArray> {
+        if (relationNdMap0.isEmpty() && relationVec.isNotEmpty()) {
+            val table = GpuPredictionTable(relationVec, id2relation)
+            relationTable = table
+            relationNdMap0 = table.rows
+        }
+        return relationNdMap0
+    }
 
     /**
      * ヘッドとテールからリレーションを予測するメソッド.
@@ -41,20 +70,8 @@ open class TransE : Embedding {
         val relationMap = getRelationNdMap()
         val vecA = entityMap[head]
         val vecR1 = entityMap[tail]!!
-        //    val r = vecA + vecR1
         val vecC = vecR1.sub(vecA)
-        val map: MutableMap<String, Double> = mutableMapOf()
-        runBlocking {
-            relationMap.forEach {
-                launch(Dispatchers.Default) {
-                    val predict = Transforms.euclideanDistance(vecC, relationMap[it.key]!!)
-                    synchronized(map) {
-                        map[it.key] = predict
-                    }
-                }
-            }
-        }
-        return map.toList().sortedBy { it.second }.associate { it.first to it.second }.toMap()
+        return scorePredictionRows(relationMap, relationTable, vecC)
     }
 
     /**
@@ -68,20 +85,8 @@ open class TransE : Embedding {
         val relationMap = getRelationNdMap()
         val vecA = relationMap[relation]
         val vecR1 = entityMap[tail]
-        //    val r = vecA + vecR1
         val vecC = vecR1!!.sub(vecA)
-        val map: MutableMap<String, Double> = mutableMapOf()
-        runBlocking {
-            entityMap.forEach {
-                launch(Dispatchers.Default) {
-                    val predict = Transforms.euclideanDistance(vecC, entityMap[it.key]!!)
-                    synchronized(map) {
-                        map[it.key] = predict
-                    }
-                }
-            }
-        }
-        return map.toList().sortedBy { it.second }.associate { it.first to it.second }.toMap()
+        return scorePredictionRows(entityMap, entityTable, vecC)
     }
 
     /**
@@ -114,20 +119,13 @@ open class TransE : Embedding {
         val relationMap = getRelationNdMap()
         val vecA = entityMap[head]
         val vecR1 = relationMap[relation]
-        //    val r = vecA + vecR1
         val vecC = vecA!!.add(vecR1)
-        val map: MutableMap<String, Double> = mutableMapOf()
-        runBlocking {
-            entityMap.forEach {
-                launch(Dispatchers.Default) {
-                    val predict = Transforms.euclideanDistance(vecC, entityMap[it.key]!!)
-                    synchronized(map) {
-                        map[it.key] = predict
-                    }
-                }
-            }
-        }
-        return map.toList().sortedBy { it.second }.associate { it.first to it.second }.toMap()
+        return scorePredictionRows(entityMap, entityTable, vecC)
+    }
+
+    override fun getNeighbours(node: String, score: Double): Map<String, Double> {
+        val candidates = getEntityNdMap()
+        return scorePredictionRows(candidates, entityTable, candidates.getValue(node)).filterValues { it > score }
     }
 
     override fun prepare(
@@ -158,27 +156,12 @@ open class TransE : Embedding {
         }
 
         for (triple in triples) {
-            if (!leftEntity.containsKey(relation2id[triple.third])) {
-                leftEntity[relation2id[triple.third]!!] = mutableMapOf()
-            }
-            if (!leftEntity[relation2id[triple.third]]!!.containsKey(entity2id[triple.first])) {
-                leftEntity[relation2id[triple.third]]!!.set(entity2id[triple.first]!!, 0)
-            }
-            leftEntity[relation2id[triple.third]]!!.set(
-                entity2id[triple.first]!!,
-                leftEntity[relation2id[triple.third]]!!.get(entity2id[triple.first])!! + 1,
-            )
-            if (!rightEntity.containsKey(relation2id[triple.third])) {
-                rightEntity.put(relation2id[triple.third]!!, mutableMapOf())
-            }
-            if (!rightEntity[relation2id[triple.third]]!!.containsKey(entity2id[triple.second])) {
-                rightEntity[relation2id[triple.third]]!!.set(entity2id[triple.second]!!, 0)
-            }
-            rightEntity[relation2id[triple.third]]?.put(
-                entity2id[triple.second]!!,
-                rightEntity[relation2id[triple.third]]!!.get(entity2id[triple.second])!! + 1,
-            )
-            add(entity2id[triple.first]!!, entity2id[triple.second]!!, relation2id[triple.third]!!)
+            val head = entity2id.getValue(triple.first)
+            val tail = entity2id.getValue(triple.second)
+            val relation = relation2id.getValue(triple.third)
+            leftEntity.getOrPut(relation) { mutableMapOf() }.getOrPut(head) { mutableListOf() }.add(tail)
+            rightEntity.getOrPut(relation) { mutableMapOf() }.getOrPut(tail) { mutableListOf() }.add(head)
+            add(head, tail, relation)
         }
         runBlocking {
             launch(Dispatchers.Default) {
@@ -187,7 +170,7 @@ open class TransE : Embedding {
                     var sum2 = 0.0
                     for (value in leftEntity[i].orEmpty().values) {
                         sum1++
-                        sum2 += value
+                        sum2 += value.size
                     }
                     leftNum.put(i, if (sum1 == 0.0) 0.0 else sum2 / sum1)
                 }
@@ -198,7 +181,7 @@ open class TransE : Embedding {
                     var sum2 = 0.0
                     for (value in rightEntity[i].orEmpty().values) {
                         sum1++
-                        sum2 += value
+                        sum2 += value.size
                     }
                     rightNum.put(i, if (sum1 == 0.0) 0.0 else sum2 / sum1)
                 }
@@ -211,12 +194,18 @@ open class TransE : Embedding {
 
     override fun run() {
         clearPredictionCaches()
-        logger.info("Start Initializing")
-        val timeElapsed = measureTimeMillis { initializeVectors() }
-        entityNdMap0 = emptyMap()
-        relationNdMap0 = emptyMap()
-        logger.info("End Initializing (${timeElapsed}ms)")
-        train()
+        res = 0.0
+        if (transEBatchSize == 0) {
+            logger.info("Start Initializing")
+            val timeElapsed = measureTimeMillis { initializeVectors() }
+            logger.info("End Initializing (${timeElapsed}ms)")
+            train()
+        } else {
+            entityVec = Array(entityNum) { DoubleArray(n) }
+            relationVec = Array(relationNum) { DoubleArray(n) }
+            linkTrainingVectors()
+            trainGpu(entityNum)
+        }
     }
 
     protected fun randomVector(): DoubleArray =
@@ -227,9 +216,37 @@ open class TransE : Embedding {
     protected open fun initializeVectors() {
         entityVec = Array(entityNum) { randomVector() }
         relationVec = Array(relationNum) { randomVector() }
+        linkTrainingVectors()
     }
 
+    protected open fun linkTrainingVectors() {}
+
     internal fun samplesPerEpoch(): Int = fbH.size
+
+    private fun tailProbability(relation: Int): Double {
+        val right = rightNum.getValue(relation)!!
+        val total = right + leftNum.getValue(relation)!!
+        return if (method == 0 || total == 0.0) 0.5 else right / total
+    }
+
+    private fun trainGpu(initialEntityCount: Int? = null) {
+        val vectors = trainingEntityVec
+        if (vectors.isEmpty() && relationVec.isEmpty()) return
+        TransEBatchTrainer(vectors, relationVec, l1Flag, margin, rate, transEPrecision, initialEntityCount).use { trainer ->
+            if (samplesPerEpoch() > 0 && nepoch > 0) {
+                val probabilities = DoubleArray(relationNum, ::tailProbability)
+                TransRNegativeSampler(vectors.size, fbH, fbL, fbR, leftEntity, rightEntity, probabilities).use { sampler ->
+                    repeat(nepoch) { epoch ->
+                        trainer.resetLoss()
+                        sampler.forEachTranslationBatch(samplesPerEpoch(), transEBatchSize, trainer::train)
+                        res = trainer.loss()
+                        logger.info("epoch:$epoch $res")
+                    }
+                }
+            }
+            trainer.copyToHost()
+        }
+    }
 
     private fun train() {
         logger.info("Start Learning")
@@ -242,13 +259,7 @@ open class TransE : Embedding {
                 val head = fbH[i]
                 val tail = fbL[i]
                 val relation = fbR[i]
-                val probability =
-                    if (method == 0) {
-                        500.0
-                    } else {
-                        1000.0 * rightNum[relation]!! / (rightNum[relation]!! + leftNum[relation]!!)
-                    }
-                val corruptTail = randMax(1000) < probability
+                val corruptTail = randMax(1000) < 1000.0 * tailProbability(relation)
                 val (replacement, replaceTail) = sampleNegative(head, tail, relation, corruptTail, vectors.size) ?: continue
                 val negativeHead = if (replaceTail) head else replacement
                 val negativeTail = if (replaceTail) replacement else tail

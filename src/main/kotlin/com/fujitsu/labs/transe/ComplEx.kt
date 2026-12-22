@@ -4,6 +4,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
+import org.nd4j.linalg.api.buffer.DataType
+import org.nd4j.linalg.factory.Nd4j
 import java.io.FileInputStream
 import java.io.IOException
 import java.io.InputStream
@@ -21,6 +23,9 @@ open class ComplEx : Embedding {
     private var gradientSquares: Map<DoubleArray, DoubleArray> = emptyMap()
     private var regWeight = 1e-3
     private var epsilon = 1e-8
+    private var complexBatchSize = 1024
+    private var complexPrecision = DataType.DOUBLE
+    private var complexPrediction: ComplexPrediction? = null
     private val rng = SplittableRandom(System.currentTimeMillis())
 
     constructor(fileName: String) : super(fileName) {
@@ -31,6 +36,16 @@ open class ComplEx : Embedding {
         loadExtraParams(stream)
     }
 
+    override fun clearPredictionCaches() {
+        super.clearPredictionCaches()
+        complexPrediction = null
+    }
+
+    @Synchronized
+    private fun prediction(): ComplexPrediction =
+        complexPrediction ?: ComplexPrediction(entityVec, relationVec, id2entity, id2relation, entity2id, relation2id)
+            .also { complexPrediction = it }
+
     /**
      * ヘッドとテールからリレーションを予測するメソッド.
      */
@@ -40,6 +55,7 @@ open class ComplEx : Embedding {
     ): Map<String, Double> {
         val headId = entity2id[head] ?: return mapOf()
         val tailId = entity2id[tail] ?: return mapOf()
+        if (complexBatchSize > 0 && entityVec.isNotEmpty() && relationVec.isNotEmpty() && entityVec[0].isNotEmpty()) return prediction().relations(headId, tailId)
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
             relation2id.forEach {
@@ -63,6 +79,7 @@ open class ComplEx : Embedding {
     ): Map<String, Double> {
         val relationId = relation2id[relation] ?: return mapOf()
         val tailId = entity2id[tail] ?: return mapOf()
+        if (complexBatchSize > 0 && entityVec.isNotEmpty() && relationVec.isNotEmpty() && entityVec[0].isNotEmpty()) return prediction().heads(relationId, tailId)
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
             entity2id.forEach {
@@ -86,6 +103,7 @@ open class ComplEx : Embedding {
     ): Map<String, Double> {
         val headId = entity2id[head] ?: return mapOf()
         val relationId = relation2id[relation] ?: return mapOf()
+        if (complexBatchSize > 0 && entityVec.isNotEmpty() && relationVec.isNotEmpty() && entityVec[0].isNotEmpty()) return prediction().tails(headId, relationId)
         val map: MutableMap<String, Double> = mutableMapOf()
         runBlocking {
             entity2id.forEach {
@@ -153,9 +171,27 @@ open class ComplEx : Embedding {
         clearPredictionCaches()
         logger.info("Start Initializing")
         // SplittableRandom is used sequentially; it is not thread-safe.
-        entityVec = Array(entityNum) { DoubleArray(n * 2) { standardNormal() } }
-        relationVec = Array(relationNum) { DoubleArray(n * 2) { standardNormal() } }
+        entityVec = initializeVectors(entityNum)
+        relationVec = initializeVectors(relationNum)
         trainingEntities = initializeTrainingEntities()
+        res = 0.0
+        gradientSquares = emptyMap()
+        if (complexBatchSize > 0 && n > 0 && trainingEntities.isNotEmpty() && relationVec.isNotEmpty()) {
+            ComplExBatchTrainer(trainingEntities, relationVec, rate, regWeight, epsilon, complexPrecision).use { trainer ->
+                if (samplesPerEpoch() > 0 && nepoch > 0) {
+                    tripleNegativeSampler(trainingEntities.size, fbH, fbL, fbR, DoubleArray(relationNum) { 0.5 }).use { sampler ->
+                        repeat(nepoch) { epoch ->
+                            trainer.resetLoss()
+                            sampler.forEachLabeledBatch(samplesPerEpoch(), complexBatchSize, trainer::train)
+                            res = trainer.loss()
+                            logger.info("epoch:$epoch $res")
+                        }
+                    }
+                }
+                trainer.copyToHost()
+            }
+            return
+        }
         gradientSquares =
             (trainingEntities.asSequence() + relationVec.asSequence())
                 .associateWith { DoubleArray(it.size) }
@@ -282,6 +318,21 @@ open class ComplEx : Embedding {
         }
     }
 
+    private fun initializeVectors(count: Int): Array<DoubleArray> {
+        if (complexBatchSize == 0 || n <= 0) return Array(count) { DoubleArray(n * 2) { standardNormal() } }
+        // The existing initialization hook can replace or modify host vectors.
+        // Generate standard normals on the backend before exposing them to that hook.
+        val vectors = Array(count) { DoubleArray(0) }
+        for (start in 0 until count step 8192) {
+            val size = minOf(8192, count - start)
+            Nd4j.randn(complexPrecision, size.toLong(), 2L * n).use { block ->
+                val values = block.toDoubleMatrix()
+                for (i in values.indices) vectors[start + i] = values[i]
+            }
+        }
+        return vectors
+    }
+
     private fun standardNormal(): Double {
         val u1 = Math.max(1e-12, rng.nextDouble())
         val u2 = rng.nextDouble()
@@ -295,6 +346,13 @@ open class ComplEx : Embedding {
         property.load(stream)
         regWeight = property.getProperty("complex.regWeight")?.toDouble() ?: regWeight
         epsilon = property.getProperty("complex.epsilon")?.toDouble() ?: epsilon
+        complexBatchSize = property.getProperty("complex.batchSize", "1024").toInt()
+        require(complexBatchSize >= 0) { "complex.batchSize must be non-negative" }
+        complexPrecision = when (property.getProperty("complex.precision", "float64").trim().lowercase()) {
+            "float32" -> DataType.FLOAT
+            "float64" -> DataType.DOUBLE
+            else -> throw IllegalArgumentException("complex.precision must be float32 or float64")
+        }
         stream.close()
     }
 }

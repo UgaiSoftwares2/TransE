@@ -1,18 +1,13 @@
 package com.fujitsu.labs.transe
 
 import org.nd4j.linalg.api.buffer.DataType
-import org.nd4j.linalg.api.memory.conf.WorkspaceConfiguration
-import org.nd4j.linalg.api.memory.enums.LearningPolicy
-import org.nd4j.linalg.api.memory.enums.SpillPolicy
 import org.nd4j.linalg.api.ndarray.INDArray
 import org.nd4j.linalg.api.ops.impl.scatter.ScatterUpdate.UpdateOp
-import org.nd4j.linalg.api.ops.impl.transforms.custom.Unique
 import org.nd4j.linalg.api.ops.impl.transforms.pairwise.arithmetic.Axpy
 import org.nd4j.linalg.factory.Nd4j
 import org.nd4j.linalg.factory.ops.NDBase
 import org.nd4j.linalg.indexing.NDArrayIndex
 import org.nd4j.linalg.ops.transforms.Transforms
-import kotlin.math.sqrt
 
 internal data class TransRTrainingSample(
     val head: Int,
@@ -33,24 +28,12 @@ internal class TransRBatchTrainer(
     private val precision: DataType = DataType.DOUBLE,
     initialEntityCount: Int? = null,
 ) : AutoCloseable {
-    // DoubleArray equality is reference equality. A shared TransU parameter
-    // occupies exactly one row, including predicate-only training entities.
-    private val hostVectors = (entities.asList() + relations.asList()).distinct()
-    private val vectorIds = hostVectors.withIndex().associate { (id, vector) -> vector to id }
-    private val entityRows = entities.map { vectorIds.getValue(it) }.let { rows ->
-        // The ordinary TransR and TransU training universes already use the
-        // same row order as the parameter table. Gather only if rows alias.
-        if (rows.withIndex().all { (index, row) -> index == row }) null else Nd4j.createFromArray(*rows.toIntArray())
-    }
-    private val relationRows = relations.map { vectorIds.getValue(it) }
+    private val embeddings = GpuEmbeddingParameters(entities, relations, precision, initialEntityCount)
+    private val vectors = embeddings.values
+    private val relationRows = embeddings.relationRows
     private val ops = NDBase()
-    private val workspaceConfiguration = WorkspaceConfiguration.builder()
-        .policyLearning(LearningPolicy.OVER_TIME)
-        .cyclesBeforeInitialization(3)
-        .policySpill(SpillPolicy.REALLOCATE)
-        .build()
-    private val vectors = if (initialEntityCount == null) upload(hostVectors.toTypedArray()) else initializeVectors(initialEntityCount)
-    private val matrices = if (initialEntityCount == null) projections.map { upload(it) } else initializeMatrices()
+    private val workspaceConfiguration = gpuTrainingWorkspaceConfiguration()
+    private val matrices = if (initialEntityCount == null) projections.map { uploadGpuMatrix(it, precision) } else initializeMatrices()
     private val totalLoss = Nd4j.zeros(precision, 1L)
     private val workspace = Nd4j.getWorkspaceManager().createNewWorkspace(workspaceConfiguration)
     private val windowWorkspace = Nd4j.getWorkspaceManager().createNewWorkspace(workspaceConfiguration)
@@ -61,61 +44,9 @@ internal class TransRBatchTrainer(
 
     fun loss(): Double = totalLoss.getDouble(0L)
 
-    private fun upload(values: Array<DoubleArray>): INDArray =
-        if (precision == DataType.FLOAT) {
-            Nd4j.createFromArray(Array(values.size) { row -> FloatArray(values[row].size) { values[row][it].toFloat() } })
-        } else {
-            Nd4j.createFromArray(values)
-        }
-
-    private fun initializeVectors(entityCount: Int): INDArray {
-        val dimension = hostVectors.first().size.toLong()
-        val values = Nd4j.createUninitialized(precision, longArrayOf(hostVectors.size.toLong(), dimension), 'c')
-        val initializationWorkspace = Nd4j.getWorkspaceManager().createNewWorkspace(workspaceConfiguration)
-        try {
-            fun initializeBlock(start: Int, end: Int, bound: Double, normalize: Boolean) {
-                val rows = values.get(NDArrayIndex.interval(start.toLong(), end.toLong()), NDArrayIndex.all())
-                val deviation = 1.0 / dimension
-                Nd4j.randn(rows).muli(deviation)
-                // Resample out-of-range values to match the original truncated
-                // Gaussian distribution, rather than clipping its tails.
-                do {
-                    val retry = initializationWorkspace.notifyScopeEntered().use {
-                        val invalid = Transforms.abs(rows, true).gt(bound)
-                        if (!invalid.any()) {
-                            false
-                        } else {
-                            val replacements = Nd4j.randn(precision, *rows.shape()).muli(deviation)
-                            rows.assign(ops.where(replacements, rows, invalid))
-                            true
-                        }
-                    }
-                } while (retry)
-                if (normalize) {
-                    initializationWorkspace.notifyScopeEntered().use {
-                        rows.diviColumnVector(Transforms.max(rows.norm2(1), 1.0))
-                    }
-                }
-            }
-            fun initialize(start: Int, end: Int, bound: Double, normalize: Boolean) {
-                // Bound the temporary random/mask arrays for large embeddings.
-                for (offset in start until end step 8192) {
-                    initializeBlock(offset, offset + minOf(8192, end - offset), bound, normalize)
-                }
-            }
-            // Original entities are first; predicate-only TransU rows retain
-            // their relation initialization and overlapping rows are generated once.
-            initialize(0, entityCount, 6.0 / sqrt(dimension.toDouble()), true)
-            initialize(entityCount, hostVectors.size, 1.0, false)
-        } finally {
-            initializationWorkspace.destroyWorkspace()
-        }
-        return values
-    }
-
     private fun initializeMatrices(): List<INDArray> {
         if (projections.isEmpty()) return emptyList()
-        val dimension = hostVectors.first().size
+        val dimension = embeddings.dimension
         val indices = ops.range(0.0, dimension.toDouble(), 1.0, DataType.INT)
         val identity = ops.oneHot(indices, dimension, -1, 1.0, 0.0, precision)
         val matrices = projections.map { identity.dup() }
@@ -145,18 +76,7 @@ internal class TransRBatchTrainer(
 
     private fun endpointRows(samples: TransRDeviceSamples): INDArray {
         val endpointIds = Nd4j.concat(0, samples.heads, samples.negativeHeads, samples.tails, samples.negativeTails)
-        return entityRows?.let { ops.gather(it, endpointIds, 0) } ?: endpointIds
-    }
-
-    private fun compact(ids: INDArray): Pair<INDArray, INDArray> {
-        val unique = Unique()
-        unique.addInputArgument(ids)
-        val shapes = unique.calculateOutputShape()
-        val rowIndices = Nd4j.create(shapes[0])
-        val inverse = Nd4j.create(shapes[1])
-        unique.addOutputArgument(rowIndices, inverse)
-        Nd4j.exec(unique)
-        return rowIndices to inverse
+        return embeddings.entityRows(endpointIds)
     }
 
     fun trainWindow(batches: List<TransRDeviceBatch>) {
@@ -173,7 +93,7 @@ internal class TransRBatchTrainer(
             return
         }
         windowWorkspace.notifyScopeEntered().use {
-            val parameterCount = hostVectors.size.toLong()
+            val parameterCount = embeddings.rowCount.toLong()
             val endpoints = batches.map { endpointRows(it.samples) }
             // Encode the batch number in a 64-bit key. Unique preserves first
             // appearance order, so each batch's compact rows are consecutive.
@@ -182,7 +102,7 @@ internal class TransRBatchTrainer(
                 Nd4j.concat(0, endpoints[index], Nd4j.createFromArray(relationRows[batch.relation]))
                     .castTo(DataType.LONG).addi(index * parameterCount)
             }
-            val (uniqueKeys, inverse) = compact(Nd4j.concat(0, *keys.toTypedArray()))
+            val (uniqueKeys, inverse) = compactGpuRows(Nd4j.concat(0, *keys.toTypedArray()))
             val batchIds = uniqueKeys.div(parameterCount).castTo(DataType.INT)
             val counts = deviceHistogram(batchIds, batches.size).toIntVector()
             val rowIndices = uniqueKeys.sub(batchIds.castTo(DataType.LONG).muli(parameterCount)).castTo(DataType.INT)
@@ -205,7 +125,7 @@ internal class TransRBatchTrainer(
 
     private fun trainDevice(relation: Int, samples: TransRDeviceSamples) {
         val endpoints = endpointRows(samples)
-        val (rowIndices, inverse) = compact(Nd4j.concat(0, endpoints, Nd4j.createFromArray(relationRows[relation])))
+        val (rowIndices, inverse) = compactGpuRows(Nd4j.concat(0, endpoints, Nd4j.createFromArray(relationRows[relation])))
         trainCompacted(relation, samples.heads.length(), endpoints, rowIndices, inverse)
     }
 
@@ -259,9 +179,7 @@ internal class TransRBatchTrainer(
         if (l1) Transforms.sign(residual) else residual.mul(2.0)
 
     fun copyToHost() {
-        Nd4j.getExecutioner().commit()
-        val learnedVectors = vectors.toDoubleMatrix()
-        for ((id, vector) in hostVectors.withIndex()) learnedVectors[id].copyInto(vector)
+        embeddings.copyToHost()
         for ((id, matrix) in matrices.withIndex()) projections[id] = matrix.toDoubleMatrix()
     }
 
@@ -269,8 +187,7 @@ internal class TransRBatchTrainer(
         workspace.destroyWorkspace()
         windowWorkspace.destroyWorkspace()
         totalLoss.close()
-        entityRows?.close()
         matrices.forEach { it.close() }
-        vectors.close()
+        embeddings.close()
     }
 }

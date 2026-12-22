@@ -26,8 +26,7 @@ class TransU : TransE {
         return this
     }
 
-    override fun initializeVectors() {
-        super.initializeVectors()
+    override fun linkTrainingVectors() {
         unifiedVectors = shareTrainingVectors(entityVec, relationVec, entity2id, id2relation)
     }
 

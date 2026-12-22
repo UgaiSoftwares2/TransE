@@ -22,6 +22,17 @@ class TransUTransH : Embedding {
     private var trainingRelationIds: IntArray = intArrayOf()
     private var tailProbability = doubleArrayOf()
 
+    private var hyperplanePrediction: HyperplanePrediction? = null
+
+    override fun clearPredictionCaches() {
+        super.clearPredictionCaches()
+        hyperplanePrediction = null
+    }
+
+    private fun prediction(): HyperplanePrediction =
+        hyperplanePrediction ?: HyperplanePrediction(entityVec, relationVec, normals, id2entity, id2relation, useL1Distance)
+            .also { hyperplanePrediction = it }
+
     override fun prepare(
         entities: List<String>,
         relations: List<String>,
@@ -77,17 +88,43 @@ class TransUTransH : Embedding {
         require(margin.isFinite() && margin >= 0) { "Margin must be finite and non-negative" }
         require(nepoch >= 0) { "Epoch count must be non-negative" }
         useL1Distance = l1Flag
-        entityVec = Array(entityNum) { randomVector() }
-        relationVec = Array(relationNum) { randomVector() }
-        normals = Array(relationNum) { randomVector().also { normalizeNormal(it) } }
+        val gpu = transHBatchSize > 0 && entityNum > 0 && relationNum > 0
+        entityVec = Array(entityNum) { if (gpu) DoubleArray(n) else randomVector() }
+        relationVec = Array(relationNum) { if (gpu) DoubleArray(n) else randomVector() }
+        normals = Array(relationNum) { if (gpu) DoubleArray(n) else randomVector().also { normalizeNormal(it) } }
         trainingEntities = shareTrainingVectors(entityVec, relationVec, entity2id, id2relation)
         trainingRelationIds = IntArray(trainingEntities.size) { -1 }
         var next = entityNum
         for ((id, name) in id2relation) {
             trainingRelationIds[entity2id[name] ?: next++] = id
-            constrainTranslation(id)
+            if (!gpu) constrainTranslation(id)
         }
         clearPredictionCaches()
+        res = 0.0
+
+        if (gpu) {
+            TransHBatchTrainer(
+                trainingEntities, relationVec, normals, shared = true, l1 = useL1Distance,
+                margin, rate, transHPrecision, initialize = true,
+            ).use { trainer ->
+                if (fbH.isNotEmpty() && nepoch > 0) {
+                    tripleNegativeSampler(trainingEntities.size, fbH, fbL, fbR, tailProbability).use { sampler ->
+                        repeat(nepoch) { epoch ->
+                            trainer.resetLoss()
+                            sampler.forEachTranslationBatch(fbH.size, transHBatchSize, trainer::train)
+                            res = trainer.loss()
+                            logger.info("epoch:$epoch $res")
+                        }
+                    }
+                }
+                trainer.copyToHost()
+            }
+            for (r in normals.indices) {
+                normalizeNormal(normals[r])
+                constrainTranslation(r)
+            }
+            return
+        }
 
         repeat(nepoch) { epoch ->
             res = 0.0
@@ -202,6 +239,7 @@ class TransUTransH : Embedding {
     ): Map<String, Double> {
         val h = entity2id[head] ?: return emptyMap()
         val r = relation2id[relation] ?: return emptyMap()
+        if (transHBatchSize > 0 && entityVec.isNotEmpty() && relationVec.isNotEmpty()) return prediction().tails(h, r)
         return rank(entity2id) { score(h, r, it) }
     }
 
@@ -211,6 +249,7 @@ class TransUTransH : Embedding {
     ): Map<String, Double> {
         val r = relation2id[relation] ?: return emptyMap()
         val t = entity2id[tail] ?: return emptyMap()
+        if (transHBatchSize > 0 && entityVec.isNotEmpty() && relationVec.isNotEmpty()) return prediction().heads(r, t)
         return rank(entity2id) { score(it, r, t) }
     }
 
@@ -220,6 +259,7 @@ class TransUTransH : Embedding {
     ): Map<String, Double> {
         val h = entity2id[head] ?: return emptyMap()
         val t = entity2id[tail] ?: return emptyMap()
+        if (transHBatchSize > 0 && entityVec.isNotEmpty() && relationVec.isNotEmpty()) return prediction().relations(h, t)
         return rank(relation2id) { score(h, it, t) }
     }
 

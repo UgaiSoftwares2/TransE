@@ -42,6 +42,17 @@ class TransH : Embedding {
         require(orthogonalityTolerance in 0.0..1.0)
     }
 
+    private var hyperplanePrediction: HyperplanePrediction? = null
+
+    override fun clearPredictionCaches() {
+        super.clearPredictionCaches()
+        hyperplanePrediction = null
+    }
+
+    private fun prediction(): HyperplanePrediction =
+        hyperplanePrediction ?: HyperplanePrediction(entityVec, relationVec, normals, id2entity, id2relation, false)
+            .also { hyperplanePrediction = it }
+
     override fun prepare(
         entities: List<String>,
         relations: List<String>,
@@ -71,8 +82,7 @@ class TransH : Embedding {
         entityVec = emptyArray()
         relationVec = emptyArray()
         normals = emptyArray()
-        entityNdMap0 = emptyMap()
-        relationNdMap0 = emptyMap()
+        clearPredictionCaches()
 
         val heads = Array(relationNum) { mutableSetOf<Int>() }
         val tails = Array(relationNum) { mutableSetOf<Int>() }
@@ -103,21 +113,47 @@ class TransH : Embedding {
     override fun run() {
         val bound = 6.0 / sqrt(n.toDouble())
 
+        val gpu = transHBatchSize > 0 && entityNum > 0 && relationNum > 0
         fun randomVector() = DoubleArray(n) { rand(-bound, bound) }
-        entityVec = Array(entityNum) { randomVector().also { norm(it) } }
-        normals = Array(relationNum) { randomVector().also { normalizeNormal(it) } }
+        entityVec = Array(entityNum) { if (gpu) DoubleArray(n) else randomVector().also { norm(it) } }
+        normals = Array(relationNum) { if (gpu) DoubleArray(n) else randomVector().also { normalizeNormal(it) } }
         relationVec =
             Array(relationNum) { r ->
-                randomVector().also { translation ->
+                if (gpu) DoubleArray(n) else randomVector().also { translation ->
                     val normal = normals[r]
                     val projection = dot(translation, normal)
                     for (i in translation.indices) translation[i] -= projection * normal[i]
                     norm(translation)
                 }
             }
-        entityNdMap0 = emptyMap()
-        relationNdMap0 = emptyMap()
+        clearPredictionCaches()
         res = 0.0
+        if (gpu) {
+            TransHBatchTrainer(
+                entityVec, relationVec, normals, shared = false, l1 = false,
+                margin, rate, transHPrecision, constraintWeight, orthogonalityTolerance, initialize = true,
+            ).use { trainer ->
+                if (fbH.isNotEmpty() && nepoch > 0) {
+                    val probabilities = DoubleArray(relationNum) { 1.0 - headCorruptionProbability[it] }
+                    tripleNegativeSampler(entityNum, fbH, fbL, fbR, probabilities).use { sampler ->
+                        val batches = minOf(nbatches, fbH.size)
+                        val batchSizes = (0 until batches).flatMap { batch ->
+                            val count = fbH.size / batches + if (batch < fbH.size % batches) 1 else 0
+                            (0 until count step transHBatchSize).map { minOf(transHBatchSize, count - it) }
+                        }
+                        repeat(nepoch) { epoch ->
+                            trainer.resetLoss()
+                            sampler.forEachShuffledBatch(batchSizes, trainer::train)
+                            res = trainer.loss()
+                            logger.info("epoch:$epoch $res")
+                        }
+                    }
+                }
+                trainer.copyToHost()
+            }
+            normals.forEach(::normalizeNormal)
+            return
+        }
         val order = fbH.indices.toMutableList()
         if (order.isEmpty()) return
         val batches = minOf(nbatches, order.size)
@@ -256,6 +292,7 @@ class TransH : Embedding {
     ): Map<String, Double> {
         val r = relation2id[relation] ?: return emptyMap()
         val t = entity2id[tail] ?: return emptyMap()
+        if (transHBatchSize > 0 && entityVec.isNotEmpty() && relationVec.isNotEmpty()) return prediction().heads(r, t)
         return rank(entity2id) { score(it, t, r) }
     }
 
@@ -265,6 +302,7 @@ class TransH : Embedding {
     ): Map<String, Double> {
         val h = entity2id[head] ?: return emptyMap()
         val r = relation2id[relation] ?: return emptyMap()
+        if (transHBatchSize > 0 && entityVec.isNotEmpty() && relationVec.isNotEmpty()) return prediction().tails(h, r)
         return rank(entity2id) { score(h, it, r) }
     }
 
@@ -274,6 +312,7 @@ class TransH : Embedding {
     ): Map<String, Double> {
         val h = entity2id[head] ?: return emptyMap()
         val t = entity2id[tail] ?: return emptyMap()
+        if (transHBatchSize > 0 && entityVec.isNotEmpty() && relationVec.isNotEmpty()) return prediction().relations(h, t)
         return rank(relation2id) { score(h, t, it) }
     }
 

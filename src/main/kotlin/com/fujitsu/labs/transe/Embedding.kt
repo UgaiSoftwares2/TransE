@@ -38,6 +38,10 @@ abstract class Embedding {
     protected val nepoch: Int
     protected val transRBatchSize: Int
     protected val transRPrecision: DataType
+    protected val transEBatchSize: Int
+    protected val transEPrecision: DataType
+    protected val transHBatchSize: Int
+    protected val transHPrecision: DataType
     protected var id2entity: MutableMap<Int, String> = mutableMapOf()
     protected var id2relation: MutableMap<Int, String> = mutableMapOf()
     protected var relationVec: Array<DoubleArray> = arrayOf()
@@ -99,6 +103,20 @@ abstract class Embedding {
             "float32" -> DataType.FLOAT
             "float64" -> DataType.DOUBLE
             else -> throw IllegalArgumentException("transr.precision must be float32 or float64")
+        }
+        transEBatchSize = property.getProperty("transe.batchSize", "256").toInt()
+        require(transEBatchSize >= 0) { "transe.batchSize must be non-negative" }
+        transEPrecision = when (property.getProperty("transe.precision", "float64").trim().lowercase()) {
+            "float32" -> DataType.FLOAT
+            "float64" -> DataType.DOUBLE
+            else -> throw IllegalArgumentException("transe.precision must be float32 or float64")
+        }
+        transHBatchSize = property.getProperty("transh.batchSize", "1024").toInt()
+        require(transHBatchSize >= 0) { "transh.batchSize must be non-negative" }
+        transHPrecision = when (property.getProperty("transh.precision", "float64").trim().lowercase()) {
+            "float32" -> DataType.FLOAT
+            "float64" -> DataType.DOUBLE
+            else -> throw IllegalArgumentException("transh.precision must be float32 or float64")
         }
     }
 
@@ -316,7 +334,7 @@ abstract class Embedding {
         return negativeEntity(head, tail, relation, !corruptTail, candidateCount)?.let { it to !corruptTail }
     }
 
-    protected fun clearPredictionCaches() {
+    protected open fun clearPredictionCaches() {
         entityNdMap0 = emptyMap()
         relationNdMap0 = emptyMap()
     }
@@ -447,8 +465,7 @@ abstract class Embedding {
             relation2id.putAll(relationNames)
             entityNum = entityVec.size
             relationNum = relationVec.size
-            entityNdMap0 = emptyMap()
-            relationNdMap0 = emptyMap()
+            clearPredictionCaches()
         }
     }
 }

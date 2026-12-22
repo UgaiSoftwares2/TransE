@@ -100,4 +100,99 @@ class TransRNegativeSamplerTest {
             assertEquals(129L, samples)
         }
     }
+
+    @Test
+    fun translationBatchesMixRelationsAndSkipFullyBlockedPositives() {
+        val eligible = listOf(Triple(0, 1, 0), Triple(1, 2, 0), Triple(2, 0, 1))
+        val saturated = (0 until 3).flatMap { head -> (0 until 3).map { tail -> Triple(head, tail, 2) } }
+        val triples = eligible + saturated
+        sampler(3, triples, doubleArrayOf(0.5, 0.5, 0.5)).use { sampler ->
+            val observed = mutableSetOf<Int>()
+            var count = 0
+            sampler.forEachTranslationBatch(512, 17) { batch ->
+                val relations = batch.relations.toIntVector()
+                val heads = batch.samples.heads.toIntVector()
+                val tails = batch.samples.tails.toIntVector()
+                val negativeHeads = batch.samples.negativeHeads.toIntVector()
+                val negativeTails = batch.samples.negativeTails.toIntVector()
+                assertTrue(relations.size in 1..17)
+                count += relations.size
+                for (i in relations.indices) {
+                    observed.add(relations[i])
+                    assertTrue(Triple(heads[i], tails[i], relations[i]) in eligible)
+                    assertFalse(Triple(negativeHeads[i], negativeTails[i], relations[i]) in triples)
+                }
+            }
+            assertTrue(count in 1..511)
+            assertEquals(setOf(0, 1), observed)
+        }
+        sampler(3, eligible, doubleArrayOf(0.5, 0.5)).use { sampler ->
+            var count = 0L
+            sampler.forEachTranslationBatch(129, 16) { count += it.relations.length() }
+            assertEquals(129L, count)
+        }
+    }
+    @Test
+    fun shuffledEpochVisitsEachUsablePositiveExactlyOnce() {
+        val triples = listOf(Triple(0, 0, 0), Triple(0, 1, 0), Triple(1, 0, 0))
+        for (entityCount in listOf(2, 3)) {
+            sampler(entityCount, triples, doubleArrayOf(0.5)).use { sampler ->
+                val seen = mutableListOf<Triple<Int, Int, Int>>()
+                var denominator = 0L
+                sampler.forEachShuffledBatch(listOf(2, 1)) { batch ->
+                    denominator += batch.sampleCount
+                    val heads = batch.samples.heads.toIntVector()
+                    val tails = batch.samples.tails.toIntVector()
+                    val relations = batch.relations.toIntVector()
+                    val negativeHeads = batch.samples.negativeHeads.toIntVector()
+                    val negativeTails = batch.samples.negativeTails.toIntVector()
+                    for (i in heads.indices) {
+                        seen.add(Triple(heads[i], tails[i], relations[i]))
+                        assertFalse(Triple(negativeHeads[i], negativeTails[i], relations[i]) in triples)
+                    }
+                }
+                val expected = triples.filterIndexed { index, _ -> sampler.canSample(index) }
+                assertEquals(expected.toSet(), seen.toSet())
+                assertEquals(expected.size, seen.size)
+                if (entityCount == 3) assertEquals(3L, denominator)
+                else {
+                    // A batch containing only the blocked positive can be skipped.
+                    assertTrue(denominator in 2L..3L)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun labeledSamplingRetainsFullyBlockedPositivesWithoutFalseNegatives() {
+        val dense = (0 until 2).flatMap { h -> (0 until 2).map { t -> Triple(h, t, 0) } }
+        val triples = dense + Triple(0, 1, 1)
+        sampler(2, triples, doubleArrayOf(0.5, 0.5)).use { sampler ->
+            var count = 0
+            val observed = mutableSetOf<Int>()
+            sampler.forEachLabeledBatch(256, 17) { batch ->
+                val relation = batch.relations.toIntVector()
+                val heads = batch.samples.heads.toIntVector()
+                val tails = batch.samples.tails.toIntVector()
+                val negativeHeads = batch.samples.negativeHeads.toIntVector()
+                val negativeTails = batch.samples.negativeTails.toIntVector()
+                val valid = checkNotNull(batch.negativeMask).castTo(org.nd4j.linalg.api.buffer.DataType.INT).toIntVector()
+                count += relation.size
+                for (i in relation.indices) {
+                    observed.add(relation[i])
+                    assertTrue(Triple(heads[i], tails[i], relation[i]) in triples)
+                    assertEquals(if (relation[i] == 0) 0 else 1, valid[i])
+                    if (valid[i] == 0) {
+                        assertEquals(heads[i], negativeHeads[i])
+                        assertEquals(tails[i], negativeTails[i])
+                    } else {
+                        assertFalse(Triple(negativeHeads[i], negativeTails[i], relation[i]) in triples)
+                    }
+                }
+            }
+            assertEquals(256, count)
+            assertEquals(setOf(0, 1), observed)
+        }
+    }
+
 }

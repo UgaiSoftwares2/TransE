@@ -46,6 +46,26 @@ TransU では各述語がエンティティとして現れた場合にも同一�
 - 主語・目的語の予測候補は $E$、述語の予測候補は $R$ とし、入力グラフでの役割に従って評価します。
 - 学習済みベクトルの保存・読み込みに対応しています。
 
+### GPUによるTransE・TransUの学習
+
+GPUブランチでは、TransEとその共有ベクトル版であるTransUの埋め込みをND4JのCUDAバックエンド上で初期化・学習します。
+正例と有効な負例をGPU上で抽出し、関係をまたいだミニバッチで距離・損失・勾配・SGD更新・正規化を計算します。
+TransUでは共有パラメータへの勾配をGPU上で集約します。
+
+`transe.batchSize` でミニバッチの最大サンプル数を指定できます（既定値256）。
+ミニバッチでは各サンプルの勾配を合計し、従来のサンプル単位の学習率 `rate` を使用します。
+逐次SGDと比べて更新順序が異なるため、収束に必要なエポック数も異なる場合があります。
+`transe.batchSize = 0` に設定すると従来のCPUによる逐次SGDで学習します。
+`transe.precision` は `float32` または `float64` を選択できます。同梱の設定は `float32`、精度指定のない既存のパラメータファイルは `float64` です。
+保存形式は従来と同じ倍精度配列です。
+
+head・tail・relationの予測と近傍検索は、GPU上で候補をブロック単位で一括評価し、取得した距離をCPU上でソートします。
+
+```bash
+CUDA_VISIBLE_DEVICES=1 ./gradlew run --args="-e TransE -s transe.bin graph.ttl"
+CUDA_VISIBLE_DEVICES=1 ./gradlew run --args="-e TransU -s transu.bin graph.ttl"
+```
+
 ## TransU (TransR)
 
 [Embedding Method for Knowledge Graph with Densely Defined Ontology](https://arxiv.org/abs/2504.02889)
@@ -107,6 +127,9 @@ CUDA_VISIBLE_DEVICES=1 ./gradlew run --args="-e TransUTransR -s transu.bin graph
 ```
 
 通常の ComplEx は `-e ComplEx` で選択できます。
+両モデルで初期化、正例・負例サンプリング、複素スコアと勾配の計算、AdaGrad、および予測スコア計算にND4Jを使用します。
+GPU学習はミニバッチ内の正例・有効な負例の勾配を共有パラメータごとに合計し、その二乗をAdaGradの累積値に加えます。
+従来のサンプル単位学習と更新頻度が異なります。予測順位の整列はCPUで行います。
 
 ## TransH
 
@@ -144,6 +167,8 @@ val candidates = model.predictTail0("http://ex.com/A", "http://ex.com/r")
 - `rate`, `margin`, `nepoch`: 学習率、マージン、エポック数
 - `nbatches`: 1エポックあたりのバッチ数（全トリプルを処理）
 - `method=0`: 一様負例生成、`method=1`: 論文のBernoulli負例生成（tph/hpt）
+- `transh.batchSize=1024`: GPUミニバッチの最大サイズ（`0` は従来のCPU学習・予測を使用）。TransHは `nbatches` による分割を維持し、それをGPUバッチ上限でさらに分割します。
+- `transh.precision=float32`: GPU学習時の精度（`float32` または `float64`。省略時は `float64`）
 - `transh.constraintWeight=0.25`: ソフト制約の重み $C$
 - `transh.epsilon=0.01`: 直交制約の許容値 $\epsilon$
 
@@ -159,11 +184,13 @@ $h_\perp+r-t_\perp$ の距離をスコアに用います。
 `l1Flag=true` では L1 距離、`false` では二乗 L2 距離を使用し、小さい値ほど上位になります。
 同一識別子のエンティティと述語は平行移動ベクトルを共有し、負例は両者の和集合から生成します。
 予測候補は入力グラフでの役割に従います。法線と平行移動ベクトルも保存・復元されます。
-学習にはマージンランキング損失とサンプルごとの SGD を使用し、更新後に法線を単位長に、
+学習にはマージンランキング損失と SGD を使用し、更新後に法線を単位長に、
 平行移動ベクトルを対応する超平面上に射影します。
 `n` は2以上で、1エポックにつきトリプル数と同じ回数の負例サンプリングを行います。
 保存ファイルには距離関数の設定も含まれ、ロード時に自動で復元されます。
 旧形式（`TransUTransH:1`）を読み込む場合は、学習時と同じ `l1Flag` を指定してください。
+TransHと同じGPU設定を使用します。GPUではミニバッチ内の勾配を集約して更新し、共有ベクトルに対応する超平面制約も適用します。
+両モデルともGPU設定時は初期化・負例生成・超平面射影・勾配計算・SGD・予測スコア計算をND4Jで実行し、予測順位の整列はCPUで実行します。
 
 ```bash
 ./gradlew run --args="-e TransUTransH graph.ttl query.csv"
@@ -284,9 +311,14 @@ TransU ではトリプル数がバッチ数より少ないグラフでも学習�
 ComplEx の追加パラメータは次のとおりです。
 
 ```properties
+complex.batchSize = 1024
+complex.precision = float32
 complex.regWeight = 0.001
 complex.epsilon = 1.0E-8
 ```
+
+`complex.batchSize=0` で従来のCPU学習・予測を使用できます。
+`complex.precision` はGPU学習時の精度（`float32` または `float64`、省略時は `float64`）です。
 
 ## テスト
 
