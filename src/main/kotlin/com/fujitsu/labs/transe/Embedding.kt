@@ -266,6 +266,46 @@ abstract class Embedding {
 
     protected fun randMax(x: Int): Int = (srandom.nextDouble() * x).toInt()
 
+    @JvmOverloads
+    protected fun negativeEntity(
+        head: Int,
+        tail: Int,
+        relation: Int,
+        corruptTail: Boolean,
+        candidateCount: Int = entityNum,
+    ): Int? {
+        if (candidateCount == 0) return null
+
+        fun isNegative(candidate: Int): Boolean =
+            if (corruptTail) Triple(head, relation, candidate) !in ok else Triple(candidate, relation, tail) !in ok
+
+        repeat(minOf(candidateCount, 32)) {
+            val candidate = srandom.nextInt(candidateCount)
+            if (isNegative(candidate)) return candidate
+        }
+        // Reservoir sampling gives every remaining valid candidate equal probability.
+        var selected: Int? = null
+        var count = 0
+        for (candidate in 0 until candidateCount) {
+            if (isNegative(candidate)) {
+                count++
+                if (srandom.nextInt(count) == 0) selected = candidate
+            }
+        }
+        return selected
+    }
+
+    internal fun sampleNegative(
+        head: Int,
+        tail: Int,
+        relation: Int,
+        corruptTail: Boolean,
+        candidateCount: Int = entityNum,
+    ): Pair<Int, Boolean>? {
+        negativeEntity(head, tail, relation, corruptTail, candidateCount)?.let { return it to corruptTail }
+        return negativeEntity(head, tail, relation, !corruptTail, candidateCount)?.let { it to !corruptTail }
+    }
+
     protected fun clearPredictionCaches() {
         entityNdMap0 = emptyMap()
         relationNdMap0 = emptyMap()
@@ -282,38 +322,6 @@ abstract class Embedding {
         fbL.clear()
         fbR.clear()
         clearPredictionCaches()
-    }
-
-    protected fun negativeEntity(
-        head: Int,
-        tail: Int,
-        relation: Int,
-        corruptTail: Boolean,
-    ): Int? {
-        if (entityNum == 0) return null
-        repeat(minOf(entityNum, 32)) {
-            val candidate = randMax(entityNum)
-            val triple = if (corruptTail) Triple(head, relation, candidate) else Triple(candidate, relation, tail)
-            if (triple !in ok) return candidate
-        }
-        val start = randMax(entityNum)
-        var candidate = start
-        do {
-            val triple = if (corruptTail) Triple(head, relation, candidate) else Triple(candidate, relation, tail)
-            if (triple !in ok) return candidate
-            candidate = (candidate + 1) % entityNum
-        } while (candidate != start)
-        return null
-    }
-
-    internal fun sampleNegative(
-        head: Int,
-        tail: Int,
-        relation: Int,
-        corruptTail: Boolean,
-    ): Pair<Int, Boolean>? {
-        negativeEntity(head, tail, relation, corruptTail)?.let { return it to corruptTail }
-        return negativeEntity(head, tail, relation, !corruptTail)?.let { it to !corruptTail }
     }
 
     protected fun add(
@@ -343,6 +351,15 @@ abstract class Embedding {
 
     protected open fun writeModelData(output: ObjectOutputStream) {
         // The original vector-only format requires no additional data.
+    }
+
+    protected open fun validateLoadedVectors(
+        entities: Array<DoubleArray>,
+        relations: Array<DoubleArray>,
+        entityIds: Map<Int, String>,
+        relationIds: Map<Int, String>,
+    ) {
+        // Vector-only models do not require shared rows.
     }
 
     protected open fun readModelData(
@@ -407,6 +424,7 @@ abstract class Embedding {
             val relationIds = readIdentifiers(input, relations.size, "relation")
             val entityNames = entityIds.entries.associate { it.value to it.key }
             val relationNames = relationIds.entries.associate { it.value to it.key }
+            validateLoadedVectors(entities, relations, entityIds, relationIds)
             readModelData(input, entities, relations)
 
             entityVec = entities

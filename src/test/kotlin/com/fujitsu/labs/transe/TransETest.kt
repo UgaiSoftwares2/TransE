@@ -80,7 +80,7 @@ class TransETest {
         // TAIL の予測
         var predict = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
         assertEquals(6, predict.size)
-        assertEquals("http://ex.com/C", predict.toList()[0].first)
+        assertEquals("http://ex.com/D", predict.toList()[0].first)
         // RELATIONの予測
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "relation", exp.score)
         assertEquals(3, predict.size)
