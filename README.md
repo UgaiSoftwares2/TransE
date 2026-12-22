@@ -193,7 +193,7 @@ TransHと共通のミニバッチSGDおよびソフト制約を使用し、共�
 | SpeckledBand（論文中の Speckled String） | KGRC-RDF 公式データ `SpeckledBand.ttl` の4,342件を学習と評価の両方に使用 | 上記4モデル、ComplEx、TransU(ComplEx) | 各1回 |
 
 FB15K の学習には train のみを使用します。valid と test は Filtered 評価の既知トリプル集合に使用し、test で順位を算出します。
-SpeckledBand は論文と同様に学習済みデータに対する評価です。FB15K のエンティティ候補は14,951件、リレーション候補は1,345件です。
+SpeckledBand の既定は論文と同様の学習済みデータに対する評価です。`--speckled-train-ratio 0.8` を指定すると、固定乱数シードでシャッフルしたトリプルを学習80%・テスト20%に分割します。全グラフの識別子を候補集合とし、学習には学習用トリプルだけを使用します。分割条件と未観測識別子の件数は `speckled-split.properties` に保存します。FB15K のエンティティ候補は14,951件、リレーション候補は1,345件です。
 SpeckledBand ではエンティティ2,234件とリレーション43件の和集合2,243件を head/tail 候補とし、リレーション予測では43件の述語のみを候補とします。
 TransU の学習には既存の共有ベクトル実装を使用します。
 なお、同梱 RDF で実際に述語として使われる43識別子を基準に、主語または目的語がその集合に属するトリプルを数えると68件です。論文記載の436件とは集計結果が異なるため、`datasets.csv` に実測件数を記録します。
@@ -237,6 +237,9 @@ printf '%s  %s\n' c566ff5ee9764a469b1f74e77b344876eec71fa8c9d1296200e9c6c20a5f89
 
 # 表2（6モデル、同梱データ）
 ./gradlew paperExperiment --args="--dataset speckled"
+
+# SpeckledBandのシャッフル分割（学習80%、テスト20%、分割seed=0）
+./gradlew paperExperiment --args="--dataset speckled --speckled-train-ratio 0.8 --speckled-split-seed 0"
 
 # 両方の実験
 ./gradlew paperExperiment

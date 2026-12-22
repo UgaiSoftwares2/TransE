@@ -87,6 +87,24 @@ class PaperExperimentTest {
     }
 
     @Test
+    fun speckledHoldoutIsReproducibleAndDisjoint() {
+        val file = folder.newFile("split.ttl")
+        file.writeText("@prefix ex: <http://example.org/> .\n" + (1..10).joinToString("\n") { "ex:a ex:r ex:b$it ." })
+        val full = PaperDataset.speckled(file)
+        val first = PaperDataset.speckled(file, 0.8, 0)
+        val repeat = PaperDataset.speckled(file, 0.8, 0)
+        assertEquals(8, first.train.size)
+        assertEquals(2, first.test.size)
+        assertTrue(first.train.toSet().intersect(first.test.toSet()).isEmpty())
+        assertEquals(full.known.toSet(), first.known.toSet())
+        assertEquals(full.entities, first.entities)
+        assertEquals(full.relations, first.relations)
+        assertEquals(first.train, repeat.train)
+        assertEquals(first.test, repeat.test)
+        assertFalse(first.train == PaperDataset.speckled(file, 0.8, 1).train)
+    }
+
+    @Test
     fun adamUpdatesAreSeededForAllModels() {
         val factories: List<(String) -> Embedding> =
             listOf(::TransE, ::TransH, ::TransR, ::TransU, ::TransUTransH, ::TransUTransR, ::ComplEx, ::TransUComplEx)

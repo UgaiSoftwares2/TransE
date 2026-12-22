@@ -34,6 +34,12 @@ fun main(args: Array<String>) {
             addOption(Option.builder().longOpt("fb15k").hasArg().desc("FB15K split directory (default: data/FB15k)").get())
             addOption(Option.builder().longOpt("speckled").hasArg().desc("Turtle file (default: SpeckledBand.ttl)").get())
             addOption(
+                Option.builder().longOpt("speckled-train-ratio").hasArg().desc(
+                    "Shuffle and split SpeckledBand (e.g. 0.8; default: full graph)",
+                ).get(),
+            )
+            addOption(Option.builder().longOpt("speckled-split-seed").hasArg().desc("SpeckledBand split seed (default: 0)").get())
+            addOption(
                 Option.builder().longOpt("models").hasArg().desc(
                     "Comma-separated models: TransE,TransH,TransU,TransUTransH,ComplEx,TransUComplEx",
                 ).get(),
@@ -65,6 +71,8 @@ fun main(args: Array<String>) {
     val trialOverride = command.getOptionValue("trials")?.toInt()
     val limit = command.getOptionValue("max-test")?.toInt()
     val optimizer = command.getOptionValue("optimizer", "adam")
+    val speckledTrainRatio = command.getOptionValue("speckled-train-ratio")?.toDouble()
+    val speckledSplitSeed = command.getOptionValue("speckled-split-seed", "0").toLong()
     val task = command.getOptionValue("task", "entity")
     require(task in listOf("entity", "relation")) { "Unknown prediction task: $task" }
     require(epochs >= 0 && dimension >= 2 && dimension % 2 == 0)
@@ -87,7 +95,15 @@ fun main(args: Array<String>) {
     val datasets =
         buildList {
             if (dataset != "speckled") add(PaperDataset.fb15k(File(command.getOptionValue("fb15k", "data/FB15k"))))
-            if (dataset != "fb15k") add(PaperDataset.speckled(File(command.getOptionValue("speckled", "SpeckledBand.ttl"))))
+            if (dataset != "fb15k") {
+                add(
+                    PaperDataset.speckled(
+                        File(command.getOptionValue("speckled", "SpeckledBand.ttl")),
+                        speckledTrainRatio,
+                        speckledSplitSeed,
+                    ),
+                )
+            }
         }
     val output = File(command.getOptionValue("output", "build/paper-experiments/${System.currentTimeMillis()}"))
     require(!output.exists()) { "Output path already exists: ${output.path}" }
@@ -100,6 +116,25 @@ fun main(args: Array<String>) {
                     "${minOf(limit ?: data.test.size, data.test.size)},${data.graphEntities.size}," +
                     "${data.relations.size},${data.entities.size},${data.propertyEndpointTriples}",
             )
+        }
+    }
+    if (speckledTrainRatio != null && dataset != "fb15k") {
+        val speckled = datasets.single { it.name == "SpeckledBand" }
+        val trainingEntities = speckled.train.asSequence().flatMap { sequenceOf(it.first, it.second) }.toSet()
+        val trainingRelations = speckled.train.map { it.third }.toSet()
+        Properties().apply {
+            setProperty("trainRatio", speckledTrainRatio.toString())
+            setProperty("splitSeed", speckledSplitSeed.toString())
+            setProperty("trainTriples", speckled.train.size.toString())
+            setProperty("testTriples", speckled.test.size.toString())
+            setProperty("testOnlyEntities", (speckled.graphEntities.toSet() - trainingEntities).size.toString())
+            setProperty("testOnlyRelations", (speckled.relations.toSet() - trainingRelations).size.toString())
+            setProperty(
+                "testTriplesWithUnseenEndpoint",
+                speckled.test.count { it.first !in trainingEntities || it.second !in trainingEntities }.toString(),
+            )
+            setProperty("testTriplesWithUnseenRelation", speckled.test.count { it.third !in trainingRelations }.toString())
+            output.resolve("speckled-split.properties").outputStream().use { store(it, "SpeckledBand holdout split") }
         }
     }
     val header =

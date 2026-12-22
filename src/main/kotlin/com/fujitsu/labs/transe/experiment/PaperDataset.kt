@@ -3,6 +3,7 @@ package com.fujitsu.labs.transe.experiment
 import com.fujitsu.labs.transe.Embedding
 import com.fujitsu.labs.transe.LoadRDF
 import java.io.File
+import kotlin.random.Random
 
 internal data class PaperDataset(
     val name: String,
@@ -48,7 +49,12 @@ internal data class PaperDataset(
             return PaperDataset("FB15K", read("train"), read("valid"), read("test"), false)
         }
 
-        fun speckled(file: File): PaperDataset {
+        fun speckled(
+            file: File,
+            trainRatio: Double? = null,
+            splitSeed: Long = 0,
+        ): PaperDataset {
+            require(trainRatio == null || (trainRatio > 0.0 && trainRatio < 1.0)) { "Training ratio must be between zero and one" }
             require(file.isFile) { "Missing SpeckledBand RDF: ${file.path}" }
             val rdf = LoadRDF(file.path)
             val triples =
@@ -57,7 +63,11 @@ internal data class PaperDataset(
                 } finally {
                     rdf.model.close()
                 }
-            return PaperDataset("SpeckledBand", triples, emptyList(), triples, true)
+            if (trainRatio == null) return PaperDataset("SpeckledBand", triples, emptyList(), triples, true)
+            val trainCount = (triples.size * trainRatio).toInt()
+            require(trainCount in 1 until triples.size) { "The split must contain training and test triples" }
+            val shuffled = triples.shuffled(Random(splitSeed))
+            return PaperDataset("SpeckledBand", shuffled.take(trainCount), emptyList(), shuffled.drop(trainCount), true)
         }
     }
 }
