@@ -10,43 +10,45 @@ repositories {
 
 dependencies {
     implementation("commons-cli:commons-cli:1.11.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
+    implementation("jakarta.ws.rs:jakarta.ws.rs-api:4.0.0")
     compileOnly("jakarta.servlet:jakarta.servlet-api:6.1.0")
     testImplementation("jakarta.servlet:jakarta.servlet-api:6.1.0")
-    implementation("org.glassfish.jersey.containers:jersey-container-servlet:4.0.0")
-    implementation("org.glassfish.jersey.media:jersey-media-json-jackson:4.0.1")
-    implementation("org.glassfish.jersey.inject:jersey-hk2:4.0.1")
-    implementation("org.glassfish.jersey.media:jersey-media-multipart:4.0.1")
-    implementation("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.21.0")
-    implementation("io.swagger.core.v3:swagger-jaxrs2:2.2.41")
-    implementation("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.2.41")
+    testImplementation("org.glassfish.jersey.containers:jersey-container-jdk-http:4.0.3")
+    implementation("org.glassfish.jersey.containers:jersey-container-servlet:4.0.3")
+    implementation("tools.jackson.core:jackson-databind:3.3.0")
+    implementation("tools.jackson.jakarta.rs:jackson-jakarta-rs-json-provider:3.3.0")
+    implementation("org.glassfish.jersey.inject:jersey-hk2:4.0.3")
+    implementation("org.glassfish.jersey.media:jersey-media-multipart:4.0.3")
+    implementation("io.swagger.core.v3:swagger-jaxrs2:2.2.56")
+    implementation("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.2.56")
 //  implementation(kotlin("stdlib-jdk8"))
     implementation("org.nd4j:nd4j-native-platform:0.9.1")
     implementation("com.opencsv:opencsv:5.12.0")
-    implementation("org.apache.jena:jena-core:5.6.0")
-    implementation("org.apache.jena:jena-arq:5.6.0")
-    implementation("io.github.oshai:kotlin-logging:5.1.0")
-    implementation("org.slf4j:slf4j-api:2.0.17")
-    implementation("ch.qos.logback:logback-classic:1.5.6")
+    implementation("org.apache.jena:jena-core:6.3.0")
+    implementation("org.apache.jena:jena-arq:6.3.0")
+    implementation("io.github.microutils:kotlin-logging:3.0.5")
+    implementation("org.slf4j:slf4j-api:2.0.20")
     implementation("com.github.haifengl:smile-core:4.4.2")
     implementation("com.github.haifengl:smile-kotlin:4.4.2")
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.assertj:assertj-core:3.27.6")
+    testImplementation("org.assertj:assertj-core:3.27.7")
     testImplementation("com.nhaarman.mockitokotlin2:mockito-kotlin:2.2.0")
 }
 
 plugins {
-    kotlin("jvm") version "2.3.0"
+    kotlin("jvm") version "2.5.0"
     application
     java
-    id("org.jetbrains.dokka") version "2.1.0"
+    id("org.jetbrains.dokka") version "2.3.1"
+    id("org.jetbrains.dokka-javadoc") version "2.3.1"
     id("io.gitlab.arturbosch.detekt") version "1.23.8"
-    id("com.gradleup.shadow") version "9.3.1"
-    id("com.github.jk1.dependency-license-report") version "3.0.1"
-    id("com.diffplug.spotless") version "8.1.0"
-    id("com.github.spotbugs") version "6.4.8"
-    id("org.jlleitschuh.gradle.ktlint") version "14.0.1"
-    id("org.gretty") version "5.0.1"
+    id("com.gradleup.shadow") version "9.6.1"
+    id("com.github.jk1.dependency-license-report") version "3.1.6"
+    id("com.diffplug.spotless") version "8.12.0"
+    id("com.github.spotbugs") version "6.5.15"
+    id("org.jlleitschuh.gradle.ktlint") version "15.0.1"
+    id("org.gretty") version "5.1.0"
 //  checkstyle
     war
     jacoco
@@ -54,6 +56,13 @@ plugins {
 
 application {
     mainClass.set("com.fujitsu.labs.transe.example.Example1Kt")
+}
+
+dokka {
+    dokkaSourceSets.configureEach {
+        jdkVersion.set(21)
+        enableKotlinStdLibDocumentationLink.set(false)
+    }
 }
 
 tasks {
@@ -110,24 +119,6 @@ tasks {
         sourceDirectories.setFrom(files(listOf("src/main/java", "src/main/kotlin")))
     }
 
-    dokkaHtml.configure {
-        dokkaSourceSets {
-            configureEach {
-                jdkVersion.set(21)
-                noStdlibLink.set(true)
-            }
-        }
-    }
-
-    dokkaJavadoc.configure {
-        dokkaSourceSets {
-            configureEach {
-                jdkVersion.set(21)
-                noStdlibLink.set(true)
-            }
-        }
-    }
-
     test {
         testLogging {
 //            exceptionFormat = TestExceptionFormat.FULL
@@ -137,7 +128,7 @@ tasks {
 
     withType<Detekt>().configureEach {
         // Target version of the generated JVM bytecode. It is used for type resolution.
-        jvmTarget = "11"
+        jvmTarget = "21"
         reports {
             // observe findings in your browser with structure and code snippets
             html.required.set(true)
@@ -160,6 +151,7 @@ tasks {
 
 ktlint {
     verbose.set(true)
+    version.set("2.0.0")
     outputToConsole.set(true)
     coloredOutput.set(true)
     reporters {
@@ -186,7 +178,7 @@ gretty {
 }
 
 jacoco {
-    toolVersion = "0.8.13"
+    toolVersion = "0.8.16"
 }
 
 spotbugs {

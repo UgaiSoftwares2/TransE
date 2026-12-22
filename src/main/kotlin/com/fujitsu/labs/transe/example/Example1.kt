@@ -9,7 +9,7 @@ import com.fujitsu.labs.transe.TransD
 import com.fujitsu.labs.transe.TransE
 import com.fujitsu.labs.transe.TransH
 import com.fujitsu.labs.transe.TransR
-import io.github.oshai.kotlinlogging.KotlinLogging
+import mu.KotlinLogging
 import org.apache.commons.cli.DefaultParser
 import org.apache.commons.cli.HelpFormatter
 import org.apache.commons.cli.Options

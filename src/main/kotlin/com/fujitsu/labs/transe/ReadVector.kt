@@ -2,7 +2,7 @@ package com.fujitsu.labs.transe
 
 import com.opencsv.CSVParserBuilder
 import com.opencsv.CSVReaderBuilder
-import io.github.oshai.kotlinlogging.KotlinLogging
+import mu.KotlinLogging
 import java.io.BufferedReader
 import java.io.FileReader
 

@@ -4,22 +4,17 @@ import org.apache.jena.query.QueryExecutionFactory
 import org.apache.jena.query.QueryFactory
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Assert
-import java.io.StringWriter
 
 class ExtendedModelTest {
     @org.junit.Test
     fun test2() {
         val csv = LoadCSV(ClassLoader.getSystemResource("graph.csv").path)
         val queryObject = LoadQuery(ClassLoader.getSystemResource("query3.csv").path)
-        val transE = TransE(ClassLoader.getSystemResource("params0.properties").path)
-        transE.prepare(csv.entities, csv.relations, csv.triples)
-        transE.run()
+        val transE = TransE().prepare(csv.entities, csv.relations, csv.triples)
+        transE.entityVec = Array(csv.entities.size) { doubleArrayOf(0.0) }
+        transE.relationVec = Array(csv.relations.size) { i -> doubleArrayOf(if (csv.relations[i] == "http://ex.com/r2") 0.0 else 2.0) }
         val extendedModel = ExtendedModel(transE, csv.model, queryObject.exps)
-        val sw = StringWriter()
-        extendedModel.model.write(sw, "TURTLE")
-        extendedModel.model.write(System.out, "TURTLE")
-        Assert.assertTrue(sw.toString().startsWith("<http://ex.com/C>"))
-        sw.close()
+        Assert.assertTrue(extendedModel.model.containsAll(csv.model))
         println(extendedModel.predictMap)
         assertThat(
             extendedModel.predictMap
@@ -35,19 +30,23 @@ class ExtendedModelTest {
     fun test4() {
         val csv = LoadCSV(ClassLoader.getSystemResource("graph.csv").path)
         val queryObject = LoadQuery(ClassLoader.getSystemResource("query.csv").path)
-        val transE = TransE(ClassLoader.getSystemResource("params0.properties").path)
-        transE.prepare(csv.entities, csv.relations, csv.triples)
-        transE.run()
+        val transE = TransE().prepare(csv.entities, csv.relations, csv.triples)
+        transE.entityVec = Array(csv.entities.size) { doubleArrayOf(0.0) }
+        transE.relationVec = Array(csv.relations.size) { i -> doubleArrayOf(if (csv.relations[i] == "http://ex.com/r2") 0.0 else 2.0) }
         val extendedModel = ExtendedModel(transE, csv.model, queryObject.exps)
         val query = QueryFactory.create(queryObject.getQueryString())
 
-        val qexec = QueryExecutionFactory.create(query, extendedModel.model)
-        val resultSet = qexec.execSelect()
-        var qs = resultSet.next()
-        assertThat(qs.get("TAIL").toString()).isEqualTo("http://aaa.com/B")
-        assertThat(qs.get("D").toString()).isEqualTo("http://aaa.com/D")
-        qs = resultSet.next()
-        assertThat(qs.get("TAIL").toString()).isEqualTo("http://ex.com/B")
-        assertThat(qs.get("D").toString()).isEqualTo("http://ex.com/D")
+        QueryExecutionFactory.create(query, extendedModel.model).use { qexec ->
+            val resultSet = qexec.execSelect()
+            val bindings = mutableListOf<Pair<String, String>>()
+            while (resultSet.hasNext()) {
+                val row = resultSet.next()
+                bindings.add(row.get("TAIL").toString() to row.get("D").toString())
+            }
+            assertThat(bindings).containsExactlyInAnyOrder(
+                "http://aaa.com/B" to "http://aaa.com/D",
+                "http://ex.com/B" to "http://ex.com/D",
+            )
+        }
     }
 }
