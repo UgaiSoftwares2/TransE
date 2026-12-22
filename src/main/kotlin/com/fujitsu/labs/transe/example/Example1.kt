@@ -1,7 +1,7 @@
 package com.fujitsu.labs.transe.example
 
 import com.fujitsu.labs.transe.*
-import io.github.oshai.kotlinlogging.KotlinLogging
+import mu.KotlinLogging
 import org.apache.commons.cli.DefaultParser
 import org.apache.commons.cli.HelpFormatter
 import org.apache.commons.cli.Options

@@ -207,9 +207,9 @@ class TransETest {
         val transE = TransE(ClassLoader.getSystemResource("params1.properties").path)
         transE.prepare(csv.entities, csv.relations, csv.triples).run()
         val cluster = transE.getCluster(3)
-        println(cluster.centroids.size)
-        assertEquals(cluster.y[0], cluster.predict(transE.entityVec[0]))
-        val mm = transE.getNearestNeighbour(cluster.centroids[0], 5)
+        println(cluster.centers().size)
+        assertEquals(cluster.group(0), cluster.predict(transE.entityVec[0]))
+        val mm = transE.getNearestNeighbour(cluster.center(0), 5)
         println("${mm[0].value}=${mm[0].distance}")
         println("${mm[4].value}=${mm[4].distance}")
     }
@@ -224,8 +224,8 @@ class TransETest {
         val triples = listOf(Triple("A", "B", "r1"), Triple("A", "C", "r1"), Triple("A", "D", "r2"))
         assertEquals(3, triples.size)
         transE.prepare(entities, relations, triples).run()
-        val kMeans = KMeans.fit(transE.entityVec, 2)
-        val cluster = kMeans.y
+        val kMeans = KMeans.fit(transE.entityVec, 2, 100)
+        val cluster = kMeans.group()
         println(cluster.size)
         for (i in cluster.indices) {
             println("${entities[i]}, $i, ${cluster[i]}")

@@ -2,7 +2,7 @@ package com.fujitsu.labs.transe
 
 import com.opencsv.CSVParserBuilder
 import com.opencsv.CSVReaderBuilder
-import io.github.oshai.kotlinlogging.KotlinLogging
+import mu.KotlinLogging
 import org.apache.jena.rdf.model.Model
 import org.apache.jena.rdf.model.ModelFactory
 import java.io.BufferedReader

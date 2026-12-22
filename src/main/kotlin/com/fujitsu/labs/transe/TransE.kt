@@ -8,7 +8,7 @@ package com.fujitsu.labs.transe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import io.github.oshai.kotlinlogging.KotlinLogging
+import mu.KotlinLogging
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.ObjectInputStream
@@ -49,7 +49,10 @@ class TransE : Embedding {
         runBlocking {
             relationVec.forEachIndexed { index, value ->
                 launch(Dispatchers.Default) {
-                    map[id2relation[index]!!] = euc.d(vecCC, value)
+                    val score = euc.d(vecCC, value)
+                    synchronized(map) {
+                        map[id2relation[index]!!] = score
+                    }
                 }
             }
         }
@@ -68,7 +71,10 @@ class TransE : Embedding {
         runBlocking {
             entityVec.forEachIndexed { index, value ->
                 launch(Dispatchers.Default) {
-                    map[id2entity[index]!!] = euc.d(vecCC, value)
+                    val score = euc.d(vecCC, value)
+                    synchronized(map) {
+                        map[id2entity[index]!!] = score
+                    }
                 }
             }
         }

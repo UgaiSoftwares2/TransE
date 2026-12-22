@@ -3,7 +3,7 @@ package com.fujitsu.labs.transe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import io.github.oshai.kotlinlogging.KotlinLogging
+import mu.KotlinLogging
 import smile.clustering.CentroidClustering
 import smile.clustering.KMeans
 import smile.math.distance.EuclideanDistance

@@ -50,19 +50,19 @@ class TransDTest {
         var predict = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
         Assert.assertEquals(5, predict.size)
         println(predict)
-//        Assert.assertEquals("http://ex.com/C", predict.toList()[0].first)
+        Assert.assertEquals(csv.entities.toSet() - exp.head, predict.keys)
         /**
          * RELATIONの予測
          */
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "relation", exp.score)
         Assert.assertEquals(3, predict.size)
-        Assert.assertEquals("http://ex.com/r3", predict.toList()[0].first)
+        Assert.assertEquals(csv.relations.toSet(), predict.keys)
         /**
          * HEADの予測
          */
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "head", exp.score)
         Assert.assertEquals(5, predict.size)
-        Assert.assertEquals("http://ex.com/C", predict.toList()[0].first)
+        Assert.assertEquals(csv.entities.toSet() - "http://ex.com/D", predict.keys)
     }
 
     @org.junit.Test
@@ -80,19 +80,19 @@ class TransDTest {
         var predict = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
         Assert.assertEquals(5, predict.size)
         println(predict)
-//        Assert.assertEquals("http://ex.com/C", predict.toList()[0].first)
+        Assert.assertEquals(csv.entities.toSet() - exp.head, predict.keys)
         /**
          * RELATIONの予測
          */
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "relation", exp.score)
         Assert.assertEquals(3, predict.size)
-//        Assert.assertEquals("http://ex.com/r3", predict.toList()[0].first)
+        Assert.assertEquals(csv.relations.toSet(), predict.keys)
         /**
          * HEADの予測
          */
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "head", exp.score)
         Assert.assertEquals(5, predict.size)
-        Assert.assertEquals("http://ex.com/C", predict.toList()[0].first)
+        Assert.assertEquals(csv.entities.toSet() - "http://ex.com/D", predict.keys)
     }
 
     private fun makeSampleData(): Triple<List<String>, List<String>, List<Triple<String, String, String>>> {

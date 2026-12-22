@@ -1,12 +1,12 @@
 package com.fujitsu.labs.transe.server
 
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import com.fujitsu.labs.transe.Embedding
 import com.fujitsu.labs.transe.ExtendedModel
 import com.fujitsu.labs.transe.LoadQuery
 import com.fujitsu.labs.transe.LoadRDF
 import io.swagger.v3.oas.annotations.Operation
-import io.github.oshai.kotlinlogging.KotlinLogging
+import mu.KotlinLogging
 import org.apache.jena.query.QueryExecutionFactory
 import org.apache.jena.query.QueryFactory
 import org.apache.jena.query.ResultSetFormatter
@@ -38,6 +38,7 @@ class QueryServer {
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
+    @JvmSuppressWildcards
     fun postDiseases(queryTriple: List<List<String>>): String {
         logger.info { "Query CSV Loading..." }
         val queryObject = LoadQuery(makeTripleList(queryTriple))
