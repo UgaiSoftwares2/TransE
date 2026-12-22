@@ -7,8 +7,10 @@ import mu.KotlinLogging
 import org.nd4j.linalg.api.ndarray.INDArray
 import org.nd4j.linalg.factory.Nd4j
 import org.nd4j.linalg.ops.transforms.Transforms
+import java.io.EOFException
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.io.ObjectInputStream
 import java.io.ObjectOutputStream
@@ -278,12 +280,30 @@ abstract class Embedding {
      * @param fileName 保存するファイル名.
      */
     fun saveVectors(fileName: String) {
-        val oos = ObjectOutputStream(FileOutputStream(fileName))
-        oos.writeObject(entityVec)
-        oos.writeObject(relationVec)
-        oos.writeObject(id2entity)
-        oos.writeObject(id2relation)
-        oos.close()
+        ObjectOutputStream(FileOutputStream(fileName)).use { output ->
+            output.writeObject(entityVec)
+            output.writeObject(relationVec)
+            output.writeObject(id2entity)
+            output.writeObject(id2relation)
+            writeModelData(output)
+        }
+    }
+
+    protected open fun writeModelData(output: ObjectOutputStream) {
+        // The original vector-only format requires no additional data.
+    }
+
+    protected open fun readModelData(
+        input: ObjectInputStream,
+        entities: Array<DoubleArray>,
+        relations: Array<DoubleArray>,
+    ) {
+        try {
+            val format = input.readObject()
+            throw IOException("Unexpected model data: $format")
+        } catch (_: EOFException) {
+            // Existing vector-only files end after the identifier maps.
+        }
     }
 
     /**
@@ -291,23 +311,25 @@ abstract class Embedding {
      */
     @Suppress("UNCHECKED_CAST")
     fun loadVectors(fileName: String) {
-        val oos = ObjectInputStream(FileInputStream(fileName))
-        var x = oos.readObject()
-        when (x) {
-            is Array<*> -> entityVec = x as Array<DoubleArray>
+        ObjectInputStream(FileInputStream(fileName)).use { input ->
+            val entities = input.readObject() as Array<DoubleArray>
+            val relations = input.readObject() as Array<DoubleArray>
+            val entityIds = input.readObject() as MutableMap<Int, String>
+            val relationIds = input.readObject() as MutableMap<Int, String>
+            readModelData(input, entities, relations)
+
+            entityVec = entities
+            relationVec = relations
+            id2entity = entityIds
+            id2relation = relationIds
+            entity2id.clear()
+            entity2id.putAll(id2entity.entries.associate { it.value to it.key })
+            relation2id.clear()
+            relation2id.putAll(id2relation.entries.associate { it.value to it.key })
+            entityNum = entityVec.size
+            relationNum = relationVec.size
+            entityNdMap0 = emptyMap()
+            relationNdMap0 = emptyMap()
         }
-        x = oos.readObject()
-        when (x) {
-            is Array<*> -> relationVec = x as Array<DoubleArray>
-        }
-        x = oos.readObject()
-        when (x) {
-            is MutableMap<*, *> -> id2entity = x as MutableMap<Int, String>
-        }
-        x = oos.readObject()
-        when (x) {
-            is MutableMap<*, *> -> id2relation = x as MutableMap<Int, String>
-        }
-        oos.close()
     }
 }
