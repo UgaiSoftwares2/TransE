@@ -16,6 +16,7 @@ class TransUTransH : Embedding {
     constructor() : super()
 
     private val logger = KotlinLogging.logger {}
+    private var useL1Distance = l1Flag
     private var normals: Array<DoubleArray> = emptyArray()
     private var trainingEntities: Array<DoubleArray> = emptyArray()
     private var trainingRelationIds: IntArray = intArrayOf()
@@ -72,6 +73,10 @@ class TransUTransH : Embedding {
 
     override fun run() {
         require(n >= 2) { "TransUTransH dimension must be at least two" }
+        require(rate.isFinite() && rate > 0) { "Learning rate must be finite and positive" }
+        require(margin.isFinite() && margin >= 0) { "Margin must be finite and non-negative" }
+        require(nepoch >= 0) { "Epoch count must be non-negative" }
+        useL1Distance = l1Flag
         entityVec = Array(entityNum) { randomVector() }
         relationVec = Array(relationNum) { randomVector() }
         normals = Array(relationNum) { randomVector().also { normalizeNormal(it) } }
@@ -128,7 +133,7 @@ class TransUTransH : Embedding {
         t: DoubleArray,
     ): DoubleArray = DoubleArray(h.size) { h[it] - t[it] }
 
-    private fun distance(residual: DoubleArray): Double = residual.sumOf { if (l1Flag) abs(it) else it * it }
+    private fun distance(residual: DoubleArray): Double = residual.sumOf { if (useL1Distance) abs(it) else it * it }
 
     private fun train(
         h: Int,
@@ -152,8 +157,8 @@ class TransUTransH : Embedding {
         res += loss
 
         // Compute all gradients from the old values before updating shared vectors.
-        val p = DoubleArray(n) { if (l1Flag) sign(positive[it]) else 2 * positive[it] }
-        val q = DoubleArray(n) { if (l1Flag) sign(negative[it]) else 2 * negative[it] }
+        val p = DoubleArray(n) { if (useL1Distance) sign(positive[it]) else 2 * positive[it] }
+        val q = DoubleArray(n) { if (useL1Distance) sign(negative[it]) else 2 * negative[it] }
         val wp = dot(normal, p)
         val wq = dot(normal, q)
         val wd = dot(normal, positiveDifference)
@@ -248,6 +253,7 @@ class TransUTransH : Embedding {
     override fun writeModelData(output: ObjectOutputStream) {
         output.writeObject(VECTOR_FORMAT)
         output.writeObject(normals)
+        output.writeBoolean(useL1Distance)
     }
 
     override fun readModelData(
@@ -256,10 +262,12 @@ class TransUTransH : Embedding {
         relations: Array<DoubleArray>,
     ) {
         val format = input.readObject()
-        if (format != VECTOR_FORMAT) throw IOException("Unsupported TransUTransH vector format: $format")
+        if (format != VECTOR_FORMAT && format != LEGACY_VECTOR_FORMAT) {
+            throw IOException("Unsupported TransUTransH vector format: $format")
+        }
         val vectors = input.readObject() as? Array<*> ?: throw IOException("Invalid TransUTransH normals")
         if (vectors.size != relations.size) throw IOException("Invalid TransUTransH normal count")
-        normals =
+        val loadedNormals =
             Array(relations.size) { id ->
                 val normal = vectors[id] as? DoubleArray ?: throw IOException("Invalid TransUTransH normal")
                 if (normal.size != relations[id].size || normal.any { !it.isFinite() } ||
@@ -269,6 +277,9 @@ class TransUTransH : Embedding {
                 }
                 normal
             }
+        val loadedUseL1Distance = if (format == VECTOR_FORMAT) input.readBoolean() else l1Flag
+        normals = loadedNormals
+        useL1Distance = loadedUseL1Distance
         resetTrainingData()
         trainingEntities = emptyArray()
         trainingRelationIds = intArrayOf()
@@ -276,6 +287,7 @@ class TransUTransH : Embedding {
     }
 
     private companion object {
-        const val VECTOR_FORMAT = "TransUTransH:1"
+        const val VECTOR_FORMAT = "TransUTransH:2"
+        const val LEGACY_VECTOR_FORMAT = "TransUTransH:1"
     }
 }
