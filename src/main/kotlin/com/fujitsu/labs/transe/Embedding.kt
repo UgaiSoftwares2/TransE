@@ -275,18 +275,24 @@ abstract class Embedding {
         candidateCount: Int = entityNum,
     ): Int? {
         if (candidateCount == 0) return null
+
+        fun isNegative(candidate: Int): Boolean =
+            if (corruptTail) Triple(head, relation, candidate) !in ok else Triple(candidate, relation, tail) !in ok
+
         repeat(minOf(candidateCount, 32)) {
-            val candidate = randMax(candidateCount)
-            val triple = if (corruptTail) Triple(head, relation, candidate) else Triple(candidate, relation, tail)
-            if (triple !in ok) return candidate
+            val candidate = srandom.nextInt(candidateCount)
+            if (isNegative(candidate)) return candidate
         }
-        val start = randMax(candidateCount)
-        for (offset in 0 until candidateCount) {
-            val candidate = (start + offset) % candidateCount
-            val triple = if (corruptTail) Triple(head, relation, candidate) else Triple(candidate, relation, tail)
-            if (triple !in ok) return candidate
+        // Reservoir sampling gives every remaining valid candidate equal probability.
+        var selected: Int? = null
+        var count = 0
+        for (candidate in 0 until candidateCount) {
+            if (isNegative(candidate)) {
+                count++
+                if (srandom.nextInt(count) == 0) selected = candidate
+            }
         }
-        return null
+        return selected
     }
 
     internal fun sampleNegative(
