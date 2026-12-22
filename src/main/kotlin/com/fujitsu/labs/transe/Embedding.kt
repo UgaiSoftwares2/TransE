@@ -57,14 +57,14 @@ abstract class Embedding {
 
     protected fun getEntityNdMap(): Map<String, INDArray> {
         if (entityNdMap0.isEmpty()) {
-            entityNdMap0 = id2entity.asIterable().associate { it.value to Nd4j.create(entityVec[it.key]) }.toMap()
+            entityNdMap0 = id2entity.asIterable().associate { it.value to Nd4j.create(arrayOf(entityVec[it.key])) }.toMap()
         }
         return entityNdMap0
     }
 
     protected fun getRelationNdMap(): Map<String, INDArray> {
         if (relationNdMap0.isEmpty()) {
-            relationNdMap0 = id2relation.asIterable().associate { it.value to Nd4j.create(relationVec[it.key]) }.toMap()
+            relationNdMap0 = id2relation.asIterable().associate { it.value to Nd4j.create(arrayOf(relationVec[it.key])) }.toMap()
         }
         return relationNdMap0
     }

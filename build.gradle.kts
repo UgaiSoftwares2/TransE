@@ -22,7 +22,10 @@ dependencies {
     implementation("io.swagger.core.v3:swagger-jaxrs2:2.2.56")
     implementation("io.swagger.core.v3:swagger-jaxrs2-servlet-initializer:2.2.56")
 //  implementation(kotlin("stdlib-jdk8"))
-    implementation("org.nd4j:nd4j-native-platform:0.9.1")
+    implementation("org.nd4j:nd4j-cuda-11.6:1.0.0-M2.1")
+    runtimeOnly("org.nd4j:nd4j-cuda-11.6:1.0.0-M2.1:linux-x86_64")
+    runtimeOnly("org.bytedeco:cuda:11.6-8.3-1.5.7:linux-x86_64")
+    runtimeOnly("org.bytedeco:cuda:11.6-8.3-1.5.7:linux-x86_64-redist")
     implementation("com.opencsv:opencsv:5.12.0")
     implementation("org.apache.jena:jena-core:6.3.0")
     implementation("org.apache.jena:jena-arq:6.3.0")
@@ -119,6 +122,7 @@ tasks {
     }
 
     test {
+        maxHeapSize = "1g"
         testLogging {
 //            exceptionFormat = TestExceptionFormat.FULL
             showStandardStreams = true

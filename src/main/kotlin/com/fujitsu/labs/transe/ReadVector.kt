@@ -42,7 +42,7 @@ class ReadVector(private val entityVector: String, private val relationVector: S
             for (i in 1 until record.size) {
                 vec0[i - 1] = record[i].toDouble()
             }
-            entityMap[record[0]] = Nd4j.create(vec0)
+            entityMap[record[0]] = Nd4j.create(arrayOf(vec0))
             record = csvReader.readNext()
         }
 
@@ -61,7 +61,7 @@ class ReadVector(private val entityVector: String, private val relationVector: S
             for (i in 1 until record.size) {
                 vec0[i - 1] = record[i].toDouble()
             }
-            relationMap[record[0]] = Nd4j.create(vec0)
+            relationMap[record[0]] = Nd4j.create(arrayOf(vec0))
             record = csvReader.readNext()
         }
 
