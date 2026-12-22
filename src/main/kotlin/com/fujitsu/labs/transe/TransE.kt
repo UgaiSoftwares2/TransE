@@ -180,22 +180,22 @@ class TransE : Embedding {
                 for (i in 0 until relationNum) {
                     var sum1 = 0.0
                     var sum2 = 0.0
-                    for (value in leftEntity[i]!!.values) {
+                    for (value in leftEntity[i].orEmpty().values) {
                         sum1++
                         sum2 += value
                     }
-                    leftNum.put(i, sum2 / sum1)
+                    leftNum.put(i, if (sum1 == 0.0) 0.0 else sum2 / sum1)
                 }
             }
             launch(Dispatchers.Default) {
                 for (i in 0 until relationNum) {
                     var sum1 = 0.0
                     var sum2 = 0.0
-                    for (value in rightEntity[i]!!.values) {
+                    for (value in rightEntity[i].orEmpty().values) {
                         sum1++
                         sum2 += value
                     }
-                    rightNum.put(i, sum2 / sum1)
+                    rightNum.put(i, if (sum1 == 0.0) 0.0 else sum2 / sum1)
                 }
             }
         }
