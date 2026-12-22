@@ -20,5 +20,9 @@ class RepeatedPredictionVariableTest {
         assertTrue(graph.contains(graph.createResource("A"), graph.createProperty("r"), graph.createResource("B")))
         assertTrue(graph.contains(graph.createResource("B"), graph.createProperty("r"), graph.createResource("C")))
         assertEquals(setOf("B", "C"), extended.predictMap.getValue("X").keys)
+        org.apache.jena.query.QueryExecutionFactory.create(
+            "SELECT * WHERE { <A> <r> ?X . <B> <r> ?X . }",
+            graph,
+        ).use { assertTrue(!it.execSelect().hasNext()) }
     }
 }
