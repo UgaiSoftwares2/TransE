@@ -56,16 +56,17 @@ class TransR : Embedding {
         entities: Array<DoubleArray>,
         relations: Array<DoubleArray>,
     ) {
-        val matrices = try {
-            val format = input.readObject()
-            if (format != VECTOR_FORMAT) {
-                throw IOException("Unsupported TransR vector format: $format")
+        val matrices =
+            try {
+                val format = input.readObject()
+                if (format != VECTOR_FORMAT) {
+                    throw IOException("Unsupported TransR vector format: $format")
+                }
+                input.readObject() as? Array<Array<DoubleArray>>
+                    ?: throw IOException("Invalid TransR projection matrices")
+            } catch (e: EOFException) {
+                throw IOException("TransR projection matrices are missing. Retrain and save the model again.", e)
             }
-            input.readObject() as? Array<Array<DoubleArray>>
-                ?: throw IOException("Invalid TransR projection matrices")
-        } catch (e: EOFException) {
-            throw IOException("TransR projection matrices are missing. Retrain and save the model again.", e)
-        }
 
         val entityDimension = entities.firstOrNull()?.size ?: n
         val relationDimension = relations.firstOrNull()?.size ?: m
