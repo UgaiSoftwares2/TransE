@@ -40,33 +40,20 @@ class ExtendedModel(private val transE: Embedding, private val model0: Model, pr
             }
         }
         logger.debug("End Predictions...")
+        val nodes = rdfNodeIdentifiers(model0).entries.associate { it.value to it.key }
         expList.forEach { exp ->
-            if (exp.varLocation.equals("tail")) {
-                val head = fixURI(exp.head)
-                val relation = fixURI(exp.relation)
-                predictMap[exp.valName]!!.forEach {
-                    val tail = fixURI(it.key)
-                    model.createResource(head).addProperty(model.createProperty(relation), model.createResource(tail))
-                }
-            } else if (exp.varLocation.equals("head")) {
-                val tail = fixURI(exp.tail)
-                val relation = fixURI(exp.relation)
-                predictMap[exp.valName]!!.forEach {
-                    val head = fixURI(it.key)
-                    model.createResource(head).addProperty(model.createProperty(relation), model.createResource(tail))
-                }
-            } else if (exp.varLocation.equals("relation")) {
-                val head = fixURI(exp.head)
-                val tail = fixURI(exp.tail)
-                predictMap[exp.valName]!!.forEach {
-                    val relation = fixURI(it.key)
-                    model.createResource(head).addProperty(model.createProperty(relation), model.createResource(tail))
+            if (exp.varLocation !in setOf("head", "relation", "tail")) return@forEach
+            predictMap.getValue(exp.valName).keys.forEach { candidate ->
+                val head = if (exp.varLocation == "head") candidate else exp.head
+                val relation = if (exp.varLocation == "relation") candidate else exp.relation
+                val tail = if (exp.varLocation == "tail") candidate else exp.tail
+                val subject = nodes[head] ?: model.createResource(head)
+                val predicate = nodes[relation] ?: model.createProperty(relation)
+                val obj = nodes[tail] ?: model.createResource(tail)
+                if (subject.isResource && predicate.isURIResource) {
+                    model.add(subject.asResource(), model.createProperty(predicate.asResource().uri), obj)
                 }
             }
         }
-    }
-
-    private fun fixURI(str: String): String {
-        return str
     }
 }
