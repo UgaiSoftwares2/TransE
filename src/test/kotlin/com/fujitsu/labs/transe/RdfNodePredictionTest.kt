@@ -1,5 +1,7 @@
 package com.fujitsu.labs.transe
 
+import com.opencsv.CSVWriter
+import org.apache.jena.query.QueryExecutionFactory
 import org.apache.jena.rdf.model.ModelFactory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -7,6 +9,39 @@ import org.junit.Test
 import org.nd4j.linalg.factory.Nd4j
 
 class RdfNodePredictionTest {
+    @Test
+    fun queryFileUsesTheSameLiteralIdentifiersAsTraining() {
+        val source = kotlin.io.path.createTempFile(suffix = ".ttl").toFile()
+        val queryFile = kotlin.io.path.createTempFile(suffix = ".csv").toFile()
+        source.deleteOnExit()
+        queryFile.deleteOnExit()
+        source.writeText(
+            """@prefix ex: <http://example.org/> .
+            ex:A ex:r "hello"@en , 42 .""",
+        )
+        val rdf = LoadRDF(source.path)
+        val relation = "http://example.org/r"
+        val subject = "http://example.org/A"
+        val model = TransE()
+        model.prepare(rdf.entities, rdf.relations, rdf.triples).run()
+        CSVWriter(queryFile.writer()).use {
+            it.writeNext(arrayOf("??H(100)", relation, "\"hello\"@en"))
+            it.writeNext(arrayOf(subject, "??R(100)", "\"42\"^^<http://www.w3.org/2001/XMLSchema#integer>"))
+        }
+        val query = LoadQuery(queryFile.path)
+        assertTrue(query.exps.all { it.tail in rdf.entities })
+        val extended = ExtendedModel(model, rdf.model, query.exps)
+        assertTrue(subject in extended.predictMap.getValue("H"))
+        assertTrue(relation in extended.predictMap.getValue("R"))
+        QueryExecutionFactory.create(query.getQueryString(), extended.model).use {
+            assertTrue(it.execSelect().hasNext())
+        }
+        val fixed = LoadQuery(listOf(Triple(subject, relation, "\"hello\"@en")))
+        QueryExecutionFactory.create(fixed.getQueryString(), rdf.model).use {
+            assertTrue(it.execSelect().hasNext())
+        }
+    }
+
     @Test
     fun predictedObjectsRetainRdfNodeKinds() {
         val graph = ModelFactory.createDefaultModel()
