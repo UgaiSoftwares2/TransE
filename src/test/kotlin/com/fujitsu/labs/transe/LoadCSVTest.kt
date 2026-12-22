@@ -2,7 +2,6 @@ package com.fujitsu.labs.transe
 
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Assert.assertTrue
-import java.io.StringWriter
 
 class LoadCSVTest {
     @org.junit.Test
@@ -17,10 +16,13 @@ class LoadCSVTest {
         println("Relations : ${csv.relations}")
         assertThat(csv.triples.size).isEqualTo(6)
         println("Triples : ${csv.triples}")
-        val sw = StringWriter()
-        csv.model.write(System.out, "TURTLE")
-        csv.model.write(sw, "TURTLE")
-        assertTrue(sw.toString().startsWith("<http://ex.com/C"))
+        assertTrue(
+            csv.model.contains(
+                csv.model.createResource("http://ex.com/C"),
+                csv.model.createProperty("http://ex.com/r2"),
+                csv.model.createResource("http://ex.com/D"),
+            ),
+        )
     }
 
     @org.junit.Test
@@ -35,9 +37,12 @@ class LoadCSVTest {
         println("Relations : ${csv.relations}")
         assertThat(csv.triples.size).isEqualTo(5)
         println("Triples : ${csv.triples}")
-        val sw = StringWriter()
-        csv.model.write(System.out, "TURTLE")
-        csv.model.write(sw, "TURTLE")
-        assertTrue(sw.toString().startsWith("<http://aaa.com/B"))
+        assertTrue(
+            csv.model.contains(
+                csv.model.createResource("http://aaa.com/B"),
+                csv.model.createProperty("http://ex.com/r3"),
+                csv.model.createResource("http://aaa.com/D"),
+            ),
+        )
     }
 }
