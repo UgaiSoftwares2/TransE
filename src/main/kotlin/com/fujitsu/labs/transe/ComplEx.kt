@@ -120,14 +120,7 @@ open class ComplEx : Embedding {
         relations: List<String>,
         triples: List<Triple<String, String, String>>,
     ): ComplEx {
-        entity2id.clear()
-        id2entity.clear()
-        relation2id.clear()
-        id2relation.clear()
-        fbH.clear()
-        fbL.clear()
-        fbR.clear()
-        ok.clear()
+        resetTrainingData()
         entityNum = entities.size
         relationNum = relations.size
         runBlocking {
@@ -157,6 +150,7 @@ open class ComplEx : Embedding {
     protected open fun samplesPerEpoch(): Int = fbH.size
 
     override fun run() {
+        clearPredictionCaches()
         logger.info("Start Initializing")
         // SplittableRandom is used sequentially; it is not thread-safe.
         entityVec = Array(entityNum) { DoubleArray(n * 2) { standardNormal() } }
