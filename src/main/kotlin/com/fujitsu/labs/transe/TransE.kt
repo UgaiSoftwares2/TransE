@@ -245,19 +245,20 @@ class TransE : Embedding {
                 entityTmp = entityVec.clone()
                 for (k in 0 until batchsize) {
                     val i = randMax(fbH.size)
-                    var j = randMax(entityNum)
                     var pr = 500.0
                     if (method != 0) {
                         pr = 1000.0 * rightNum[fbR[i]]!! / (rightNum[fbR[i]]!! + leftNum[fbR[i]]!!)
                     }
-                    if (randMax(1000) < pr) {
-                        while (ok.contains(Triple(fbH[i], fbR[i], j))) {
-                            j = randMax(entityNum)
-                        }
+                    var corruptTail = randMax(1000) < pr
+                    var replacement = negativeEntity(fbH[i], fbL[i], fbR[i], corruptTail)
+                    if (replacement == null) {
+                        corruptTail = !corruptTail
+                        replacement = negativeEntity(fbH[i], fbL[i], fbR[i], corruptTail)
+                    }
+                    val j = replacement ?: continue
+                    if (corruptTail) {
                         trainKb(fbH[i], fbL[i], fbR[i], fbH[i], j, fbR[i])
                     } else {
-                        while (ok.contains(Triple(j, fbR[i], fbL[i])))
-                            j = randMax(entityNum)
                         trainKb(fbH[i], fbL[i], fbR[i], j, fbL[i], fbR[i])
                     }
                     runBlocking {
