@@ -145,6 +145,81 @@ $h_\perp+r-t_\perp$ の距離をスコアに用います。
 ./gradlew run --args="-e TransUTransH -l transu-transh.bin graph.ttl query.csv"
 ```
 
+## TransU 提案論文の評価実験
+
+[TransU の提案論文（arXiv:2504.02889、第4節）](https://arxiv.org/abs/2504.02889) の評価手順を実行する Gradle タスク `paperExperiment` を追加しています。
+
+| データセット | 学習・評価データ | 比較モデル | 試行回数 |
+| --- | --- | --- | --- |
+| FB15K | train 483,142件、valid 50,000件、test 59,071件 | TransE、TransH、TransU(TransE)、TransU(TransH) | 各10回 |
+| SpeckledBand（論文中の Speckled String） | 同梱 `SpeckledBand.ttl` の4,342件を学習と評価の両方に使用 | 上記4モデル、ComplEx、TransU(ComplEx) | 各1回 |
+
+FB15K の学習には train のみを使用します。valid と test は Filtered 評価の既知トリプル集合に使用し、test で順位を算出します。
+SpeckledBand は論文と同様に学習済みデータに対する評価です。FB15K のエンティティ候補は14,951件、リレーション候補は1,345件です。
+SpeckledBand ではエンティティ2,234件とリレーション43件の和集合2,243件を head/tail 候補とし、リレーション予測では43件の述語のみを候補とします。
+TransU の学習には既存の共有ベクトル実装を使用します。
+なお、同梱 RDF で実際に述語として使われる43識別子を基準に、主語または目的語がその集合に属するトリプルを数えると68件です。論文記載の436件とは集計結果が異なるため、`datasets.csv` に実測件数を記録します。
+
+### FB15K の準備
+
+FB15K-237 ではなく、元の FB15K の `train.txt`、`valid.txt`、`test.txt`（head、relation、tail のタブ区切り）を用意します。
+以下の例は [KnowledgeGraphEmbedding の公開データ](https://github.com/DeepGraphLearning/KnowledgeGraphEmbedding/tree/2e440e0f9c687314d5ff67ead68ce985dc446e3a/data/FB15k) のコミットを固定してダウンロードします。
+
+```bash
+mkdir -p data/FB15k
+for split in train valid test; do
+  curl --fail --location --retry 2 \
+    "https://raw.githubusercontent.com/DeepGraphLearning/KnowledgeGraphEmbedding/2e440e0f9c687314d5ff67ead68ce985dc446e3a/data/FB15k/$split.txt" \
+    -o "data/FB15k/$split.txt" || exit 1
+done
+wc -l data/FB15k/*.txt
+```
+
+元のアーカイブに含まれる `freebase_mtr100_mte100-{train,valid,test}.txt` という名前にも対応します。SpeckledBand は追加のダウンロードを必要としません。
+
+### 実行
+
+```bash
+# 表1（4モデル×10試行）
+./gradlew paperExperiment --args="--dataset fb15k --fb15k data/FB15k"
+
+# 表2（6モデル、同梱データ）
+./gradlew paperExperiment --args="--dataset speckled"
+
+# 両方の実験
+./gradlew paperExperiment
+
+# 短縮実行（全モデルを1エポック、20次元で学習し、先頭100件を評価）
+./gradlew paperExperiment --args="--dataset speckled --epochs 1 --dimension 20 --max-test 100"
+
+# オプション一覧
+./gradlew paperExperiment --args="--help"
+```
+
+`--models TransU,TransUTransH` でモデルを選択し、`--trials`、`--seed`、`--epochs`、`--dimension` で試行条件を変更できます。
+`--task relation` は述語予測の追加評価です。標準では各トリプルの head と tail の予測順位を評価します。
+FB15K の全条件は計40回の学習（各1,000エポック）と全候補の順位評価を行うため、長時間かかります。
+
+### 評価指標と出力
+
+- Mean Rank は正解の1始まり順位の平均、Hits@10 は正解順位が10以下の割合（%）です。
+- Raw は全候補、Filtered は正解以外の既知トリプルを候補から除外して評価します。スコアの同点には平均順位を適用します。
+- `--output` で新規出力ディレクトリを指定できます。既定は `build/paper-experiments/<timestamp>` です。
+- `datasets.csv` にデータ件数と候補数、`trials.csv` に各試行のスコア、`summary.csv` に試行平均と Filtered Mean Rank が最小の試行（Best）を記録します。
+- 各試行の `.properties` に学習条件と乱数シードを保存します。試行ごとに seed を1ずつ増やし、既定の開始値は0です。
+
+### 論文の条件と実装上の仮定
+
+論文で示された200実数成分（ComplEx は実部100・虚部100）、学習率0.001（ComplEx は0.01）、1,000エポックと Adam を既定にしています。
+Adam は更新対象の埋め込み行ごとに一次・二次モーメントとステップ数を管理し、共有パラメータの勾配を合算して更新します（β₁=0.9、β₂=0.999、ε=10⁻⁸）。
+`--optimizer default` を指定すると、従来のSGD（TransE/TransH系）またはAdaGrad（ComplEx系）で比較実験を実行できます。
+通常の `run` タスクの既定学習方法は従来どおりです。
+
+論文では距離関数の選択、負例生成、バッチ分割、Adamの詳細、乱数シード、Best の選択基準、および表2の Raw/Filtered の区別が明示されていません。
+この実装では二乗L2距離、マージン1.0、一様負例生成、TransH の100バッチ、上記の行単位の Adam、同点平均順位を採用し、表2についても両方の指標を出力します。
+既存モデルの初期化・損失・制約を使用するため、論文の学習実装と完全に同一の数値になることは保証されません。
+表中の既往研究の数値は外部論文の参照値であり、本タスクは本リポジトリのモデルによる実測値を出力します。
+
 ## ビルド
 
 JDK 21 と、同梱の Gradle Wrapper を使用します。

@@ -8,7 +8,6 @@ import java.io.ObjectOutputStream
 import java.util.Properties
 import kotlin.math.abs
 import kotlin.math.sqrt
-import kotlin.random.Random
 
 /**
  * TransH: Knowledge Graph Embedding by Translating on Hyperplanes (Wang et al., AAAI 2014).
@@ -101,6 +100,7 @@ class TransH : Embedding {
     }
 
     override fun run() {
+        adam?.reset()
         val bound = 6.0 / sqrt(n.toDouble())
 
         fun randomVector() = DoubleArray(n) { rand(-bound, bound) }
@@ -125,7 +125,12 @@ class TransH : Embedding {
         val remainder = order.size % batches
         repeat(nepoch) { epoch ->
             res = 0.0
-            order.shuffle(Random.Default)
+            for (i in order.lastIndex downTo 1) {
+                val j = randMax(i + 1)
+                val value = order[i]
+                order[i] = order[j]
+                order[j] = value
+            }
             var start = 0
             repeat(batches) { batch ->
                 val end = start + batchSize + if (batch < remainder) 1 else 0
@@ -133,6 +138,7 @@ class TransH : Embedding {
                 start = end
             }
             logger.info("epoch:$epoch $res")
+            epochListener?.invoke(epoch + 1, res)
         }
     }
 
@@ -223,7 +229,11 @@ class TransH : Embedding {
         gradient: DoubleArray,
         step: Double,
     ) {
-        for (i in vector.indices) vector[i] -= step * gradient[i]
+        if (adam != null) {
+            adam.update(vector, gradient, step / rate)
+        } else {
+            for (i in vector.indices) vector[i] -= step * gradient[i]
+        }
     }
 
     private fun normalizeNormal(normal: DoubleArray) {
@@ -240,9 +250,14 @@ class TransH : Embedding {
         tail: Int,
         relation: Int,
     ): Double {
-        val difference = residual(entityVec[head], entityVec[tail], relationVec[relation], normals[relation])
-        return dot(difference, difference)
+        return hyperplaneDistance(entityVec[head], entityVec[tail], relationVec[relation], normals[relation], false)
     }
+
+    internal override fun evaluationScore(
+        head: Int,
+        relation: Int,
+        tail: Int,
+    ): Double = score(head, tail, relation)
 
     private fun rank(
         candidates: Map<String, Int>,

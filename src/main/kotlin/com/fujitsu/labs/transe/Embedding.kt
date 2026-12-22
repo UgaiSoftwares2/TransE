@@ -53,7 +53,10 @@ abstract class Embedding {
 
     var entityNdMap0: Map<String, INDArray> = mapOf()
     var relationNdMap0: Map<String, INDArray> = mapOf()
-    private val srandom = SplittableRandom(System.currentTimeMillis())
+    private val srandom: SplittableRandom
+    private val seeded: Boolean
+    internal val adam: SparseAdam?
+    internal var epochListener: ((Int, Double) -> Unit)? = null
 
     protected fun getEntityNdMap(): Map<String, INDArray> {
         if (entityNdMap0.isEmpty()) {
@@ -81,7 +84,7 @@ abstract class Embedding {
 
     private constructor(stream: InputStream) {
         val property = Properties()
-        property.load(stream)
+        stream.use { property.load(it) }
         logger.debug(property.toString())
         rate = property.getProperty("rate").toDouble()
         method = property.getProperty("method").toInt()
@@ -90,9 +93,26 @@ abstract class Embedding {
         l1Flag = property.getProperty("l1Flag").toBoolean()
         nbatches = property.getProperty("nbatches").toInt()
         nepoch = property.getProperty("nepoch").toInt()
+        val seed = property.getProperty("seed")?.toLong()
+        seeded = seed != null
+        srandom = if (seed == null) SplittableRandom(System.currentTimeMillis()) else SplittableRandom(seed)
+        adam =
+            when (property.getProperty("optimizer", "default")) {
+                "default" -> null
+                "adam" -> SparseAdam(rate)
+                else -> throw IllegalArgumentException("Unsupported optimizer")
+            }
     }
 
     abstract fun run()
+
+    // Smaller values indicate more plausible triples. The experiment ranks directly
+    // by integer ID, avoiding a sorted map allocation for each candidate query.
+    internal open fun evaluationScore(
+        head: Int,
+        relation: Int,
+        tail: Int,
+    ): Double = predictTail0(id2entity.getValue(head), id2relation.getValue(relation)).getValue(id2entity.getValue(tail))
 
     abstract fun prepare(
         entities: List<String>,
@@ -219,7 +239,7 @@ abstract class Embedding {
     protected fun rand(
         min: Double,
         max: Double,
-    ): Double = min + (max - min) * ThreadLocalRandom.current().nextDouble()
+    ): Double = min + (max - min) * if (seeded) srandom.nextDouble() else ThreadLocalRandom.current().nextDouble()
 
     protected fun normal(
         x: Double,

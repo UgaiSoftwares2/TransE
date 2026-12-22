@@ -211,6 +211,7 @@ open class TransE : Embedding {
 
     override fun run() {
         clearPredictionCaches()
+        adam?.reset()
         logger.info("Start Initializing")
         val timeElapsed = measureTimeMillis { initializeVectors() }
         entityNdMap0 = emptyMap()
@@ -261,7 +262,24 @@ open class TransE : Embedding {
                 norm(vectors[replacement])
             }
             logger.info("epoch:$epoch $res")
+            epochListener?.invoke(epoch + 1, res)
         }
+    }
+
+    internal override fun evaluationScore(
+        head: Int,
+        relation: Int,
+        tail: Int,
+    ): Double {
+        val h = entityVec[head]
+        val t = entityVec[tail]
+        val r = relationVec[relation]
+        var sum = 0.0
+        for (i in h.indices) {
+            val residual = h[i] + r[i] - t[i]
+            sum += if (l1Flag) Math.abs(residual) else residual * residual
+        }
+        return sum
     }
 
     private fun calcSum(
@@ -290,6 +308,35 @@ open class TransE : Embedding {
         relB: Int,
     ) {
         val vectors = trainingEntityVec
+        if (adam != null) {
+            val gradients = mutableMapOf<DoubleArray, DoubleArray>()
+            val head = vectors[e1A]
+            val tail = vectors[e2A]
+            val relation = relationVec[relA]
+            val negativeHead = vectors[e1B]
+            val negativeTail = vectors[e2B]
+            val negativeRelation = relationVec[relB]
+            val hg = gradients.getOrPut(head) { DoubleArray(n) }
+            val tg = gradients.getOrPut(tail) { DoubleArray(n) }
+            val rg = gradients.getOrPut(relation) { DoubleArray(n) }
+            val nhg = gradients.getOrPut(negativeHead) { DoubleArray(n) }
+            val ntg = gradients.getOrPut(negativeTail) { DoubleArray(n) }
+            val nrg = gradients.getOrPut(negativeRelation) { DoubleArray(n) }
+            for (i in 0 until n) {
+                val positive = head[i] + relation[i] - tail[i]
+                val negative = negativeHead[i] + negativeRelation[i] - negativeTail[i]
+                val p = if (l1Flag) Math.signum(positive) else 2.0 * positive
+                val q = if (l1Flag) Math.signum(negative) else 2.0 * negative
+                hg[i] += p
+                rg[i] += p
+                tg[i] -= p
+                nhg[i] -= q
+                nrg[i] -= q
+                ntg[i] += q
+            }
+            for ((vector, gradient) in gradients) adam.update(vector, gradient)
+            return
+        }
         for (ii in 0 until n) {
             // Compute both gradients before changing any shared parameter.
             val positive = vectors[e2A][ii] - vectors[e1A][ii] - relationVec[relA][ii]

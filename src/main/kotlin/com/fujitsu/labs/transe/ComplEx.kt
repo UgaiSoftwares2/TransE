@@ -8,7 +8,6 @@ import java.io.FileInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.util.Properties
-import java.util.SplittableRandom
 
 /**
  * ComplExを用いた学習、予測を行うクラス.
@@ -21,7 +20,6 @@ open class ComplEx : Embedding {
     private var gradientSquares: Map<DoubleArray, DoubleArray> = emptyMap()
     private var regWeight = 1e-3
     private var epsilon = 1e-8
-    private val rng = SplittableRandom(System.currentTimeMillis())
 
     constructor(fileName: String) : super(fileName) {
         loadExtraParams(FileInputStream(fileName))
@@ -151,14 +149,18 @@ open class ComplEx : Embedding {
 
     override fun run() {
         clearPredictionCaches()
+        adam?.reset()
         logger.info("Start Initializing")
         // SplittableRandom is used sequentially; it is not thread-safe.
         entityVec = Array(entityNum) { DoubleArray(n * 2) { standardNormal() } }
         relationVec = Array(relationNum) { DoubleArray(n * 2) { standardNormal() } }
         trainingEntities = initializeTrainingEntities()
         gradientSquares =
-            (trainingEntities.asSequence() + relationVec.asSequence())
-                .associateWith { DoubleArray(it.size) }
+            if (adam == null) {
+                (trainingEntities.asSequence() + relationVec.asSequence()).associateWith { DoubleArray(it.size) }
+            } else {
+                emptyMap()
+            }
         entityNdMap0 = emptyMap()
         relationNdMap0 = emptyMap()
         sgd()
@@ -182,6 +184,7 @@ open class ComplEx : Embedding {
                 if (j != null) updateWithLabel(if (replaceTail) head else j, if (replaceTail) j else tail, relation, -1)
             }
             logger.info("epoch:$epoch $res")
+            epochListener?.invoke(epoch + 1, res)
         }
     }
 
@@ -222,13 +225,23 @@ open class ComplEx : Embedding {
             tailGradient[imaginary] += g * (hi * rr + hr * ri) + regWeight * ti
         }
         for ((vector, gradient) in gradients) {
-            val squared = gradientSquares.getValue(vector)
-            for (k in vector.indices) {
-                squared[k] += gradient[k] * gradient[k]
-                vector[k] -= rate * gradient[k] / Math.sqrt(squared[k] + epsilon)
+            if (adam != null) {
+                adam.update(vector, gradient)
+            } else {
+                val squared = gradientSquares.getValue(vector)
+                for (k in vector.indices) {
+                    squared[k] += gradient[k] * gradient[k]
+                    vector[k] -= rate * gradient[k] / Math.sqrt(squared[k] + epsilon)
+                }
             }
         }
     }
+
+    internal override fun evaluationScore(
+        head: Int,
+        relation: Int,
+        tail: Int,
+    ): Double = -scoreTriple(head, tail, relation)
 
     private fun scoreTriple(
         head: Int,
@@ -283,8 +296,8 @@ open class ComplEx : Embedding {
     }
 
     private fun standardNormal(): Double {
-        val u1 = Math.max(1e-12, rng.nextDouble())
-        val u2 = rng.nextDouble()
+        val u1 = Math.max(1e-12, rand(0.0, 1.0))
+        val u2 = rand(0.0, 1.0)
         val r = Math.sqrt(-2.0 * Math.log(u1))
         val theta = 2.0 * Math.PI * u2
         return r * Math.cos(theta)

@@ -77,6 +77,7 @@ class TransUTransH : Embedding {
         require(margin.isFinite() && margin >= 0) { "Margin must be finite and non-negative" }
         require(nepoch >= 0) { "Epoch count must be non-negative" }
         useL1Distance = l1Flag
+        adam?.reset()
         entityVec = Array(entityNum) { randomVector() }
         relationVec = Array(relationNum) { randomVector() }
         normals = Array(relationNum) { randomVector().also { normalizeNormal(it) } }
@@ -101,6 +102,7 @@ class TransUTransH : Embedding {
                 train(h, t, r, if (replaceTail) h else j, if (replaceTail) j else t)
             }
             logger.info("epoch:$epoch $res")
+            epochListener?.invoke(epoch + 1, res)
         }
     }
 
@@ -163,18 +165,35 @@ class TransUTransH : Embedding {
         val wq = dot(normal, q)
         val wd = dot(normal, positiveDifference)
         val wn = dot(normal, negativeDifference)
+        val gradients = if (adam != null) mutableMapOf<DoubleArray, DoubleArray>() else null
+        val hg = gradients?.getOrPut(head) { DoubleArray(n) }
+        val tg = gradients?.getOrPut(tail) { DoubleArray(n) }
+        val nhg = gradients?.getOrPut(nh) { DoubleArray(n) }
+        val ntg = gradients?.getOrPut(nt) { DoubleArray(n) }
+        val rg = gradients?.getOrPut(translation) { DoubleArray(n) }
+        val wg = gradients?.getOrPut(normal) { DoubleArray(n) }
         for (i in 0 until n) {
             val positiveGradient = p[i] - wp * normal[i]
             val negativeGradient = q[i] - wq * normal[i]
             val normalGradient =
                 -wd * p[i] - wp * positiveDifference[i] + wn * q[i] + wq * negativeDifference[i]
-            head[i] -= rate * positiveGradient
-            tail[i] += rate * positiveGradient
-            nh[i] += rate * negativeGradient
-            nt[i] -= rate * negativeGradient
-            translation[i] -= rate * (p[i] - q[i])
-            normal[i] -= rate * normalGradient
+            if (gradients != null) {
+                hg!![i] += positiveGradient
+                tg!![i] -= positiveGradient
+                nhg!![i] -= negativeGradient
+                ntg!![i] += negativeGradient
+                rg!![i] += p[i] - q[i]
+                wg!![i] += normalGradient
+            } else {
+                head[i] -= rate * positiveGradient
+                tail[i] += rate * positiveGradient
+                nh[i] += rate * negativeGradient
+                nt[i] -= rate * negativeGradient
+                translation[i] -= rate * (p[i] - q[i])
+                normal[i] -= rate * normalGradient
+            }
         }
+        if (gradients != null) for ((vector, gradient) in gradients) adam!!.update(vector, gradient)
         normalizeNormal(normal)
         constrainTranslation(r)
         for (id in setOf(h, t, negativeHead, negativeTail)) {
@@ -189,7 +208,13 @@ class TransUTransH : Embedding {
         head: Int,
         relation: Int,
         tail: Int,
-    ): Double = distance(TransH.residual(entityVec[head], entityVec[tail], relationVec[relation], normals[relation]))
+    ): Double = hyperplaneDistance(entityVec[head], entityVec[tail], relationVec[relation], normals[relation], useL1Distance)
+
+    internal override fun evaluationScore(
+        head: Int,
+        relation: Int,
+        tail: Int,
+    ): Double = score(head, relation, tail)
 
     private fun rank(
         candidates: Map<String, Int>,

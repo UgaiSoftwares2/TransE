@@ -2,3 +2,5 @@
 build
 .git
 .idea
+
+/data/FB15k/

@@ -198,3 +198,10 @@ spotless {
         formatAnnotations() // fixes formatting of type annotations, see below
     }
 }
+
+tasks.register<JavaExec>("paperExperiment") {
+    group = "application"
+    description = "Reproduce the TransU paper link prediction experiments"
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("com.fujitsu.labs.transe.experiment.PaperExperimentKt")
+}
