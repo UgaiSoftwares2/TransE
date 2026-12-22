@@ -14,8 +14,6 @@ class TransEGradientTest {
         val relations = arrayOf(doubleArrayOf(0.0, 0.0))
         model.entityVec = entities
         Embedding::class.java.getDeclaredField("relationVec").apply { isAccessible = true }.set(model, relations)
-        TransE::class.java.getDeclaredField("entityTmp").apply { isAccessible = true }.set(model, entities.clone())
-        TransE::class.java.getDeclaredField("relationTmp").apply { isAccessible = true }.set(model, relations.clone())
         val gradient = TransE::class.java.declaredMethods.single { it.name == "gradient" }
         gradient.isAccessible = true
         gradient.invoke(model, 0, 1, 0, 0, 2, 0)
@@ -32,8 +30,6 @@ class TransEGradientTest {
         val relations = arrayOf(doubleArrayOf(1.0))
         model.entityVec = entities
         Embedding::class.java.getDeclaredField("relationVec").apply { isAccessible = true }.set(model, relations)
-        TransE::class.java.getDeclaredField("entityTmp").apply { isAccessible = true }.set(model, entities.clone())
-        TransE::class.java.getDeclaredField("relationTmp").apply { isAccessible = true }.set(model, relations.clone())
         val gradient = TransE::class.java.declaredMethods.single { it.name == "gradient" }.apply { isAccessible = true }
         gradient.invoke(model, 0, 0, 0, 0, 1, 0)
         assertEquals(0.0, entities[0][0], 1e-12)

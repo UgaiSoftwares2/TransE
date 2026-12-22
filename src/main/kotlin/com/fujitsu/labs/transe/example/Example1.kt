@@ -7,8 +7,10 @@ import com.fujitsu.labs.transe.LoadQuery
 import com.fujitsu.labs.transe.LoadRDF
 import com.fujitsu.labs.transe.TransE
 import com.fujitsu.labs.transe.TransR
+import com.fujitsu.labs.transe.TransU
 import com.fujitsu.labs.transe.TransUTransR
 import com.fujitsu.labs.transe.validateCsvModel
+import com.fujitsu.labs.transe.validateRdfModel
 import mu.KotlinLogging
 import org.apache.commons.cli.DefaultParser
 import org.apache.commons.cli.Options
@@ -27,7 +29,7 @@ fun main(args: Array<String>) {
             addOption("h", false, "display this help")
             addOption("s", true, "save vectors to file")
             addOption("l", true, "load vectors from file")
-            addOption("e", true, "embedding algorithm (default:TransE) TransE, TransR, TransUTransR")
+            addOption("e", true, "embedding algorithm (default:TransE) TransE, TransR, TransU, TransUTransR")
             addOption("r", true, "format of RDF (default: TURTLE) TURTLE, N-TRIPLES, N3, RDF/XML, CSV or TSV")
             addOption("p", true, "property file")
         }
@@ -55,6 +57,7 @@ fun main(args: Array<String>) {
         when (cmd.getOptionValue("e")) {
             "TransR" -> if (cmd.hasOption("p")) TransR(cmd.getOptionValue("p")) else TransR()
             "TransUTransR" -> if (cmd.hasOption("p")) TransUTransR(cmd.getOptionValue("p")) else TransUTransR()
+            "TransU" -> if (cmd.hasOption("p")) TransU(cmd.getOptionValue("p")) else TransU()
             else -> if (cmd.hasOption("p")) TransE(cmd.getOptionValue("p")) else TransE()
         }
     if (cmd.hasOption("s")) {
@@ -77,6 +80,7 @@ fun main(args: Array<String>) {
         if (cmd.hasOption("l")) {
             logger.info("Vector Loading...")
             transE.loadVectors(cmd.getOptionValue("l"))
+            if (csv is LoadRDF) validateRdfModel(transE, csv)
             if (csv is LoadCSV) validateCsvModel(transE, csv)
         } else {
             val entities = csv.entities
