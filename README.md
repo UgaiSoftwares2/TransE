@@ -9,6 +9,7 @@ RDF ナレッジグラフをベクトル空間に埋め込み、主語（head）
 | --- | --- | --- |
 | TransE | 平行移動によるリンク予測 | `-e TransE`（デフォルト） |
 | TransU | エンティティとリレーションの埋め込みを共有する TransE | `-e TransU` |
+| TransU (TransH) | 共有ベクトルと関係別超平面 | `-e TransUTransH` |
 | TransR | リレーションごとの空間への射影 | `-e TransR` |
 | ComplEx | 複素数ベクトルによるリンク予測 | Kotlin API から利用 |
 
@@ -123,6 +124,25 @@ val candidates = model.predictTail0("http://ex.com/A", "http://ex.com/r")
 TransHは論文に合わせて常に二乗L2距離を使用します。保存ファイルには法線も含まれます。
 
 
+## TransU (TransH)
+
+`TransUTransH` は [TransH](https://ojs.aaai.org/index.php/AAAI/article/view/8870) の関係別超平面を利用します。
+関係ごとの単位法線ベクトル $w_r$ と平行移動ベクトル $r$ を学習し、
+$h_\perp=h-(w_r^Th)w_r$、$t_\perp=t-(w_r^Tt)w_r$ として
+$h_\perp+r-t_\perp$ の距離をスコアに用います。
+`l1Flag=true` では L1 距離、`false` では二乗 L2 距離を使用し、小さい値ほど上位になります。
+同一識別子のエンティティと述語は平行移動ベクトルを共有し、負例は両者の和集合から生成します。
+予測候補は入力グラフでの役割に従います。法線と平行移動ベクトルも保存・復元されます。
+学習にはマージンランキング損失とサンプルごとの SGD を使用し、更新後に法線を単位長に、
+平行移動ベクトルを対応する超平面上に射影します。
+`n` は2以上で、1エポックにつきトリプル数と同じ回数の負例サンプリングを行います。
+
+```bash
+./gradlew run --args="-e TransUTransH graph.ttl query.csv"
+./gradlew run --args="-e TransUTransH -s transu-transh.bin graph.ttl"
+./gradlew run --args="-e TransUTransH -l transu-transh.bin graph.ttl query.csv"
+```
+
 ## ビルド
 
 JDK 21 と、同梱の Gradle Wrapper を使用します。
@@ -186,7 +206,7 @@ java -jar build/libs/TransE-all.jar -e TransU -l transu.bin graph.ttl query.csv
 
 | オプション | 説明 |
 | --- | --- |
-| `-e` | モデル（TransE、TransU、TransR） |
+| `-e` | モデル（TransE、TransH、TransR、TransU、TransUTransR、ComplEx、TransUComplEx、TransUTransH） |
 | `-r` | 入力形式（TURTLE、N-TRIPLES、N3、RDF/XML、CSV、TSV） |
 | `-p` | 学習パラメータファイル |
 | `-s` | 学習済みベクトルの保存先 |

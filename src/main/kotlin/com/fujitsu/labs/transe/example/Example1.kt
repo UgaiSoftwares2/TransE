@@ -11,6 +11,7 @@ import com.fujitsu.labs.transe.TransH
 import com.fujitsu.labs.transe.TransR
 import com.fujitsu.labs.transe.TransU
 import com.fujitsu.labs.transe.TransUComplEx
+import com.fujitsu.labs.transe.TransUTransH
 import com.fujitsu.labs.transe.TransUTransR
 import com.fujitsu.labs.transe.validateCsvModel
 import com.fujitsu.labs.transe.validateRdfModel
@@ -35,7 +36,7 @@ fun main(args: Array<String>) {
             addOption(
                 "e",
                 true,
-                "embedding algorithm (default:TransE) TransE, TransH, TransR, TransU, TransUTransR, ComplEx, TransUComplEx",
+                "embedding algorithm (default:TransE) TransE, TransH, TransR, TransU, TransUTransR, ComplEx, TransUComplEx, TransUTransH",
             )
             addOption("r", true, "format of RDF (default: TURTLE) TURTLE, N-TRIPLES, N3, RDF/XML, CSV or TSV")
             addOption("p", true, "property file")
@@ -64,6 +65,7 @@ fun main(args: Array<String>) {
         when (cmd.getOptionValue("e")) {
             "TransH" -> if (cmd.hasOption("p")) TransH(cmd.getOptionValue("p")) else TransH()
             "TransR" -> if (cmd.hasOption("p")) TransR(cmd.getOptionValue("p")) else TransR()
+            "TransUTransH" -> if (cmd.hasOption("p")) TransUTransH(cmd.getOptionValue("p")) else TransUTransH()
             "TransUTransR" -> if (cmd.hasOption("p")) TransUTransR(cmd.getOptionValue("p")) else TransUTransR()
             "ComplEx" -> if (cmd.hasOption("p")) ComplEx(cmd.getOptionValue("p")) else ComplEx()
             "TransUComplEx" -> if (cmd.hasOption("p")) TransUComplEx(cmd.getOptionValue("p")) else TransUComplEx()
