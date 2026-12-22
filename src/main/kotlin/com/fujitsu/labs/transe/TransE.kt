@@ -135,6 +135,11 @@ class TransE : Embedding {
         relations: List<String>,
         triples: List<Triple<String, String, String>>,
     ): TransE {
+        resetTrainingData()
+        leftEntity.clear()
+        rightEntity.clear()
+        leftNum.clear()
+        rightNum.clear()
         runBlocking {
             launch(Dispatchers.Default) {
                 for (i in 0 until entities.size) {
@@ -205,6 +210,7 @@ class TransE : Embedding {
     }
 
     override fun run() {
+        clearPredictionCaches()
         logger.info("Start Initializing")
         var timeElapsed =
             measureTimeMillis {

@@ -266,6 +266,24 @@ abstract class Embedding {
 
     protected fun randMax(x: Int): Int = (srandom.nextDouble() * x).toInt()
 
+    protected fun clearPredictionCaches() {
+        entityNdMap0 = emptyMap()
+        relationNdMap0 = emptyMap()
+    }
+
+    protected fun resetTrainingData() {
+        id2entity.clear()
+        id2relation.clear()
+        entity2id.clear()
+        relation2id.clear()
+        entity2num.clear()
+        ok.clear()
+        fbH.clear()
+        fbL.clear()
+        fbR.clear()
+        clearPredictionCaches()
+    }
+
     protected fun negativeEntity(
         head: Int,
         tail: Int,
