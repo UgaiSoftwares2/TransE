@@ -1,5 +1,9 @@
 package com.fujitsu.labs.transe
 
+import java.io.IOException
+import java.io.ObjectInputStream
+import java.io.ObjectOutputStream
+
 /**
  * TransU (TransE): subjects, objects and predicates share one embedding per identifier.
  * https://arxiv.org/abs/2504.02889
@@ -22,18 +26,33 @@ class TransU : TransE {
         return this
     }
 
-    // Ensure small ontology graphs are trainable with the default batch count.
-    override fun samplesPerEpoch(): Int = if (fbH.size < nbatches) fbH.size else super.samplesPerEpoch()
-
     override fun initializeVectors() {
-        entityVec = Array(entityNum) { randomVector() }
-        relationVec = Array(relationNum) { index ->
-            entity2id[id2relation.getValue(index)]?.let { entityVec[it] } ?: randomVector()
+        super.initializeVectors()
+        unifiedVectors = shareTrainingVectors(entityVec, relationVec, entity2id, id2relation)
+    }
+
+    override fun validateLoadedVectors(
+        entities: Array<DoubleArray>,
+        relations: Array<DoubleArray>,
+        entityIds: Map<Int, String>,
+        relationIds: Map<Int, String>,
+    ) {
+        restoreSharedVectors(entities, relations, entityIds, relationIds)
+        val dimension = entities.firstOrNull()?.size ?: relations.firstOrNull()?.size ?: n
+        if (entities.any { it.size != dimension } || relations.any { it.size != dimension }) {
+            throw IOException("TransU vector dimensions must match")
         }
-        // Predicate-only identifiers also participate in negative sampling.
-        // Prediction retains the original subject/object and predicate candidate sets.
-        unifiedVectors = entityVec + relationVec.filterIndexed { index, _ ->
-            id2relation.getValue(index) !in entity2id
-        }
+    }
+
+    override fun writeModelData(output: ObjectOutputStream) {
+        output.writeObject("TransUTransE:1")
+    }
+
+    override fun readModelData(
+        input: ObjectInputStream,
+        entities: Array<DoubleArray>,
+        relations: Array<DoubleArray>,
+    ) {
+        if (input.readObject() != "TransUTransE:1") throw IOException("Unsupported TransU vector format")
     }
 }

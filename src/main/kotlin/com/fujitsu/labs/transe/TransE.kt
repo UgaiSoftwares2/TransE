@@ -196,7 +196,7 @@ open class TransE : Embedding {
                         sum1++
                         sum2 += value
                     }
-                    leftNum.put(i, sum2 / sum1)
+                    leftNum.put(i, if (sum1 == 0.0) 1.0 else sum2 / sum1)
                 }
             }
             launch(Dispatchers.Default) {
@@ -207,7 +207,7 @@ open class TransE : Embedding {
                         sum1++
                         sum2 += value
                     }
-                    rightNum.put(i, sum2 / sum1)
+                    rightNum.put(i, if (sum1 == 0.0) 1.0 else sum2 / sum1)
                 }
             }
         }
@@ -235,7 +235,7 @@ open class TransE : Embedding {
         relationVec = Array(relationNum) { randomVector() }
     }
 
-    protected open fun samplesPerEpoch(): Int = (fbH.size / nbatches) * nbatches
+    protected open fun samplesPerEpoch(): Int = fbH.size
 
     private fun train() {
         logger.info("Start Learning")
@@ -248,25 +248,18 @@ open class TransE : Embedding {
                 val head = fbH[i]
                 val tail = fbL[i]
                 val relation = fbR[i]
-                val probability = if (method == 0) 500.0 else {
-                    1000.0 * rightNum[relation]!! / (rightNum[relation]!! + leftNum[relation]!!)
-                }
+                val probability =
+                    if (method == 0) {
+                        500.0
+                    } else {
+                        1000.0 * rightNum[relation]!! / (rightNum[relation]!! + leftNum[relation]!!)
+                    }
                 val corruptTail = randMax(1000) < probability
-                var replacement = randMax(vectors.size)
-                // Ordinary rejection sampling, with a bounded fallback for dense graphs.
-                var attempts = 0
-                while (isKnownCorruption(head, tail, relation, replacement, corruptTail) && attempts < vectors.size) {
-                    replacement = randMax(vectors.size)
-                    attempts++
-                }
-                val start = replacement
-                while (isKnownCorruption(head, tail, relation, replacement, corruptTail)) {
-                    replacement = (replacement + 1) % vectors.size
-                    if (replacement == start) break
-                }
-                val negativeHead = if (corruptTail) head else replacement
-                val negativeTail = if (corruptTail) replacement else tail
-                if (ok.contains(Triple(negativeHead, relation, negativeTail))) continue
+                val initial = negativeEntity(head, tail, relation, corruptTail)
+                val replaceTail = if (initial == null) !corruptTail else corruptTail
+                val replacement = initial ?: negativeEntity(head, tail, relation, replaceTail) ?: continue
+                val negativeHead = if (replaceTail) head else replacement
+                val negativeTail = if (replaceTail) replacement else tail
 
                 trainKb(head, tail, relation, negativeHead, negativeTail, relation)
                 // Shared vectors may occur in several positions of the same triple.
@@ -279,17 +272,37 @@ open class TransE : Embedding {
         }
     }
 
+    internal fun negativeEntity(
+        head: Int,
+        tail: Int,
+        relation: Int,
+        corruptTail: Boolean,
+    ): Int? {
+        val size = trainingEntityVec.size
+        repeat(minOf(size, 32)) {
+            val candidate = randMax(size)
+            if (!isKnownCorruption(head, tail, relation, candidate, corruptTail)) return candidate
+        }
+        val start = randMax(size)
+        for (offset in 0 until size) {
+            val candidate = (start + offset) % size
+            if (!isKnownCorruption(head, tail, relation, candidate, corruptTail)) return candidate
+        }
+        return null
+    }
+
     private fun isKnownCorruption(
         head: Int,
         tail: Int,
         relation: Int,
         replacement: Int,
         corruptTail: Boolean,
-    ): Boolean = if (corruptTail) {
-        ok.contains(Triple(head, relation, replacement))
-    } else {
-        ok.contains(Triple(replacement, relation, tail))
-    }
+    ): Boolean =
+        if (corruptTail) {
+            ok.contains(Triple(head, relation, replacement))
+        } else {
+            ok.contains(Triple(replacement, relation, tail))
+        }
 
     private fun calcSum(
         e1: Int,

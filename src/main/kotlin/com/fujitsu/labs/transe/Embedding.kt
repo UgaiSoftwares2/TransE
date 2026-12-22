@@ -7,8 +7,10 @@ import mu.KotlinLogging
 import org.nd4j.linalg.api.ndarray.INDArray
 import org.nd4j.linalg.factory.Nd4j
 import org.nd4j.linalg.ops.transforms.Transforms
+import java.io.EOFException
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.io.ObjectInputStream
 import java.io.ObjectOutputStream
@@ -278,44 +280,105 @@ abstract class Embedding {
      * @param fileName 保存するファイル名.
      */
     fun saveVectors(fileName: String) {
-        val oos = ObjectOutputStream(FileOutputStream(fileName))
-        oos.writeObject(entityVec)
-        oos.writeObject(relationVec)
-        oos.writeObject(id2entity)
-        oos.writeObject(id2relation)
-        oos.close()
+        ObjectOutputStream(FileOutputStream(fileName)).use { output ->
+            output.writeObject(entityVec)
+            output.writeObject(relationVec)
+            output.writeObject(id2entity)
+            output.writeObject(id2relation)
+            writeModelData(output)
+        }
+    }
+
+    protected open fun writeModelData(output: ObjectOutputStream) {
+        // The original vector-only format requires no additional data.
+    }
+
+    protected open fun validateLoadedVectors(
+        entities: Array<DoubleArray>,
+        relations: Array<DoubleArray>,
+        entityIds: Map<Int, String>,
+        relationIds: Map<Int, String>,
+    ) {
+        // Vector-only models do not require shared rows.
+    }
+
+    protected open fun readModelData(
+        input: ObjectInputStream,
+        entities: Array<DoubleArray>,
+        relations: Array<DoubleArray>,
+    ) {
+        try {
+            val format = input.readObject()
+            throw IOException("Unexpected model data: $format")
+        } catch (_: EOFException) {
+            // Existing vector-only files end after the identifier maps.
+        }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun readVectors(
+        input: ObjectInputStream,
+        label: String,
+    ): Array<DoubleArray> {
+        val vectors =
+            input.readObject() as? Array<DoubleArray?>
+                ?: throw IOException("Invalid $label vectors")
+        if (vectors.any { it == null }) {
+            throw IOException("Invalid $label vectors: null row")
+        }
+        return vectors as Array<DoubleArray>
+    }
+
+    private fun readIdentifiers(
+        input: ObjectInputStream,
+        vectorCount: Int,
+        label: String,
+    ): MutableMap<Int, String> {
+        val ids =
+            input.readObject() as? Map<*, *>
+                ?: throw IOException("Invalid $label identifiers")
+        if (ids.size != vectorCount) {
+            throw IOException("Invalid $label identifier count")
+        }
+        val validated = mutableMapOf<Int, String>()
+        for ((id, name) in ids) {
+            if (id !is Int || id !in 0 until vectorCount || name !is String) {
+                throw IOException("Invalid $label identifier")
+            }
+            validated[id] = name
+        }
+        if (validated.values.toSet().size != vectorCount) {
+            throw IOException("Duplicate $label identifier names")
+        }
+        return validated
     }
 
     /**
      * 学習済みベクトルを読み込む.
      */
-    @Suppress("UNCHECKED_CAST")
     fun loadVectors(fileName: String) {
-        val oos = ObjectInputStream(FileInputStream(fileName))
-        var x = oos.readObject()
-        when (x) {
-            is Array<*> -> entityVec = x as Array<DoubleArray>
+        ObjectInputStream(FileInputStream(fileName)).use { input ->
+            val entities = readVectors(input, "entity")
+            val relations = readVectors(input, "relation")
+            val entityIds = readIdentifiers(input, entities.size, "entity")
+            val relationIds = readIdentifiers(input, relations.size, "relation")
+            val entityNames = entityIds.entries.associate { it.value to it.key }
+            val relationNames = relationIds.entries.associate { it.value to it.key }
+            validateLoadedVectors(entities, relations, entityIds, relationIds)
+            readModelData(input, entities, relations)
+
+            entityVec = entities
+            relationVec = relations
+            id2entity = entityIds
+            id2relation = relationIds
+            entity2id.clear()
+            entity2id.putAll(entityNames)
+            relation2id.clear()
+            relation2id.putAll(relationNames)
+            entityNum = entityVec.size
+            relationNum = relationVec.size
+            entityNdMap0 = emptyMap()
+            relationNdMap0 = emptyMap()
         }
-        x = oos.readObject()
-        when (x) {
-            is Array<*> -> relationVec = x as Array<DoubleArray>
-        }
-        x = oos.readObject()
-        when (x) {
-            is MutableMap<*, *> -> id2entity = x as MutableMap<Int, String>
-        }
-        x = oos.readObject()
-        when (x) {
-            is MutableMap<*, *> -> id2relation = x as MutableMap<Int, String>
-        }
-        oos.close()
-        entity2id.clear()
-        entity2id.putAll(id2entity.entries.associate { it.value to it.key })
-        relation2id.clear()
-        relation2id.putAll(id2relation.entries.associate { it.value to it.key })
-        entityNum = entityVec.size
-        relationNum = relationVec.size
-        entityNdMap0 = emptyMap()
-        relationNdMap0 = emptyMap()
     }
 }

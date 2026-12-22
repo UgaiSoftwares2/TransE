@@ -11,11 +11,12 @@ class TransUTest {
     fun sharedVectorsAndRoleSpecificCandidates() {
         val entities = listOf("A", "B", "r", "s")
         val relations = listOf("r", "s", "translation")
-        val triples = listOf(
-            Triple("A", "B", "r"),
-            Triple("r", "s", "translation"),
-            Triple("s", "B", "s"),
-        )
+        val triples =
+            listOf(
+                Triple("A", "B", "r"),
+                Triple("r", "s", "translation"),
+                Triple("s", "B", "s"),
+            )
         val model = TransU()
         model.prepare(entities, relations, triples).run()
 
@@ -37,6 +38,29 @@ class TransUTest {
             assertEquals(model.predictTail0("A", "r"), restored.predictTail0("A", "r"))
             assertEquals(model.entity2id, restored.entity2id)
             assertEquals(model.relation2id, restored.relation2id)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun rejectsInconsistentOrWrongModelFormat() {
+        val file = File.createTempFile("transu", ".bin")
+        try {
+            for (format in listOf("TransUTransE:1", "TransUComplEx:1")) {
+                java.io.ObjectOutputStream(file.outputStream()).use {
+                    it.writeObject(arrayOf(doubleArrayOf(1.0)))
+                    it.writeObject(arrayOf(doubleArrayOf(2.0)))
+                    it.writeObject(mapOf(0 to "r"))
+                    it.writeObject(mapOf(0 to "r"))
+                    it.writeObject(format)
+                }
+                org.junit.Assert.assertThrows(java.io.IOException::class.java) { TransU().loadVectors(file.path) }
+            }
+            val ordinary = TransE()
+            ordinary.prepare(listOf("r", "s"), listOf("r"), listOf(Triple("r", "s", "r"))).run()
+            ordinary.saveVectors(file.path)
+            org.junit.Assert.assertThrows(java.io.IOException::class.java) { TransU().loadVectors(file.path) }
         } finally {
             file.delete()
         }

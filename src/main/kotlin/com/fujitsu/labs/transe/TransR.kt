@@ -7,6 +7,10 @@ import mu.KotlinLogging
 import org.nd4j.linalg.api.ndarray.INDArray
 import org.nd4j.linalg.factory.Nd4j
 import org.nd4j.linalg.ops.transforms.Transforms
+import java.io.EOFException
+import java.io.IOException
+import java.io.ObjectInputStream
+import java.io.ObjectOutputStream
 
 /**
  * TransRを用いた学習、予測を行うクラス.
@@ -36,6 +40,49 @@ class TransR : Embedding {
     }
 
     private var relationMatrixMap: Map<String, INDArray> = mapOf()
+
+    private companion object {
+        const val VECTOR_FORMAT = "TransR:1"
+    }
+
+    override fun writeModelData(output: ObjectOutputStream) {
+        output.writeObject(VECTOR_FORMAT)
+        output.writeObject(a)
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    override fun readModelData(
+        input: ObjectInputStream,
+        entities: Array<DoubleArray>,
+        relations: Array<DoubleArray>,
+    ) {
+        val matrices =
+            try {
+                val format = input.readObject()
+                if (format != VECTOR_FORMAT) {
+                    throw IOException("Unsupported TransR vector format: $format")
+                }
+                input.readObject() as? Array<Array<DoubleArray?>?>
+                    ?: throw IOException("Invalid TransR projection matrices")
+            } catch (e: EOFException) {
+                throw IOException("TransR projection matrices are missing. Retrain and save the model again.", e)
+            }
+
+        val entityDimension = entities.firstOrNull()?.size ?: n
+        val relationDimension = relations.firstOrNull()?.size ?: m
+        if (entities.any { it.size != entityDimension } ||
+            relations.any { it.size != relationDimension } ||
+            matrices.size != relations.size ||
+            matrices.any { matrix ->
+                matrix == null || matrix.size != entityDimension || matrix.any { it == null || it.size != relationDimension }
+            }
+        ) {
+            throw IOException("TransR projection matrix dimensions do not match the saved vectors")
+        }
+
+        a = matrices as Array<Array<DoubleArray>>
+        relationMatrixMap = emptyMap()
+    }
 
     fun getRelationMatrixMap(): Map<String, INDArray> {
         if (relationMatrixMap.isEmpty()) {
@@ -146,7 +193,7 @@ class TransR : Embedding {
         val vecR = relationMap[relation]
         val vecT = entityMap[tail]
         val relationMatrix = getRelationMatrixMap()[relation]
-        return (vecT!!.distance2(vecH!!.mmul(relationMatrix).add(vecR)) < score)
+        return Transforms.euclideanDistance(vecH!!.mmul(relationMatrix).add(vecR), vecT!!.mmul(relationMatrix)) < score
     }
 
     override fun prepare(
