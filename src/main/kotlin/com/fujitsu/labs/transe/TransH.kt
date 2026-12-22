@@ -36,7 +36,7 @@ class TransH : Embedding {
     private fun loadParameters(properties: Properties) {
         constraintWeight = properties.getProperty("transh.constraintWeight", "0.25").toDouble()
         orthogonalityTolerance = properties.getProperty("transh.epsilon", "0.01").toDouble()
-        require(n > 0 && nbatches > 0 && nepoch >= 0)
+        require(n >= 2 && nbatches > 0 && nepoch >= 0)
         require(rate.isFinite() && rate > 0 && margin.isFinite() && margin >= 0)
         require(constraintWeight.isFinite() && constraintWeight >= 0)
         require(orthogonalityTolerance in 0.0..1.0)
@@ -145,9 +145,9 @@ class TransH : Embedding {
             val tail = fbL[index]
             val relation = fbR[index]
             val corruptHead = rand(0.0, 1.0) < headCorruptionProbability[relation]
-            val candidate = sampleTrainingNegativeEntity(head, tail, relation, corruptHead)
+            val candidate = negativeEntity(head, tail, relation, !corruptHead)
             val replaceHead = if (candidate == null) !corruptHead else corruptHead
-            val replacement = candidate ?: sampleTrainingNegativeEntity(head, tail, relation, replaceHead) ?: continue
+            val replacement = candidate ?: negativeEntity(head, tail, relation, !replaceHead) ?: continue
             val negativeHead = if (replaceHead) replacement else head
             val negativeTail = if (replaceHead) tail else replacement
             val translation = relationVec[relation]
@@ -235,27 +235,6 @@ class TransH : Embedding {
         }
     }
 
-    private fun sampleTrainingNegativeEntity(
-        head: Int,
-        tail: Int,
-        relation: Int,
-        corruptHead: Boolean,
-    ): Int? {
-        fun isNegative(candidate: Int): Boolean =
-            if (corruptHead) Triple(candidate, relation, tail) !in ok else Triple(head, relation, candidate) !in ok
-
-        repeat(32) {
-            val candidate = randMax(entityNum)
-            if (isNegative(candidate)) return candidate
-        }
-        val start = randMax(entityNum)
-        for (offset in 0 until entityNum) {
-            val candidate = (start + offset) % entityNum
-            if (isNegative(candidate)) return candidate
-        }
-        return null
-    }
-
     private fun score(
         head: Int,
         tail: Int,
@@ -330,7 +309,7 @@ class TransH : Embedding {
                 throw IOException("TransH hyperplane data is missing", e)
             }
         val dimension = entities.firstOrNull()?.size ?: relations.firstOrNull()?.size ?: n
-        if (dimension <= 0 ||
+        if (dimension < 2 ||
             (entities.asSequence() + relations.asSequence()).any { it.size != dimension || it.any { value -> !value.isFinite() } } ||
             loadedNormals.size != relations.size ||
             loadedNormals.any {

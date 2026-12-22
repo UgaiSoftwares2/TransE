@@ -17,6 +17,24 @@ class TransHTest {
     val temporaryFolder = TemporaryFolder()
 
     @Test
+    fun rejectsOneDimensionalHyperplanes() {
+        val params = temporaryFolder.newFile("invalid.properties")
+        params.writeText("n=1\nrate=0.01\nmethod=1\nmargin=10.0\nl1Flag=true\nnbatches=1\nnepoch=1\n")
+        assertThrows(IllegalArgumentException::class.java) { TransH(params.path) }
+
+        val file = temporaryFolder.newFile("invalid.bin")
+        ObjectOutputStream(file.outputStream()).use {
+            it.writeObject(arrayOf(doubleArrayOf(0.0), doubleArrayOf(1.0)))
+            it.writeObject(arrayOf(doubleArrayOf(0.0)))
+            it.writeObject(mapOf(0 to "A", 1 to "B"))
+            it.writeObject(mapOf(0 to "r"))
+            it.writeObject("TransH:1")
+            it.writeObject(arrayOf(doubleArrayOf(1.0)))
+        }
+        assertThrows(IOException::class.java) { TransH().loadVectors(file.path) }
+    }
+
+    @Test
     fun scoresAllRolesUsingTheRelationsOwnHyperplane() {
         val file = temporaryFolder.newFile("known.bin")
         writeKnownModel(file)

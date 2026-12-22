@@ -72,7 +72,7 @@ val candidates = model.predictTail0("http://ex.com/A", "http://ex.com/r")
 
 学習パラメータは `-p params.properties` で指定できます。
 
-- `n`: ベクトルの次元数
+- `n`: ベクトルの次元数（2以上）
 - `rate`, `margin`, `nepoch`: 学習率、マージン、エポック数
 - `nbatches`: 1エポックあたりのバッチ数（全トリプルを処理）
 - `method=0`: 一様負例生成、`method=1`: 論文のBernoulli負例生成（tph/hpt）
