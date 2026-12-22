@@ -31,27 +31,27 @@ open class TransE : Embedding {
     internal constructor(properties: Properties) : super(properties)
 
     override fun predictTail0(head: String, relation: String) = tailScores(head, relation).ranked()
-    internal override fun tailScores(head: String, relation: String): CandidateScores {
+    internal override fun tailScores(head: String, relation: String, parallelism: Int): CandidateScores {
         val query = arrayAdd(entityVec[entity2id.getValue(head)], relationVec[relation2id.getValue(relation)])
-        return candidateScores(true, query.size) { vectorDistance(query, entityVec[it]) }
+        return candidateScores(true, query.size, parallelism = parallelism) { vectorDistance(query, entityVec[it]) }
     }
 
-    internal override fun restrictedTailScores(head: String, relation: String, candidates: Set<String>): CandidateScores {
+    internal override fun restrictedTailScores(head: String, relation: String, candidates: Set<String>, parallelism: Int): CandidateScores {
         val query = arrayAdd(entityVec[entity2id.getValue(head)], relationVec[relation2id.getValue(relation)])
         val names = candidates.toList()
-        return scoreCandidates(IntArray(names.size) { entity2id.getValue(names[it]) }, names, threads, query.size) { vectorDistance(query, entityVec[it]) }
+        return scoreCandidates(IntArray(names.size) { entity2id.getValue(names[it]) }, names, parallelism, query.size) { vectorDistance(query, entityVec[it]) }
     }
 
     override fun predictHead0(relation: String, tail: String) = headScores(relation, tail).ranked()
-    internal override fun headScores(relation: String, tail: String): CandidateScores {
+    internal override fun headScores(relation: String, tail: String, parallelism: Int): CandidateScores {
         val query = arraySub(entityVec[entity2id.getValue(tail)], relationVec[relation2id.getValue(relation)])
-        return candidateScores(true, query.size) { vectorDistance(query, entityVec[it]) }
+        return candidateScores(true, query.size, parallelism = parallelism) { vectorDistance(query, entityVec[it]) }
     }
 
     override fun predictRelation0(head: String, tail: String) = relationScores(head, tail).ranked()
-    internal override fun relationScores(head: String, tail: String): CandidateScores {
+    internal override fun relationScores(head: String, tail: String, parallelism: Int): CandidateScores {
         val query = arraySub(entityVec[entity2id.getValue(tail)], entityVec[entity2id.getValue(head)])
-        return candidateScores(false, query.size) { vectorDistance(query, relationVec[it]) }
+        return candidateScores(false, query.size, parallelism = parallelism) { vectorDistance(query, relationVec[it]) }
     }
 
     override fun classify(head: String, relation: String, tail: String, score: Double): Boolean =

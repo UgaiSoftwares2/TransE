@@ -35,6 +35,7 @@ abstract class Embedding {
     protected val nbatches: Int
     protected val nepoch: Int
     protected val threads: Int
+    internal val evaluationThreads: Int get() = threads
     internal val adam: SparseAdam?
     var id2entity: MutableMap<Int, String> = mutableMapOf()
     var id2relation: MutableMap<Int, String> = mutableMapOf()
@@ -163,21 +164,21 @@ abstract class Embedding {
     fun predictTail00(head: String, relation: String, entities: Set<String>): Map<String, Double> =
         restrictedTailScores(head, relation, entities).ranked()
 
-    internal open fun restrictedTailScores(head: String, relation: String, candidates: Set<String>): CandidateScores {
+    internal open fun restrictedTailScores(head: String, relation: String, candidates: Set<String>, parallelism: Int = threads): CandidateScores {
         val query = arrayAdd(entityVec[entity2id.getValue(head)], relationVec[relation2id.getValue(relation)])
         val names = candidates.toList()
         val ids = IntArray(names.size) { entity2id.getValue(names[it]) }
-        return scoreCandidates(ids, names, threads, query.size) { euc.d(query, entityVec[it]) }
+        return scoreCandidates(ids, names, parallelism, query.size) { euc.d(query, entityVec[it]) }
     }
 
-    internal open fun tailScores(head: String, relation: String) = CandidateScores.fromMap(predictTail0(head, relation))
-    internal open fun headScores(relation: String, tail: String) = CandidateScores.fromMap(predictHead0(relation, tail))
-    internal open fun relationScores(head: String, tail: String) = CandidateScores.fromMap(predictRelation0(head, tail))
+    internal open fun tailScores(head: String, relation: String, parallelism: Int = threads) = CandidateScores.fromMap(predictTail0(head, relation))
+    internal open fun headScores(relation: String, tail: String, parallelism: Int = threads) = CandidateScores.fromMap(predictHead0(relation, tail))
+    internal open fun relationScores(head: String, tail: String, parallelism: Int = threads) = CandidateScores.fromMap(predictRelation0(head, tail))
 
-    internal fun candidateScores(entityCandidates: Boolean, work: Int, excluded: Set<String> = emptySet(), score: (Int) -> Double): CandidateScores =
-        candidateScoresWithWorker(entityCandidates, work, excluded) { score }
+    internal fun candidateScores(entityCandidates: Boolean, work: Int, excluded: Set<String> = emptySet(), parallelism: Int = threads, score: (Int) -> Double): CandidateScores =
+        candidateScoresWithWorker(entityCandidates, work, excluded, parallelism) { score }
 
-    internal fun candidateScoresWithWorker(entityCandidates: Boolean, work: Int, excluded: Set<String> = emptySet(), createScorer: () -> (Int) -> Double): CandidateScores {
+    internal fun candidateScoresWithWorker(entityCandidates: Boolean, work: Int, excluded: Set<String> = emptySet(), parallelism: Int = threads, createScorer: () -> (Int) -> Double): CandidateScores {
         val namesById = if (entityCandidates) id2entity else id2relation
         val count = if (entityCandidates) entityVec.size else relationVec.size
         val ids = IntArray(count)
@@ -189,7 +190,7 @@ abstract class Embedding {
             names.add(name)
         }
         val candidates = if (names.size == count) ids else ids.copyOf(names.size)
-        return scoreCandidatesWithWorker(candidates, names, threads, work, createScorer)
+        return scoreCandidatesWithWorker(candidates, names, parallelism, work, createScorer)
     }
 
     fun predict(head: String, relation: String, tail: String, location: String, score: Double): Map<String, Double> {

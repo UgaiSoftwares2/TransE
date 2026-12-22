@@ -9,11 +9,11 @@ import java.util.SplittableRandom
 
 /** Scores are written to disjoint array slots; ties use candidate order. */
 internal class CandidateScores(private val names: List<String>, private val scores: DoubleArray) {
-    fun ranked(include: (Double) -> Boolean = { true }): Map<String, Double> {
+    private fun sortedIndices(include: (Double) -> Boolean): IntArray {
         var order = IntArray(scores.size)
         var count = 0
         for (i in scores.indices) if (include(scores[i])) order[count++] = i
-        if (count == 0) return emptyMap()
+        if (count == 0) return IntArray(0)
 
         // Stable merge sort over primitive candidate indices. Equal scores retain candidate order.
         var scratch = IntArray(count)
@@ -39,10 +39,28 @@ internal class CandidateScores(private val names: List<String>, private val scor
             scratch = previous
             width = if (width > count / 2) count else width * 2
         }
-        val result = LinkedHashMap<String, Double>(count)
-        for (i in 0 until count) {
-            val index = order[i]
-            result[names[index]] = scores[index]
+        return if (order.size == count) order else order.copyOf(count)
+    }
+
+    fun ranked(include: (Double) -> Boolean = { true }): Map<String, Double> {
+        val order = sortedIndices(include)
+        val result = LinkedHashMap<String, Double>(order.size)
+        for (index in order) result[names[index]] = scores[index]
+        return result
+    }
+
+    /** For heavily repeated queries, sort once instead of scanning all candidates for each target. */
+    fun ranks(targets: Set<String>): Map<String, Int> {
+        val result = HashMap<String, Int>(targets.size)
+        if (targets.size < 16) {
+            for (target in targets) rank(target)?.let { result[target] = it }
+        } else {
+            val order = sortedIndices { true }
+            for (i in order.indices) {
+                val name = names[order[i]]
+                if (name in targets) result[name] = i + 1
+                if (result.size == targets.size) break
+            }
         }
         return result
     }

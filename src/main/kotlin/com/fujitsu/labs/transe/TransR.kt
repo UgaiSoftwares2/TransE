@@ -67,10 +67,10 @@ open class TransR : Embedding {
 
     override fun predictTail0(head: String, relation: String): Map<String, Double> = tailScores(head, relation).ranked()
 
-    internal override fun tailScores(head: String, relation: String): CandidateScores {
+    internal override fun tailScores(head: String, relation: String, parallelism: Int): CandidateScores {
         val r = relation2id.getValue(relation)
         val query = arrayAdd(project(entity2id.getValue(head), r), relationVec[r])
-        return candidateScoresWithWorker(true, n * m) { projectedScorer(query, r) }
+        return candidateScoresWithWorker(true, n * m, parallelism = parallelism) { projectedScorer(query, r) }
     }
 
     /**
@@ -78,9 +78,9 @@ open class TransR : Embedding {
      */
     override fun predictRelation0(head: String, tail: String): Map<String, Double> = relationScores(head, tail).ranked()
 
-    internal override fun relationScores(head: String, tail: String): CandidateScores {
+    internal override fun relationScores(head: String, tail: String, parallelism: Int): CandidateScores {
         val difference = arraySub(entityVec[entity2id.getValue(tail)], entityVec[entity2id.getValue(head)])
-        return candidateScoresWithWorker(false, n * m) {
+        return candidateScoresWithWorker(false, n * m, parallelism = parallelism) {
             val projected = DoubleArray(m)
             val scorer: (Int) -> Double = { r ->
                 projectInto(difference, a[r], projected)
@@ -93,19 +93,19 @@ open class TransR : Embedding {
     /**
      * リレーションとテールからヘッドを予測するメソッド.
      */
-    internal override fun restrictedTailScores(head: String, relation: String, candidates: Set<String>): CandidateScores {
+    internal override fun restrictedTailScores(head: String, relation: String, candidates: Set<String>, parallelism: Int): CandidateScores {
         val r = relation2id.getValue(relation)
         val query = arrayAdd(project(entity2id.getValue(head), r), relationVec[r])
         val names = candidates.toList()
-        return scoreCandidatesWithWorker(IntArray(names.size) { entity2id.getValue(names[it]) }, names, threads, n * m) { projectedScorer(query, r) }
+        return scoreCandidatesWithWorker(IntArray(names.size) { entity2id.getValue(names[it]) }, names, parallelism, n * m) { projectedScorer(query, r) }
     }
 
     override fun predictHead0(relation: String, tail: String): Map<String, Double> = headScores(relation, tail).ranked()
 
-    internal override fun headScores(relation: String, tail: String): CandidateScores {
+    internal override fun headScores(relation: String, tail: String, parallelism: Int): CandidateScores {
         val r = relation2id.getValue(relation)
         val query = arraySub(project(entity2id.getValue(tail), r), relationVec[r])
-        return candidateScoresWithWorker(true, n * m) { projectedScorer(query, r) }
+        return candidateScoresWithWorker(true, n * m, parallelism = parallelism) { projectedScorer(query, r) }
     }
 
     /**
@@ -139,6 +139,33 @@ open class TransR : Embedding {
             projectInto(entityVec[entity], matrix, projected)
             vectorDistance(query, projected, squaredL2 = true)
         }
+    }
+
+    /** A table scoped to a single evaluation of queries using this relation. */
+    internal fun projectedEntitiesForEvaluation(relation: String, parallelism: Int): Array<DoubleArray> {
+        val r = relation2id.getValue(relation)
+        val projected = Array(entityVec.size) { DoubleArray(relationVec[r].size) }
+        parallelRows(projected.size, parallelism) { projectInto(entityVec[it], a[r], projected[it]) }
+        return projected
+    }
+
+    internal fun scoresFromProjectedEntities(
+        entity: String,
+        relation: String,
+        predictHead: Boolean,
+        projected: Array<DoubleArray>,
+        candidates: Set<String>?,
+        parallelism: Int,
+    ): CandidateScores {
+        val r = relation2id.getValue(relation)
+        val fixed = projected[entity2id.getValue(entity)]
+        val query = if (predictHead) arraySub(fixed, relationVec[r]) else arrayAdd(fixed, relationVec[r])
+        if (candidates == null) return candidateScores(true, query.size, parallelism = parallelism) {
+            vectorDistance(query, projected[it], squaredL2 = true)
+        }
+        val names = candidates.toList()
+        val ids = IntArray(names.size) { entity2id.getValue(names[it]) }
+        return scoreCandidates(ids, names, parallelism, query.size) { vectorDistance(query, projected[it], squaredL2 = true) }
     }
 
     override fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransR {

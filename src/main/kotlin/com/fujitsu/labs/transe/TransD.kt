@@ -35,10 +35,10 @@ class TransD : Embedding {
      */
     override fun predictTail0(head: String, relation: String): Map<String, Double> = tailScores(head, relation).ranked()
 
-    internal override fun tailScores(head: String, relation: String): CandidateScores {
+    internal override fun tailScores(head: String, relation: String, parallelism: Int): CandidateScores {
         val r = relation2id.getValue(relation)
         val query = arrayAdd(project(entity2id.getValue(head), r), relationVec[r])
-        return candidateScores(true, n, setOf(head, relation)) { projectedDistance(query, it, r) }
+        return candidateScores(true, n, setOf(head, relation), parallelism = parallelism) { projectedDistance(query, it, r) }
     }
 
     /**
@@ -46,14 +46,14 @@ class TransD : Embedding {
      */
     override fun predictRelation0(head: String, tail: String): Map<String, Double> = relationScores(head, tail).ranked()
 
-    internal override fun relationScores(head: String, tail: String): CandidateScores {
+    internal override fun relationScores(head: String, tail: String, parallelism: Int): CandidateScores {
         val h = entity2id.getValue(head)
         val t = entity2id.getValue(tail)
         val headVector = entityVec[h]
         val tailVector = entityVec[t]
         val headDot = projectionDot(h)
         val tailDot = projectionDot(t)
-        return candidateScoresWithWorker(false, n) {
+        return candidateScoresWithWorker(false, n, parallelism = parallelism) {
             val difference = DoubleArray(m)
             val scorer: (Int) -> Double = { r ->
                 val direction = relationTransVec[r]
@@ -73,10 +73,10 @@ class TransD : Embedding {
      */
     override fun predictHead0(relation: String, tail: String): Map<String, Double> = headScores(relation, tail).ranked()
 
-    internal override fun headScores(relation: String, tail: String): CandidateScores {
+    internal override fun headScores(relation: String, tail: String, parallelism: Int): CandidateScores {
         val r = relation2id.getValue(relation)
         val query = arraySub(project(entity2id.getValue(tail), r), relationVec[r])
-        return candidateScores(true, n, setOf(tail, relation)) { projectedDistance(query, it, r) }
+        return candidateScores(true, n, setOf(tail, relation), parallelism = parallelism) { projectedDistance(query, it, r) }
     }
 
     /**
