@@ -185,22 +185,22 @@ class TransE : Embedding {
                 for (i in 0 until relationNum) {
                     var sum1 = 0.0
                     var sum2 = 0.0
-                    for (value in leftEntity[i]!!.values) {
+                    for (value in leftEntity[i].orEmpty().values) {
                         sum1++
                         sum2 += value
                     }
-                    leftNum.put(i, sum2 / sum1)
+                    leftNum.put(i, if (sum1 == 0.0) 0.0 else sum2 / sum1)
                 }
             }
             launch(Dispatchers.Default) {
                 for (i in 0 until relationNum) {
                     var sum1 = 0.0
                     var sum2 = 0.0
-                    for (value in rightEntity[i]!!.values) {
+                    for (value in rightEntity[i].orEmpty().values) {
                         sum1++
                         sum2 += value
                     }
-                    rightNum.put(i, sum2 / sum1)
+                    rightNum.put(i, if (sum1 == 0.0) 0.0 else sum2 / sum1)
                 }
             }
         }
@@ -242,28 +242,23 @@ class TransE : Embedding {
     private fun bfgs() {
         logger.info("Start BFGS")
         res = 0.0
-        val batchsize = fbH.size / nbatches
-        logger.info("batchsize: $batchsize")
+        val batchSize = fbH.size / nbatches
+        logger.info("batchsize: $batchSize")
         for (epoch in 0 until nepoch) {
             res = 0.0
             for (batch in 0 until nbatches) {
                 relationTmp = relationVec.clone()
                 entityTmp = entityVec.clone()
-                for (k in 0 until batchsize) {
+                for (k in 0 until samplesInBatch(batch)) {
                     val i = randMax(fbH.size)
-                    var j = randMax(entityNum)
                     var pr = 500.0
                     if (method != 0) {
                         pr = 1000.0 * rightNum[fbR[i]]!! / (rightNum[fbR[i]]!! + leftNum[fbR[i]]!!)
                     }
-                    if (randMax(1000) < pr) {
-                        while (ok.contains(Triple(fbH[i], fbR[i], j))) {
-                            j = randMax(entityNum)
-                        }
+                    val (j, corruptTail) = sampleNegative(fbH[i], fbL[i], fbR[i], randMax(1000) < pr) ?: continue
+                    if (corruptTail) {
                         trainKb(fbH[i], fbL[i], fbR[i], fbH[i], j, fbR[i])
                     } else {
-                        while (ok.contains(Triple(j, fbR[i], fbL[i])))
-                            j = randMax(entityNum)
                         trainKb(fbH[i], fbL[i], fbR[i], j, fbL[i], fbR[i])
                     }
                     runBlocking {
@@ -313,28 +308,16 @@ class TransE : Embedding {
         relB: Int,
     ) {
         for (ii in 0 until n) {
-            var x = 2.0 * (entityVec[e2A][ii] - entityVec[e1A][ii] - relationVec[relA][ii])
-            if (l1Flag) {
-                if (x > 0) {
-                    x = 1.0
-                } else {
-                    x = -1.0
-                }
-            }
-            relationTmp[relA][ii] -= -1.0 * rate * x
-            entityTmp[e1A][ii] -= -1.0 * rate * x
-            entityTmp[e2A][ii] += -1.0 * rate * x
-            x = 2.0 * (entityVec[e2B][ii] - entityVec[e1B][ii] - relationVec[relB][ii])
-            if (l1Flag) {
-                if (x > 0) {
-                    x = 1.0
-                } else {
-                    x = -1.0
-                }
-            }
-            relationTmp[relB][ii] -= rate * x
-            entityTmp[e1B][ii] -= rate * x
-            entityTmp[e2B][ii] += rate * x
+            val positive = entityVec[e2A][ii] - entityVec[e1A][ii] - relationVec[relA][ii]
+            val negative = entityVec[e2B][ii] - entityVec[e1B][ii] - relationVec[relB][ii]
+            val positiveStep = rate * if (l1Flag) Math.signum(positive) else 2.0 * positive
+            val negativeStep = rate * if (l1Flag) Math.signum(negative) else 2.0 * negative
+            relationTmp[relA][ii] += positiveStep
+            entityTmp[e1A][ii] += positiveStep
+            entityTmp[e2A][ii] -= positiveStep
+            relationTmp[relB][ii] -= negativeStep
+            entityTmp[e1B][ii] -= negativeStep
+            entityTmp[e2B][ii] += negativeStep
         }
     }
 

@@ -256,13 +256,13 @@ class TransR : Embedding {
                     var sum1 = 0.0
                     var sum2 = 0.0
                     var sum3 = 0.0
-                    leftEntity[i]!!.forEach {
+                    leftEntity[i].orEmpty().forEach {
                         sum1 += 1.0
                         sum2 += it.value.size.toDouble()
                         sum3 += sqr(it.value.size.toDouble())
                     }
-                    leftMean[i] = sum2 / sum1
-                    leftVar[i] = sum3 / sum1 - sqr(leftMean[i]!!)
+                    leftMean[i] = if (sum1 == 0.0) 0.0 else sum2 / sum1
+                    leftVar[i] = if (sum1 == 0.0) 0.0 else sum3 / sum1 - sqr(leftMean[i]!!)
                 }
             }
             launch(Dispatchers.Default) {
@@ -270,13 +270,13 @@ class TransR : Embedding {
                     var sum1 = 0.0
                     var sum2 = 0.0
                     var sum3 = 0.0
-                    rightEntity[i]!!.forEach {
+                    rightEntity[i].orEmpty().forEach {
                         sum1 += 1.0
                         sum2 += it.value.size.toDouble()
                         sum3 += sqr(it.value.size.toDouble())
                     }
-                    rightMean[i] = sum2 / sum1
-                    rightVar[i] = sum3 / sum1 - sqr(rightMean[i]!!)
+                    rightMean[i] = if (sum1 == 0.0) 0.0 else sum2 / sum1
+                    rightVar[i] = if (sum1 == 0.0) 0.0 else sum3 / sum1 - sqr(rightMean[i]!!)
                 }
             }
         }
@@ -356,20 +356,16 @@ class TransR : Embedding {
         for (epoch in 0 until nepoch) {
             res = 0.0
             for (batch in 0 until nbatches) {
-                for (k in 0 until batchSize) {
+                for (k in 0 until samplesInBatch(batch)) {
                     val i = randMax(fbH.size)
-                    var j = randMax(entityNum)
                     var pr = 1000 * rightMean[fbR[i]]!! / (rightMean[fbR[i]]!! + leftMean[fbR[i]]!!)
                     if (method == 0) {
                         pr = 500.0
                     }
-                    if (randMax(1000) < pr) {
-                        while (ok.contains(Triple(fbH[i], fbR[i], j)))
-                            j = randMax(entityNum)
+                    val (j, corruptTail) = sampleNegative(fbH[i], fbL[i], fbR[i], randMax(1000) < pr) ?: continue
+                    if (corruptTail) {
                         trainKb(fbH[i], fbL[i], fbR[i], fbH[i], j, fbR[i])
                     } else {
-                        while (ok.contains(Triple(j, fbR[i], fbL[i])))
-                            j = randMax(entityNum)
                         trainKb(fbH[i], fbL[i], fbR[i], j, fbL[i], fbR[i])
                     }
                     runBlocking {

@@ -182,20 +182,13 @@ class ComplEx : Embedding {
             for (batch in 0 until nbatches) {
                 relationTmp = relationVec.clone()
                 entityTmp = entityVec.clone()
-                for (k in 0 until batchSize) {
+                for (k in 0 until samplesInBatch(batch)) {
                     val i = randMax(fbH.size)
-                    if (randMax(2) == 0) {
-                        var j = randMax(entityNum)
-                        while (ok.contains(Triple(j, fbR[i], fbL[i]))) {
-                            j = randMax(entityNum)
-                        }
-                        trainKb(fbH[i], fbL[i], fbR[i], j, fbL[i], fbR[i])
-                    } else {
-                        var j = randMax(entityNum)
-                        while (ok.contains(Triple(fbH[i], fbR[i], j))) {
-                            j = randMax(entityNum)
-                        }
+                    val (j, corruptTail) = sampleNegative(fbH[i], fbL[i], fbR[i], randMax(2) == 0) ?: continue
+                    if (corruptTail) {
                         trainKb(fbH[i], fbL[i], fbR[i], fbH[i], j, fbR[i])
+                    } else {
+                        trainKb(fbH[i], fbL[i], fbR[i], j, fbL[i], fbR[i])
                     }
                 }
                 relationVec = relationTmp
