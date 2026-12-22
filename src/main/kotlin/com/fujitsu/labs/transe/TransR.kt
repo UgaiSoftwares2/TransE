@@ -264,8 +264,8 @@ open class TransR : Embedding {
                         sum2 += it.value.size.toDouble()
                         sum3 += sqr(it.value.size.toDouble())
                     }
-                    leftMean[i] = sum2 / sum1
-                    leftVar[i] = sum3 / sum1 - sqr(leftMean[i]!!)
+                    leftMean[i] = if (sum1 == 0.0) 1.0 else sum2 / sum1
+                    leftVar[i] = if (sum1 == 0.0) 0.0 else sum3 / sum1 - sqr(leftMean[i]!!)
                 }
             }
             launch(Dispatchers.Default) {
@@ -278,8 +278,8 @@ open class TransR : Embedding {
                         sum2 += it.value.size.toDouble()
                         sum3 += sqr(it.value.size.toDouble())
                     }
-                    rightMean[i] = sum2 / sum1
-                    rightVar[i] = sum3 / sum1 - sqr(rightMean[i]!!)
+                    rightMean[i] = if (sum1 == 0.0) 1.0 else sum2 / sum1
+                    rightVar[i] = if (sum1 == 0.0) 0.0 else sum3 / sum1 - sqr(rightMean[i]!!)
                 }
             }
         }
@@ -305,7 +305,7 @@ open class TransR : Embedding {
 
     protected open fun initializeTrainingEntities(): Array<DoubleArray> = entityVec
 
-    protected open fun samplesPerEpoch(): Int = (fbH.size / nbatches) * nbatches
+    protected open fun samplesPerEpoch(): Int = fbH.size
 
     override fun run() {
         relationVec = Array(relationNum) { DoubleArray(m) }
@@ -386,13 +386,20 @@ open class TransR : Embedding {
         relation: Int,
         corruptTail: Boolean,
     ): Int? {
-        val blocked = if (corruptTail) leftEntity[relation]?.get(head) else rightEntity[relation]?.get(tail)
-        if (blocked.orEmpty().toSet().size == trainingEntities.size) return null
-        var candidate: Int
-        do {
-            candidate = randMax(trainingEntities.size)
-        } while (if (corruptTail) Triple(head, relation, candidate) in ok else Triple(candidate, relation, tail) in ok)
-        return candidate
+        val size = trainingEntities.size
+
+        fun valid(candidate: Int): Boolean =
+            if (corruptTail) Triple(head, relation, candidate) !in ok else Triple(candidate, relation, tail) !in ok
+        repeat(minOf(size, 32)) {
+            val candidate = randMax(size)
+            if (valid(candidate)) return candidate
+        }
+        val start = randMax(size)
+        for (offset in 0 until size) {
+            val candidate = (start + offset) % size
+            if (valid(candidate)) return candidate
+        }
+        return null
     }
 
     private fun trainKb(

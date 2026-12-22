@@ -70,4 +70,52 @@ class TransUTransRTest {
         assertFalse(restored.classify("A", "r", "B", distance - 1e-6))
         assertThrows(IOException::class.java) { TransR().loadVectors(file.path) }
     }
+
+    @Test
+    fun sharedGradientMatchesFiniteDifference() {
+        val params = temporaryFolder.newFile("gradient.properties")
+        params.writeText("n=1\nrate=0.01\nmethod=0\nmargin=10.0\nl1Flag=false\nnbatches=1\nnepoch=1\n")
+        val model = TransUTransR(params.path)
+        val shared = doubleArrayOf(0.3)
+        val other = doubleArrayOf(0.7)
+        val matrix = arrayOf(arrayOf(doubleArrayOf(0.5)))
+        val entities = arrayOf(shared, other)
+        model.entityVec = entities
+        Embedding::class.java.getDeclaredField("relationVec").apply { isAccessible = true }.set(model, arrayOf(shared))
+        TransR::class.java.getDeclaredField("trainingEntities").apply { isAccessible = true }.set(model, entities)
+        TransR::class.java.getDeclaredField("a").apply { isAccessible = true }.set(model, matrix)
+        TransR::class.java.getDeclaredField("m").apply { isAccessible = true }.setInt(model, 1)
+
+        fun loss(
+            x: Double,
+            y: Double,
+            projection: Double,
+        ): Double {
+            val negative = x + (x - y) * projection
+            return 10.0 + x * x - negative * negative
+        }
+        val epsilon = 1e-6
+        val dx = (loss(0.3 + epsilon, 0.7, 0.5) - loss(0.3 - epsilon, 0.7, 0.5)) / (2 * epsilon)
+        val dy = (loss(0.3, 0.7 + epsilon, 0.5) - loss(0.3, 0.7 - epsilon, 0.5)) / (2 * epsilon)
+        val da = (loss(0.3, 0.7, 0.5 + epsilon) - loss(0.3, 0.7, 0.5 - epsilon)) / (2 * epsilon)
+        TransR::class.java.declaredMethods.single { it.name == "trainKb" }.apply { isAccessible = true }.invoke(model, 0, 0, 0, 0, 1)
+        assertEquals(0.3 - 0.01 * dx, shared[0], 1e-8)
+        assertEquals(0.7 - 0.01 * dy, other[0], 1e-8)
+        assertEquals(0.5 - 0.01 * da, matrix[0][0][0], 1e-8)
+    }
+
+    @Test
+    fun ordinaryTransRTrainsSmallGraphWithUnusedRelation() {
+        val params = temporaryFolder.newFile("small.properties")
+        params.writeText("n=2\nrate=0.001\nmethod=1\nmargin=10.0\nl1Flag=false\nnbatches=100\nnepoch=1\n")
+        val model = TransR(params.path)
+        model.prepare(listOf("A", "B", "C"), listOf("r", "unused"), listOf(Triple("A", "B", "r"))).run()
+        val loss = Embedding::class.java.getDeclaredField("res").apply { isAccessible = true }.getDouble(model)
+        assertTrue(loss > 0.0)
+        assertTrue(model.predictRelation0("A", "B").values.all { it.isFinite() })
+        for (field in listOf("leftMean", "rightMean", "leftVar", "rightVar")) {
+            val values = TransR::class.java.getDeclaredField(field).apply { isAccessible = true }.get(model) as Map<*, *>
+            assertTrue(values.values.all { (it as Double).isFinite() })
+        }
+    }
 }
