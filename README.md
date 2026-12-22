@@ -40,6 +40,23 @@ query.csvは
 
 動作環境：Windows10とLinuxで確認済み (JDK8) MacOSでも動くはず
 
+## TransU (ComplEx)
+
+`TransUComplEx` は、同じ識別子のエンティティと述語で複素ベクトル
+（実部・虚部）および AdaGrad の勾配累積値を共有します。
+スコア関数は ComplEx の $\operatorname{Re}(\sum_k h_k r_k \overline{t_k})$ です。
+学習時はエンティティと述語の和集合から負例を生成し、予測候補は入力グラフでの役割に従います。
+予測結果にはスコアの符号を反転した値を使用し、小さい値ほど上位となります。
+パラメータ `n` は複素ベクトルの次元で、実部・虚部を合わせた配列長は `2*n` です。
+
+```bash
+./gradlew run --args="-e TransUComplEx graph.ttl query.csv"
+./gradlew run --args="-e TransUComplEx -s transu-complex.bin graph.ttl"
+./gradlew run --args="-e TransUComplEx -l transu-complex.bin graph.ttl query.csv"
+```
+
+通常の ComplEx は `-e ComplEx` で選択できます。
+
 params.properties の追加パラメータ（ComplEx）
 
     complex.regWeight = 0.001

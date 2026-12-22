@@ -293,6 +293,15 @@ abstract class Embedding {
         // The original vector-only format requires no additional data.
     }
 
+    protected open fun validateLoadedVectors(
+        entities: Array<DoubleArray>,
+        relations: Array<DoubleArray>,
+        entityIds: Map<Int, String>,
+        relationIds: Map<Int, String>,
+    ) {
+        // Vector-only models do not require shared rows.
+    }
+
     protected open fun readModelData(
         input: ObjectInputStream,
         entities: Array<DoubleArray>,
@@ -355,6 +364,7 @@ abstract class Embedding {
             val relationIds = readIdentifiers(input, relations.size, "relation")
             val entityNames = entityIds.entries.associate { it.value to it.key }
             val relationNames = relationIds.entries.associate { it.value to it.key }
+            validateLoadedVectors(entities, relations, entityIds, relationIds)
             readModelData(input, entities, relations)
 
             entityVec = entities
