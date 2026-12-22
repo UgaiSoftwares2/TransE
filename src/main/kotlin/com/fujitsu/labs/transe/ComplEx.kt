@@ -181,9 +181,9 @@ open class ComplEx : Embedding {
                 val tail = fbL[i]
                 val relation = fbR[i]
                 val corruptTail = randMax(2) == 0
-                val replacement = negativeEntity(head, tail, relation, corruptTail)
+                val replacement = sampleTrainingNegativeEntity(head, tail, relation, corruptTail)
                 val replaceTail = if (replacement == null) !corruptTail else corruptTail
-                val j = replacement ?: negativeEntity(head, tail, relation, replaceTail)
+                val j = replacement ?: sampleTrainingNegativeEntity(head, tail, relation, replaceTail)
                 updateWithLabel(head, tail, relation, 1)
                 if (j != null) updateWithLabel(if (replaceTail) head else j, if (replaceTail) j else tail, relation, -1)
             }
@@ -191,7 +191,7 @@ open class ComplEx : Embedding {
         }
     }
 
-    private fun negativeEntity(
+    private fun sampleTrainingNegativeEntity(
         head: Int,
         tail: Int,
         relation: Int,
