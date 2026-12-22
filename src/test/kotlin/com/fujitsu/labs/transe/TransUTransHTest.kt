@@ -11,7 +11,6 @@ import org.junit.rules.TemporaryFolder
 import java.io.IOException
 import java.io.ObjectInputStream
 import java.io.ObjectOutputStream
-import kotlin.math.abs
 import kotlin.math.sqrt
 
 class TransUTransHTest {
@@ -72,7 +71,7 @@ class TransUTransHTest {
 
     @Test
     fun sharedTranslationsAndNormalsSurviveTrainingAndPersistence() {
-        val params = parameters(false)
+        val params = parameters(true)
         val entities = listOf("A", "B", "r", "s")
         val relations = listOf("r", "s", "p")
         val triples = listOf(Triple("A", "B", "r"), Triple("r", "s", "p"), Triple("s", "B", "s"))
@@ -88,14 +87,12 @@ class TransUTransHTest {
             }
             it.readObject()
             it.readObject()
-            assertEquals("TransUTransH:2", it.readObject())
+            assertEquals("TransUTransH:3", it.readObject())
             val normals = it.readObject() as Array<*>
             assertFalse(it.readBoolean())
             for (id in relationVectors.indices) {
-                val translation = relationVectors[id] as DoubleArray
                 val normal = normals[id] as DoubleArray
                 assertEquals(1.0, sqrt(normal.sumOf { v -> v * v }), 1e-12)
-                assertEquals(0.0, normal.indices.sumOf { i -> normal[i] * translation[i] }, 1e-12)
             }
         }
         val restored = TransUTransH(params)
@@ -119,76 +116,69 @@ class TransUTransHTest {
             for (value in values) {
                 val file = java.io.File(parameters(true))
                 file.appendText("\n$key=$value\n")
-                val model = TransUTransH(file.path)
-                model.prepare(listOf("A", "B"), listOf("r"), listOf(Triple("A", "B", "r")))
-                assertThrows("$key=$value", IllegalArgumentException::class.java) { model.run() }
-                assertTrue(model.entityVec.isEmpty())
+                assertThrows("$key=$value", IllegalArgumentException::class.java) { TransUTransH(file.path) }
             }
         }
     }
 
     @Test
-    fun sharedGradientMatchesFiniteDifferencesForBothDistances() {
-        for (l1 in listOf(true, false)) {
-            // The relation is also entity 0. Exercise positive head, positive tail,
-            // and negative-only occurrences of that shared parameter.
-            for ((h, t, negativeHead, negativeTail) in listOf(
-                listOf(0, 1, 0, 0),
-                listOf(1, 0, 0, 0),
-                listOf(1, 2, 1, 0),
-            )) {
-                val model = TransUTransH(parameters(l1))
-                val entities = arrayOf(doubleArrayOf(0.2, 0.3, 0.0), doubleArrayOf(-0.1, 0.1, 0.4), doubleArrayOf(0.1, -0.2, -0.2))
-                val normal = doubleArrayOf(0.0, 0.0, 1.0)
-                val parameters = entities.toList() + listOf(normal)
+    fun sharedBatchGradientMatchesFullObjective() {
+        val model = TransUTransH(parameters(true))
+        val entities =
+            arrayOf(
+                doubleArrayOf(0.2, 0.3, 0.4),
+                doubleArrayOf(-0.1, 0.1, 0.4),
+                doubleArrayOf(0.1, -0.2, -0.2),
+                doubleArrayOf(1.2, 0.3, 0.4),
+            )
+        val relations = arrayOf(entities[0], entities[3])
+        val normals = arrayOf(doubleArrayOf(0.0, 0.0, 1.0), doubleArrayOf(1.0, 0.0, 0.0))
+        val parameters = entities.toList() + normals.toList()
+        val pairs = listOf(TransH.TrainingPair(0, 1, 0, 0, 0), TransH.TrainingPair(1, 2, 0, 1, 0))
 
-                fun distance(
-                    head: Int,
-                    tail: Int,
-                ): Double =
-                    TransH.residual(entities[head], entities[tail], entities[0], normal).sumOf {
-                        if (l1) abs(it) else it * it
-                    }
+        fun distance(
+            h: Int,
+            t: Int,
+            r: Int,
+        ): Double = TransH.residual(entities[h], entities[t], relations[r], normals[r]).sumOf { it * it }
 
-                fun loss(): Double = 2.0 + distance(h, t) - distance(negativeHead, negativeTail)
-                val originalLoss = loss()
-                assertTrue(originalLoss > 0.0)
-                val expected =
-                    parameters.map { parameter ->
-                        DoubleArray(parameter.size) { i ->
-                            val old = parameter[i]
-                            val step = 1e-6
-                            parameter[i] = old + step
-                            val above = loss()
-                            parameter[i] = old - step
-                            val below = loss()
-                            parameter[i] = old
-                            old - 0.01 * (above - below) / (2 * step)
-                        }
-                    }
-                // Apply the geometric constraints to the numerical SGD step.
-                val expectedNormal = expected.last()
-                val length = sqrt(expectedNormal.sumOf { it * it })
-                for (i in expectedNormal.indices) expectedNormal[i] /= length
-                val translation = expected.first()
-                val component = translation.indices.sumOf { translation[it] * expectedNormal[it] }
-                for (i in translation.indices) translation[i] -= component * expectedNormal[i]
+        fun loss(): Double {
+            val ranking = pairs.sumOf { (h, t, r, nh, nt) -> maxOf(0.0, 2.0 + distance(h, t, r) - distance(nh, nt, r)) }
+            val scale = entities.sumOf { entity -> maxOf(0.0, entity.sumOf { it * it } - 1.0) }
+            val orthogonal =
+                relations.indices.sumOf { r ->
+                    val projection = relations[r].indices.sumOf { i -> relations[r][i] * normals[r][i] }
+                    maxOf(0.0, projection * projection / relations[r].sumOf { it * it } - 0.0001)
+                }
+            return ranking + 0.25 * (scale + orthogonal)
+        }
 
-                Embedding::class.java.getDeclaredField("relationVec").apply { isAccessible = true }.set(model, arrayOf(entities[0]))
-                TransUTransH::class.java.getDeclaredField("trainingEntities").apply { isAccessible = true }.set(model, entities)
-                TransUTransH::class.java.getDeclaredField("trainingRelationIds").apply { isAccessible = true }.set(
-                    model,
-                    intArrayOf(0, -1, -1),
-                )
-                TransUTransH::class.java.getDeclaredField("normals").apply { isAccessible = true }.set(model, arrayOf(normal))
-                val train = TransUTransH::class.java.declaredMethods.single { it.name == "train" }.apply { isAccessible = true }
-                train.invoke(model, h, t, 0, negativeHead, negativeTail)
-                val actualLoss = Embedding::class.java.getDeclaredField("res").apply { isAccessible = true }.getDouble(model)
-                assertEquals(originalLoss, actualLoss, 1e-12)
-                for ((expectedVector, actual) in expected.zip(parameters)) {
-                    assertArrayEquals("L1=$l1, ($h,$t), ($negativeHead,$negativeTail)", expectedVector, actual, 1e-8)
+        val originalLoss = loss()
+        val expected =
+            parameters.map { parameter ->
+                DoubleArray(parameter.size) { i ->
+                    val old = parameter[i]
+                    val step = 1e-6
+                    parameter[i] = old + step
+                    val above = loss()
+                    parameter[i] = old - step
+                    val below = loss()
+                    parameter[i] = old
+                    old - 0.01 * (above - below) / (2 * step)
                 }
             }
+        for (normal in expected.takeLast(normals.size)) {
+            val length = sqrt(normal.sumOf { it * it })
+            for (i in normal.indices) normal[i] /= length
+        }
+        Embedding::class.java.getDeclaredField("relationVec").apply { isAccessible = true }.set(model, relations)
+        TransH::class.java.getDeclaredField("trainingEntities").apply { isAccessible = true }.set(model, entities)
+        TransH::class.java.getDeclaredField("normals").apply { isAccessible = true }.set(model, normals)
+        model.updateBatch(pairs)
+        val actualLoss = Embedding::class.java.getDeclaredField("res").apply { isAccessible = true }.getDouble(model)
+        assertEquals(originalLoss, actualLoss, 1e-12)
+        for ((expectedVector, actual) in expected.zip(parameters)) {
+            assertArrayEquals(expectedVector, actual, 1e-8)
         }
     }
 }
