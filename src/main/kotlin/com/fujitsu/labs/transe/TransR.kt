@@ -364,9 +364,9 @@ open class TransR : Embedding {
                             (rightMean.getValue(relation) + leftMean.getValue(relation))
                     }
                 val corruptTail = rand(0.0, 1.0) < probability
-                val replacement = sampleTrainingNegativeEntity(head, tail, relation, corruptTail)
+                val replacement = negativeEntity(head, tail, relation, corruptTail, trainingEntities.size)
                 val replaceTail = if (replacement == null) !corruptTail else corruptTail
-                val j = replacement ?: sampleTrainingNegativeEntity(head, tail, relation, replaceTail) ?: continue
+                val j = replacement ?: negativeEntity(head, tail, relation, replaceTail, trainingEntities.size) ?: continue
                 val negativeHead = if (replaceTail) head else j
                 val negativeTail = if (replaceTail) j else tail
                 trainKb(head, tail, relation, negativeHead, negativeTail)
@@ -378,28 +378,6 @@ open class TransR : Embedding {
             }
             logger.info("epoch:$epoch $res")
         }
-    }
-
-    private fun sampleTrainingNegativeEntity(
-        head: Int,
-        tail: Int,
-        relation: Int,
-        corruptTail: Boolean,
-    ): Int? {
-        val size = trainingEntities.size
-
-        fun valid(candidate: Int): Boolean =
-            if (corruptTail) Triple(head, relation, candidate) !in ok else Triple(candidate, relation, tail) !in ok
-        repeat(minOf(size, 32)) {
-            val candidate = randMax(size)
-            if (valid(candidate)) return candidate
-        }
-        val start = randMax(size)
-        for (offset in 0 until size) {
-            val candidate = (start + offset) % size
-            if (valid(candidate)) return candidate
-        }
-        return null
     }
 
     private fun trainKb(
