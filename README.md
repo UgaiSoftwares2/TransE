@@ -82,7 +82,12 @@ $\lVert hM_r + r - tM_r\rVert$ です。
 
 `-p` で既存の学習パラメータファイルを指定できます。
 
-## TransU (ComplEx)
+## ComplEx / TransU (ComplEx)
+
+[ComplEx原論文](https://proceedings.mlr.press/v48/trouillon16.pdf) の式 (11)、(12) と
+[Algorithm 1](https://proceedings.mlr.press/v48/trouillon16-supp.pdf) に基づき、
+標準正規分布で初期化し、L2正則化付きロジスティック損失をミニバッチAdaGradで最適化します。
+各正例から指定数の負例を生成し、同じミニバッチ内の勾配を合算して更新します。
 
 `TransUComplEx` は、同じ識別子のエンティティと述語で複素ベクトル
 （実部・虚部）および AdaGrad の勾配累積値を共有します。
@@ -98,6 +103,15 @@ $\lVert hM_r + r - tM_r\rVert$ です。
 ```
 
 通常の ComplEx は `-e ComplEx` で選択できます。
+検証グラフを `-v validation.ttl` で指定すると、指定エポック間隔でFiltered MRRを計算し、
+精度が低下した時点で学習を終了して最良のベクトルを復元します。
+Kotlin APIでは `run(validationTriples, additionalKnownTriples)` を使用でき、
+追加の既知トリプルは検証時のフィルタリングに使用します。
+検証データを指定しない場合は `nepoch` 回学習します。
+
+原論文のFB15Kリンク予測用の[著者公開設定](https://github.com/ttrouill/complex/blob/master/fb15k_run.py)は
+`n=200`、`rate=0.5`、`complex.regWeight=0.01`、`complex.negativeRatio=10`、
+`nbatches=100`、`nepoch=1000`、`complex.validationInterval=50` です。
 
 ## TransH
 
@@ -235,7 +249,7 @@ java -jar build/libs/TransE-all.jar -e TransU -l transu.bin graph.ttl query.csv
 | `-e` | モデル（TransE、TransH、TransR、TransU、TransUTransR、ComplEx、TransUComplEx、TransUTransH） |
 | `-r` | 入力形式（TURTLE、N-TRIPLES、N3、RDF/XML、CSV、TSV） |
 | `-p` | 学習パラメータファイル |
-| `-v` | TransE / TransU の学習時の検証グラフ（学習データと同じ入力形式） |
+| `-v` | TransE / TransU / ComplEx / TransUComplEx の学習時の検証グラフ（学習データと同じ入力形式） |
 | `-s` | 学習済みベクトルの保存先 |
 | `-l` | 学習済みベクトルの読み込み元 |
 | `-h` | ヘルプ |
@@ -298,6 +312,8 @@ ComplEx の追加パラメータは次のとおりです。
 ```properties
 complex.regWeight = 0.001
 complex.epsilon = 1.0E-8
+complex.negativeRatio = 1
+complex.validationInterval = 50
 ```
 
 ## テスト

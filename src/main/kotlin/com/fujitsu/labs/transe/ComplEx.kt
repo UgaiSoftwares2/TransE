@@ -21,6 +21,8 @@ open class ComplEx : Embedding {
     private var gradientSquares: Map<DoubleArray, DoubleArray> = emptyMap()
     private var regWeight = 1e-3
     private var epsilon = 1e-8
+    private var negativeRatio = 1
+    private var validationInterval = 50
     private val rng = SplittableRandom(System.currentTimeMillis())
 
     constructor(fileName: String) : super(fileName) {
@@ -149,7 +151,26 @@ open class ComplEx : Embedding {
 
     protected open fun samplesPerEpoch(): Int = fbH.size
 
-    override fun run() {
+    override fun run() = run(emptyList())
+
+    /**
+     * Train with AdaGrad and optionally stop on the first decrease in validation filtered MRR.
+     * Additional known triples are used only to filter validation candidates.
+     */
+    fun run(
+        validationTriples: List<Triple<String, String, String>>,
+        additionalKnownTriples: List<Triple<String, String, String>> = emptyList(),
+    ) {
+        require(n in 1..Int.MAX_VALUE / 2) { "Embedding dimension must be positive" }
+        require(rate.isFinite() && rate > 0.0) { "Learning rate must be finite and positive" }
+        require(nbatches > 0 && nepoch >= 0) { "Invalid batch or epoch count" }
+        require(regWeight.isFinite() && regWeight >= 0.0) { "Regularization weight must be finite and non-negative" }
+        require(epsilon.isFinite() && epsilon > 0.0) { "AdaGrad epsilon must be finite and positive" }
+        require(negativeRatio >= 0 && validationInterval > 0) { "Invalid negative ratio or validation interval" }
+
+        val validation = validationTriples.map { tripleIds(it) }.distinct()
+        val known =
+            if (validation.isEmpty()) emptySet() else ok + validation + additionalKnownTriples.map { tripleIds(it) }
         clearPredictionCaches()
         logger.info("Start Initializing")
         // SplittableRandom is used sequentially; it is not thread-safe.
@@ -161,35 +182,109 @@ open class ComplEx : Embedding {
                 .associateWith { DoubleArray(it.size) }
         entityNdMap0 = emptyMap()
         relationNdMap0 = emptyMap()
-        sgd()
+        sgd(validation, known)
     }
 
-    private fun sgd() {
+    private fun tripleIds(triple: Triple<String, String, String>): Triple<Int, Int, Int> {
+        val (head, tail, relation) = triple
+        return Triple(
+            requireNotNull(entity2id[head]) { "Unknown entity: $head" },
+            requireNotNull(relation2id[relation]) { "Unknown relation: $relation" },
+            requireNotNull(entity2id[tail]) { "Unknown entity: $tail" },
+        )
+    }
+
+    private fun sgd(
+        validation: List<Triple<Int, Int, Int>>,
+        known: Set<Triple<Int, Int, Int>>,
+    ) {
         val samples = samplesPerEpoch()
         logger.info("samples per epoch: $samples")
+        val parameters = gradientSquares.keys.toList()
+        var bestMrr = Double.NEGATIVE_INFINITY
+        var bestVectors: List<DoubleArray>? = null
+        res = 0.0
         for (epoch in 0 until nepoch) {
             res = 0.0
-            for (k in 0 until samples) {
-                val i = randMax(fbH.size)
-                val head = fbH[i]
-                val tail = fbL[i]
-                val relation = fbR[i]
-                val corruptTail = randMax(2) == 0
-                val replacement = negativeEntity(head, tail, relation, corruptTail, trainingEntities.size)
-                val replaceTail = if (replacement == null) !corruptTail else corruptTail
-                val j = replacement ?: negativeEntity(head, tail, relation, replaceTail, trainingEntities.size)
-                updateWithLabel(head, tail, relation, 1)
-                if (j != null) updateWithLabel(if (replaceTail) head else j, if (replaceTail) j else tail, relation, -1)
+            for (batch in 0 until minOf(nbatches, samples)) {
+                val count = samples / nbatches + if (batch < samples % nbatches) 1 else 0
+                val gradients = mutableMapOf<DoubleArray, DoubleArray>()
+                repeat(count) {
+                    val i = randMax(fbH.size)
+                    val head = fbH[i]
+                    val tail = fbL[i]
+                    val relation = fbR[i]
+                    accumulateWithLabel(head, tail, relation, 1, gradients)
+                    repeat(negativeRatio) negative@{
+                        val (replacement, replaceTail) =
+                            sampleNegative(head, tail, relation, randMax(2) == 0, trainingEntities.size) ?: return@negative
+                        accumulateWithLabel(
+                            if (replaceTail) head else replacement,
+                            if (replaceTail) replacement else tail,
+                            relation,
+                            -1,
+                            gradients,
+                        )
+                    }
+                }
+                // Algorithm 1: one AdaGrad update on the summed minibatch gradient.
+                for ((vector, gradient) in gradients) {
+                    val squared = gradientSquares.getValue(vector)
+                    for (k in vector.indices) {
+                        squared[k] += gradient[k] * gradient[k]
+                        vector[k] -= rate * gradient[k] / Math.sqrt(squared[k] + epsilon)
+                    }
+                }
             }
             logger.info("epoch:$epoch $res")
+            if (validation.isNotEmpty() && ((epoch + 1) % validationInterval == 0 || epoch + 1 == nepoch)) {
+                val mrr = filteredMrr(validation, known)
+                logger.info("validation filtered MRR:$mrr")
+                if (mrr < bestMrr) break
+                bestMrr = mrr
+                bestVectors = parameters.map { it.copyOf() }
+            }
+        }
+        // Restore the best validation checkpoint without breaking shared vector references.
+        bestVectors?.let { vectors ->
+            for ((parameter, saved) in parameters.zip(vectors)) saved.copyInto(parameter)
         }
     }
 
-    private fun updateWithLabel(
+    // Identifier triples are ordered (head, relation, tail), as in Embedding.ok.
+    internal fun filteredMrr(
+        validation: List<Triple<Int, Int, Int>>,
+        known: Set<Triple<Int, Int, Int>>,
+    ): Double {
+        require(validation.isNotEmpty())
+        var reciprocalRanks = 0.0
+        for ((head, relation, tail) in validation) {
+            val target = scoreTriple(head, tail, relation)
+            var headRank = 1
+            var tailRank = 1
+            for (candidate in entityVec.indices) {
+                if (candidate != head && Triple(candidate, relation, tail) !in known &&
+                    scoreTriple(candidate, tail, relation) > target
+                ) {
+                    headRank++
+                }
+                if (candidate != tail && Triple(head, relation, candidate) !in known &&
+                    scoreTriple(head, candidate, relation) > target
+                ) {
+                    tailRank++
+                }
+            }
+            reciprocalRanks += 1.0 / headRank + 1.0 / tailRank
+        }
+        return reciprocalRanks / (2.0 * validation.size)
+    }
+
+    private fun accumulateWithLabel(
         e1: Int,
         e2: Int,
         rel: Int,
         label: Int,
+        gradients: MutableMap<DoubleArray, DoubleArray>,
     ) {
         val head = trainingEntities[e1]
         val tail = trainingEntities[e2]
@@ -198,9 +293,9 @@ open class ComplEx : Embedding {
         val g = -label * sigmoid(-signedScore)
         res += maxOf(0.0, -signedScore) + Math.log1p(Math.exp(-Math.abs(signedScore)))
 
-        // DoubleArray keys use reference equality. Every occurrence of the same
-        // parameter contributes to one gradient and one AdaGrad update.
-        val gradients = mutableMapOf<DoubleArray, DoubleArray>()
+        // Regularize each role in the labeled sample (equation 12).
+        // Array identity combines all roles of a shared parameter across the batch.
+        val regularizationGradient = 2.0 * regWeight
         val headGradient = gradients.getOrPut(head) { DoubleArray(head.size) }
         val tailGradient = gradients.getOrPut(tail) { DoubleArray(tail.size) }
         val relationGradient = gradients.getOrPut(relation) { DoubleArray(relation.size) }
@@ -214,19 +309,13 @@ open class ComplEx : Embedding {
             val rr = relation[k]
             val ri = relation[imaginary]
 
-            headGradient[k] += g * (rr * tr + ri * ti) + regWeight * hr
-            headGradient[imaginary] += g * (rr * ti - ri * tr) + regWeight * hi
-            relationGradient[k] += g * (hr * tr + hi * ti) + regWeight * rr
-            relationGradient[imaginary] += g * (hr * ti - hi * tr) + regWeight * ri
-            tailGradient[k] += g * (hr * rr - hi * ri) + regWeight * tr
-            tailGradient[imaginary] += g * (hi * rr + hr * ri) + regWeight * ti
-        }
-        for ((vector, gradient) in gradients) {
-            val squared = gradientSquares.getValue(vector)
-            for (k in vector.indices) {
-                squared[k] += gradient[k] * gradient[k]
-                vector[k] -= rate * gradient[k] / Math.sqrt(squared[k] + epsilon)
-            }
+            headGradient[k] += g * (rr * tr + ri * ti) + regularizationGradient * hr
+            headGradient[imaginary] += g * (rr * ti - ri * tr) + regularizationGradient * hi
+            relationGradient[k] += g * (hr * tr + hi * ti) + regularizationGradient * rr
+            relationGradient[imaginary] += g * (hr * ti - hi * tr) + regularizationGradient * ri
+            tailGradient[k] += g * (hr * rr - hi * ri) + regularizationGradient * tr
+            tailGradient[imaginary] += g * (hi * rr + hr * ri) + regularizationGradient * ti
+            res += regWeight * (hr * hr + hi * hi + rr * rr + ri * ri + tr * tr + ti * ti)
         }
     }
 
@@ -292,9 +381,10 @@ open class ComplEx : Embedding {
 
     private fun loadExtraParams(stream: InputStream) {
         val property = Properties()
-        property.load(stream)
+        stream.use { property.load(it) }
         regWeight = property.getProperty("complex.regWeight")?.toDouble() ?: regWeight
         epsilon = property.getProperty("complex.epsilon")?.toDouble() ?: epsilon
-        stream.close()
+        negativeRatio = property.getProperty("complex.negativeRatio")?.toInt() ?: negativeRatio
+        validationInterval = property.getProperty("complex.validationInterval")?.toInt() ?: validationInterval
     }
 }

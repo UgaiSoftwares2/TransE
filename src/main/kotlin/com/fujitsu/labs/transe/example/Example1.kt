@@ -51,7 +51,7 @@ fun main(args: Array<String>) {
             )
             addOption("r", true, "format of RDF (default: TURTLE) TURTLE, N-TRIPLES, N3, RDF/XML, CSV or TSV")
             addOption("p", true, "property file")
-            addOption("v", true, "validation graph for TransE / TransU (same input format)")
+            addOption("v", true, "validation graph for TransE / TransU / ComplEx / TransUComplEx (same input format)")
         }
     val cmd = DefaultParser().parse(options, args)
     if (cmd.hasOption("h")) {
@@ -75,8 +75,8 @@ fun main(args: Array<String>) {
             "TransU" -> if (cmd.hasOption("p")) TransU(cmd.getOptionValue("p")) else TransU()
             else -> if (cmd.hasOption("p")) TransE(cmd.getOptionValue("p")) else TransE()
         }
-    require(!cmd.hasOption("v") || (transE is TransE && !cmd.hasOption("l"))) {
-        "Validation is supported when training TransE or TransU"
+    require(!cmd.hasOption("v") || ((transE is TransE || transE is ComplEx) && !cmd.hasOption("l"))) {
+        "Validation is supported when training TransE, TransU, ComplEx or TransUComplEx"
     }
     val validationTriples =
         cmd.getOptionValue("v")?.let { fileName ->
@@ -89,10 +89,10 @@ fun main(args: Array<String>) {
         }
 
     fun train() {
-        if (transE is TransE && validationTriples != null) {
-            transE.run(validationTriples)
-        } else {
-            transE.run()
+        when {
+            transE is TransE && validationTriples != null -> transE.run(validationTriples)
+            transE is ComplEx && validationTriples != null -> transE.run(validationTriples)
+            else -> transE.run()
         }
     }
     if (cmd.hasOption("s")) {
