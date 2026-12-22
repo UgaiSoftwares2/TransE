@@ -41,15 +41,22 @@ class ExtendedModel(private val transE: Embedding, private val model0: Model, pr
         }
         logger.debug("End Predictions...")
         val nodes = rdfNodeIdentifiers(model0).entries.associate { it.value to it.key }
+
+        fun nodeFor(identifier: String): org.apache.jena.rdf.model.RDFNode =
+            nodes[identifier] ?: if (identifier.startsWith("\"") || identifier.startsWith("_:")) {
+                model.asRDFNode(org.apache.jena.sparql.util.NodeFactoryExtra.parseNode(identifier))
+            } else {
+                model.createResource(identifier)
+            }
         expList.forEach { exp ->
             if (exp.varLocation !in setOf("head", "relation", "tail")) return@forEach
             predictMap.getValue(exp.valName).keys.forEach { candidate ->
                 val head = if (exp.varLocation == "head") candidate else exp.head
                 val relation = if (exp.varLocation == "relation") candidate else exp.relation
                 val tail = if (exp.varLocation == "tail") candidate else exp.tail
-                val subject = nodes[head] ?: model.createResource(head)
-                val predicate = nodes[relation] ?: model.createProperty(relation)
-                val obj = nodes[tail] ?: model.createResource(tail)
+                val subject = nodeFor(head)
+                val predicate = nodeFor(relation)
+                val obj = nodeFor(tail)
                 if (subject.isResource && predicate.isURIResource) {
                     model.add(subject.asResource(), model.createProperty(predicate.asResource().uri), obj)
                 }

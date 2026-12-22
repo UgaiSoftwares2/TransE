@@ -58,3 +58,5 @@ params.properties の追加パラメータ（ComplEx）
   - fastTransE : 63秒  
 
 https://github.com/thunlp/Fast-TransXで2桁速いと言っていますが、どこの部分を測ったのかわからないです。
+
+RDF vector files created before typed node identifiers were introduced must be retrained on the source RDF. Blank-node IDs are assigned in parse order, so the same RDF source must be used for saving and loading; retrain if its blank-node structure or order changes.

@@ -26,7 +26,10 @@ class LoadRDF(private val fileName: String, private val lang: String = "TURTLE")
     init {
         val relationList: MutableList<String> = mutableListOf()
         val entityList: MutableList<String> = mutableListOf()
-        model.read(fileName, lang)
+        org.apache.jena.riot.RDFParser.source(fileName)
+            .lang(org.apache.jena.riot.RDFLanguages.nameToLang(lang))
+            .labelToNode(org.apache.jena.riot.lang.LabelToNode.createIncremental())
+            .parse(model)
         val identifiers = rdfNodeIdentifiers(model)
         model.listStatements().forEach {
             entityList.add(identifiers.getValue(it.subject))
