@@ -248,13 +248,13 @@ class TransR : Embedding {
                     var sum1 = 0.0
                     var sum2 = 0.0
                     var sum3 = 0.0
-                    leftEntity[i]!!.forEach {
+                    leftEntity[i].orEmpty().forEach {
                         sum1 += 1.0
                         sum2 += it.value.size.toDouble()
                         sum3 += sqr(it.value.size.toDouble())
                     }
-                    leftMean[i] = sum2 / sum1
-                    leftVar[i] = sum3 / sum1 - sqr(leftMean[i]!!)
+                    leftMean[i] = if (sum1 == 0.0) 0.0 else sum2 / sum1
+                    leftVar[i] = if (sum1 == 0.0) 0.0 else sum3 / sum1 - sqr(leftMean[i]!!)
                 }
             }
             launch(Dispatchers.Default) {
@@ -262,13 +262,13 @@ class TransR : Embedding {
                     var sum1 = 0.0
                     var sum2 = 0.0
                     var sum3 = 0.0
-                    rightEntity[i]!!.forEach {
+                    rightEntity[i].orEmpty().forEach {
                         sum1 += 1.0
                         sum2 += it.value.size.toDouble()
                         sum3 += sqr(it.value.size.toDouble())
                     }
-                    rightMean[i] = sum2 / sum1
-                    rightVar[i] = sum3 / sum1 - sqr(rightMean[i]!!)
+                    rightMean[i] = if (sum1 == 0.0) 0.0 else sum2 / sum1
+                    rightVar[i] = if (sum1 == 0.0) 0.0 else sum3 / sum1 - sqr(rightMean[i]!!)
                 }
             }
         }
