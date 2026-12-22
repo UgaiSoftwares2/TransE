@@ -53,9 +53,12 @@ internal class ComplExBatchTrainer(
         workspace.notifyScopeEntered().use {
             val size = batch.relations.length()
             val sample = batch.samples
-            val heads = embeddings.entityRows(Nd4j.concat(0, sample.heads, sample.negativeHeads))
-            val tails = embeddings.entityRows(Nd4j.concat(0, sample.tails, sample.negativeTails))
-            val relations = ops.gather(relationRows, Nd4j.concat(0, batch.relations, batch.relations), 0)
+            val negatives = batch.negativeSamples
+            fun join(first: INDArray, rest: List<INDArray>): INDArray =
+                if (rest.isEmpty()) first else Nd4j.concat(0, first, *rest.toTypedArray())
+            val heads = embeddings.entityRows(join(sample.heads, negatives.map { it.negativeHeads }))
+            val tails = embeddings.entityRows(join(sample.tails, negatives.map { it.negativeTails }))
+            val relations = ops.gather(relationRows, join(batch.relations, negatives.map { batch.relations }), 0)
             val head = ops.gather(embeddings.values, heads, 0)
             val relation = ops.gather(embeddings.values, relations, 0)
             val tail = ops.gather(embeddings.values, tails, 0)
@@ -65,8 +68,9 @@ internal class ComplExBatchTrainer(
             val tailGradient = h.multiply(r)
             val score = rowDot(tailGradient, tail)
             val positive = Nd4j.ones(precision, size, 1L)
-            val labels = Nd4j.concat(0, positive, positive.neg())
-            val mask = batch.negativeMask?.let { Nd4j.concat(0, positive, it.castTo(precision).reshape(size, 1L)) }
+            val negativeLabel = positive.neg()
+            val labels = join(positive, negatives.map { negativeLabel })
+            val mask = batch.negativeMask?.let { valid -> join(positive, negatives.map { valid.castTo(precision).reshape(size, 1L) }) }
             val signedScore = score.muli(labels)
             val losses = Transforms.relu(signedScore.neg()).addi(
                 Transforms.log1p(Transforms.exp(Transforms.abs(signedScore).negi()), true),

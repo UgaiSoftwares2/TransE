@@ -4,15 +4,21 @@ import org.apache.jena.query.QueryExecutionFactory
 import org.apache.jena.query.QueryFactory
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Assert
+import org.nd4j.linalg.factory.Nd4j
 
 class ExtendedModelTest {
     @org.junit.Test
     fun test2() {
         val csv = LoadCSV(ClassLoader.getSystemResource("graph.csv").path)
         val queryObject = LoadQuery(ClassLoader.getSystemResource("query3.csv").path)
-        val transE = TransE(ClassLoader.getSystemResource("params0.properties").path)
-        transE.prepare(csv.entities, csv.relations, csv.triples)
-        transE.run()
+        val transE =
+            TransE().apply {
+                entityNdMap0 = csv.entities.associateWith { Nd4j.create(doubleArrayOf(0.0)) }
+                relationNdMap0 =
+                    csv.relations.associateWith { name ->
+                        Nd4j.create(doubleArrayOf(if (name == "http://ex.com/r2") 0.0 else 2.0))
+                    }
+            }
         val extendedModel = ExtendedModel(transE, csv.model, queryObject.exps)
         Assert.assertTrue(extendedModel.model.containsAll(csv.model))
         println(extendedModel.predictMap)
@@ -25,9 +31,14 @@ class ExtendedModelTest {
     fun test4() {
         val csv = LoadCSV(ClassLoader.getSystemResource("graph.csv").path)
         val queryObject = LoadQuery(ClassLoader.getSystemResource("query.csv").path)
-        val transE = TransE(ClassLoader.getSystemResource("params0.properties").path)
-        transE.prepare(csv.entities, csv.relations, csv.triples)
-        transE.run()
+        val transE =
+            TransE().apply {
+                entityNdMap0 = csv.entities.associateWith { Nd4j.create(doubleArrayOf(0.0)) }
+                relationNdMap0 =
+                    csv.relations.associateWith { name ->
+                        Nd4j.create(doubleArrayOf(if (name == "http://ex.com/r2") 0.0 else 2.0))
+                    }
+            }
         val extendedModel = ExtendedModel(transE, csv.model, queryObject.exps)
         val query = QueryFactory.create(queryObject.getQueryString())
 

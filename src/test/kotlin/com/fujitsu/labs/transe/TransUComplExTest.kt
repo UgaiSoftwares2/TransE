@@ -83,8 +83,9 @@ class TransUComplExTest {
             l1Flag=false
             nbatches=1
             nepoch=1
-            complex.regWeight=0.0
-            complex.epsilon=1.0E-8
+            complex.regWeight=0.01
+            complex.epsilon=0.1
+            complex.negativeRatio=3
             """.trimIndent(),
         )
         val model =
@@ -98,15 +99,73 @@ class TransUComplExTest {
         model.prepare(listOf("r", "zero"), listOf("r"), listOf(Triple("r", "r", "r"))).run()
 
         // For the shared parameter z=x+iy, Re(z*z*conj(z))=x*(x*x+y*y).
-        // At (1,2), the gradient of the score is (7,4). The negative triple
-        // contains the zero vector, so its gradient for z is zero.
+        // At (1,2), the score gradient is (7,4). Each of the three negatives
+        // contains the zero vector and two occurrences of z. The regularizer
+        // contributes 2*lambda*z for each of the nine occurrences in the batch.
         val lossDerivative = -1.0 / (1.0 + Math.exp(5.0))
-        val gradients = doubleArrayOf(7.0 * lossDerivative, 4.0 * lossDerivative)
+        val gradients = doubleArrayOf(7.0 * lossDerivative + 0.18, 4.0 * lossDerivative + 0.36)
         for (i in gradients.indices) {
             val gradient = gradients[i]
-            val expected = (i + 1).toDouble() - 0.1 * gradient / Math.sqrt(gradient * gradient + 1e-8)
+            val expected = (i + 1).toDouble() - 0.1 * gradient / Math.sqrt(gradient * gradient + 0.1)
             assertEquals(expected, model.entityVec[0][i], 1e-12)
         }
+    }
+
+    @Test
+    fun filteredMrrExcludesKnownAlternativesInBothRoles() {
+        val model = ComplEx()
+        val file = temporaryFolder.newFile("mrr.bin")
+        ObjectOutputStream(file.outputStream()).use {
+            it.writeObject(arrayOf(doubleArrayOf(1.0, 0.0), doubleArrayOf(2.0, 0.0), doubleArrayOf(3.0, 0.0)))
+            it.writeObject(arrayOf(doubleArrayOf(1.0, 0.0)))
+            it.writeObject(mapOf(0 to "A", 1 to "B", 2 to "C"))
+            it.writeObject(mapOf(0 to "r"))
+        }
+        model.loadVectors(file.path)
+        val validation = listOf(Triple(0, 0, 0))
+        assertEquals(1.0 / 3.0, model.filteredMrr(validation, validation.toSet()), 1e-12)
+        val known = validation.toSet() + setOf(Triple(2, 0, 0), Triple(0, 0, 1))
+        assertEquals(0.5, model.filteredMrr(validation, known), 1e-12)
+    }
+
+    @Test
+    fun earlyStoppingRestoresBestCheckpoint() {
+        val file = temporaryFolder.newFile("validation.properties")
+
+        fun model(epochs: Int): ComplEx {
+            file.writeText(
+                """
+                n=1
+                rate=0.1
+                method=0
+                margin=1.0
+                l1Flag=false
+                nbatches=1
+                nepoch=$epochs
+                complex.regWeight=0.0
+                complex.negativeRatio=0
+                complex.validationInterval=1
+                """.trimIndent(),
+            )
+            return object : ComplEx(file.path) {
+                override fun initializeTrainingEntities(): Array<DoubleArray> {
+                    entityVec[0] = doubleArrayOf(0.5, 0.0)
+                    entityVec[1] = doubleArrayOf(0.65, 0.0)
+                    relationVec[0] = doubleArrayOf(1.0, 0.0)
+                    return entityVec
+                }
+            }.prepare(listOf("A", "B"), listOf("r"), listOf(Triple("A", "A", "r")))
+        }
+        val firstEpoch = model(1)
+        firstEpoch.run()
+        val unvalidated = model(2)
+        unvalidated.run()
+        assertTrue(firstEpoch.entityVec[0][0] < firstEpoch.entityVec[1][0])
+        assertTrue(unvalidated.entityVec[0][0] > unvalidated.entityVec[1][0])
+        val stopped = model(10)
+        stopped.run(listOf(Triple("B", "B", "r")))
+        assertEquals(firstEpoch.predictTail0("A", "r"), stopped.predictTail0("A", "r"))
+        assertEquals(firstEpoch.predictHead0("r", "B"), stopped.predictHead0("r", "B"))
     }
 
     @Test

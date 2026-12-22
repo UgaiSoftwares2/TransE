@@ -16,6 +16,8 @@ internal fun scorePredictionRows(
     cachedTable: GpuPredictionTable?,
     target: INDArray,
     projection: INDArray? = null,
+    l1: Boolean = false,
+    squaredL2: Boolean = false,
 ): Map<String, Double> {
     val table = cachedTable?.takeIf { it.rows === candidates }
     val names = table?.names ?: candidates.keys.toList()
@@ -25,7 +27,7 @@ internal fun scorePredictionRows(
         val block = table?.values?.get(NDArrayIndex.interval(start.toLong(), end.toLong()), NDArrayIndex.all())
             ?: Nd4j.vstack(names.subList(start, end).map { candidates.getValue(it) })
         val residual = if (projection == null) block.subRowVector(target) else block.mmul(projection).subiRowVector(target)
-        val distances = residual.norm2(1).toDoubleVector()
+        val distances = (if (l1) residual.norm1(1) else if (squaredL2) residual.mul(residual).sum(1) else residual.norm2(1)).toDoubleVector()
         for (index in start until end) scores.add(names[index] to distances[index - start])
     }
     // Full ranking is faster on the CPU with the current ND4J CUDA backend.

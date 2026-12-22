@@ -25,7 +25,9 @@ class TransEGpuPredictionTest {
             output.writeObject(entities.indices.associateWith { "e$it" })
             output.writeObject(relations.indices.associateWith { "r$it" })
         }
-        val model = TransE()
+        val params = temporaryFolder.newFile("prediction.properties")
+        params.writeText("n=2\nrate=0.001\nmethod=0\nmargin=1\nl1Flag=false\nnbatches=1\nnepoch=0\n")
+        val model = TransE(params.path)
         model.loadVectors(file.path)
         fun distance(head: Int, tail: Int, relation: Int): Double = sqrt(entities[head].indices.sumOf { column ->
             val residual = entities[head][column] + relations[relation][column] - entities[tail][column]

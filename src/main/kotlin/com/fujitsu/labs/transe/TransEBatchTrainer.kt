@@ -46,12 +46,12 @@ internal class TransEBatchTrainer(
             val residuals = ops.gather(parameters, headIndices, 0)
                 .addi(ops.gather(parameters, relationIndices, 0))
                 .subi(ops.gather(parameters, tailIndices, 0))
-            val distances = if (l1) residuals.norm1(1) else residuals.mul(residuals).sum(1)
-            val losses = distances.get(NDArrayIndex.interval(0, size))
+            val distances = if (l1) residuals.norm1(1) else residuals.norm2(1)
+            val losses = distances.get(NDArrayIndex.interval(0, size)).dup()
                 .subi(distances.get(NDArrayIndex.interval(size, 2 * size))).addi(margin)
             totalLoss.addi(Transforms.relu(losses).sum(0))
             val active = losses.gt(0.0).castTo(precision).reshape(size, 1L)
-            val gradients = (if (l1) Transforms.sign(residuals) else residuals.muli(2.0))
+            val gradients = (if (l1) Transforms.sign(residuals) else residuals.diviColumnVector(distances.reshape(2 * size, 1L).let { it.add(it.eq(0.0).castTo(precision)) }))
                 .muliColumnVector(Nd4j.concat(0, active, active.neg()))
 
             // Accumulate every head, relation and tail contribution into its
@@ -61,9 +61,23 @@ internal class TransEBatchTrainer(
             // Retain the original per-example learning-rate scale by summing
             // gradients across the batch instead of averaging them.
             Nd4j.getExecutioner().exec(Axpy(rowGradients, parameters, parameters, -rate))
-            parameters.diviColumnVector(Transforms.max(parameters.norm2(1), 1.0))
             Nd4j.scatterUpdate(UpdateOp.ASSIGN, embeddings.values, rows, parameters, 1)
+            normalizeEntityRows()
         }
+    }
+
+    private val entityIds = Nd4j.createFromArray(*entities.indices.toList().toIntArray())
+
+    private fun normalizeEntityRows() {
+        if (entityIds.isEmpty) return
+        val ids = embeddings.entityRows(entityIds)
+        val values = ops.gather(embeddings.values, ids, 0)
+        normalizeGpuUnitRows(values, precision)
+        Nd4j.scatterUpdate(UpdateOp.ASSIGN, embeddings.values, ids, values, 1)
+    }
+
+    fun normalizeEntities() {
+        workspace.notifyScopeEntered().use { normalizeEntityRows() }
     }
 
     fun copyToHost() = embeddings.copyToHost()
@@ -72,6 +86,7 @@ internal class TransEBatchTrainer(
         workspace.destroyWorkspace()
         totalLoss.close()
         relationRows.close()
+        entityIds.close()
         embeddings.close()
     }
 }

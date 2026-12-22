@@ -12,8 +12,8 @@ class TransEBatchTrainerTest {
     fun repeatedSharedRowsAccumulateAllContributions() {
         for (precision in listOf(DataType.DOUBLE, DataType.FLOAT)) {
             val delta = if (precision == DataType.DOUBLE) 1e-9 else 1e-6
-            val shared = doubleArrayOf(0.2)
-            val entities = arrayOf(shared, doubleArrayOf(0.1))
+            val shared = doubleArrayOf(0.2, 0.1)
+            val entities = arrayOf(shared, doubleArrayOf(0.1, 0.2))
             val relations = arrayOf(shared)
             val batch = TransEDeviceBatch(
                 Nd4j.createFromArray(0, 0),
@@ -27,11 +27,19 @@ class TransEBatchTrainerTest {
             try {
                 TransEBatchTrainer(entities, relations, false, 1.0, 0.1, precision).use { trainer ->
                     trainer.train(batch)
-                    assertEquals(2.1, trainer.loss(), delta)
+                    assertEquals(2 * (1.0 + 0.3 - kotlin.math.sqrt(0.05)), trainer.loss(), delta)
                     trainer.copyToHost()
                 }
-                assertArrayEquals(doubleArrayOf(0.04), shared, delta)
-                assertArrayEquals(doubleArrayOf(0.22), entities[1], delta)
+                val qx = 0.2 / kotlin.math.sqrt(0.05)
+                val qy = 0.1 / kotlin.math.sqrt(0.05)
+                val updatedShared = doubleArrayOf(0.2 - 0.2 * (2 - qx), 0.1 + 0.2 * qy)
+                val updatedTail = doubleArrayOf(0.3, 0.2)
+                for (vector in listOf(updatedShared, updatedTail)) {
+                    val norm = kotlin.math.sqrt(vector.sumOf { it * it })
+                    for (i in vector.indices) vector[i] /= norm
+                }
+                assertArrayEquals(updatedShared, shared, delta)
+                assertArrayEquals(updatedTail, entities[1], delta)
             } finally {
                 val s = batch.samples
                 listOf(batch.relations, s.heads, s.tails, s.negativeHeads, s.negativeTails).forEach { it.close() }
@@ -60,9 +68,9 @@ class TransEBatchTrainerTest {
                 assertEquals(0.35, trainer.loss(), 1e-9)
                 trainer.copyToHost()
             }
-            assertArrayEquals(doubleArrayOf(-0.1), entities[0], 1e-9)
-            assertArrayEquals(doubleArrayOf(0.3), entities[1], 1e-9)
-            assertArrayEquals(doubleArrayOf(0.5), entities[2], 1e-9)
+            assertArrayEquals(doubleArrayOf(-1.0), entities[0], 1e-9)
+            assertArrayEquals(doubleArrayOf(1.0), entities[1], 1e-9)
+            assertArrayEquals(doubleArrayOf(1.0), entities[2], 1e-9)
             assertArrayEquals(doubleArrayOf(0.4), relations[0], 1e-9)
             assertArrayEquals(doubleArrayOf(0.1), relations[1], 1e-9)
         } finally {

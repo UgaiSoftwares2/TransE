@@ -73,7 +73,7 @@ class TransUTransRTest {
     }
 
     @Test
-    fun sharedGradientMatchesFiniteDifference() {
+    fun sharedBatchGradientMatchesFiniteDifference() {
         val params = temporaryFolder.newFile("gradient.properties")
         params.writeText("n=1\nrate=0.01\nmethod=0\nmargin=10.0\nl1Flag=false\nnbatches=1\nnepoch=1\n")
         val model = TransUTransR(params.path)
@@ -93,13 +93,14 @@ class TransUTransRTest {
             projection: Double,
         ): Double {
             val negative = x + (x - y) * projection
-            return 10.0 + x * x - negative * negative
+            val secondPositive = x + (y - x) * projection
+            return 20.0 + x * x - negative * negative + secondPositive * secondPositive - x * x
         }
         val epsilon = 1e-6
         val dx = (loss(0.3 + epsilon, 0.7, 0.5) - loss(0.3 - epsilon, 0.7, 0.5)) / (2 * epsilon)
         val dy = (loss(0.3, 0.7 + epsilon, 0.5) - loss(0.3, 0.7 - epsilon, 0.5)) / (2 * epsilon)
         val da = (loss(0.3, 0.7, 0.5 + epsilon) - loss(0.3, 0.7, 0.5 - epsilon)) / (2 * epsilon)
-        TransR::class.java.declaredMethods.single { it.name == "trainKb" }.apply { isAccessible = true }.invoke(model, 0, 0, 0, 0, 1)
+        model.updateBatch(listOf(TransR.TrainingPair(0, 0, 0, 0, 1), TransR.TrainingPair(1, 0, 0, 1, 1)))
         assertEquals(0.3 - 0.01 * dx, shared[0], 1e-8)
         assertEquals(0.7 - 0.01 * dy, other[0], 1e-8)
         assertEquals(0.5 - 0.01 * da, matrix[0][0][0], 1e-8)

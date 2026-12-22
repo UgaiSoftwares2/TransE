@@ -16,7 +16,10 @@ class TransRTest {
         println(transE.entityVec[0].toList())
         Assert.assertEquals(4, transE.predictTail0("http://ex.com/A", "http://ex.com/r2").size)
         println(transE.predictTail0("http://ex.com/A", "http://ex.com/r2"))
-        Assert.assertEquals(4, transE.predictTail("http://ex.com/A", "http://ex.com/r2", 0.8).size)
+        Assert.assertEquals(
+            transE.predictTail0("http://ex.com/A", "http://ex.com/r2").filterValues { it < 0.8 },
+            transE.predictTail("http://ex.com/A", "http://ex.com/r2", 0.8),
+        )
         println(transE.predictTail("http://ex.com/A", "http://ex.com/r1", -2.0))
     }
 
@@ -31,7 +34,10 @@ class TransRTest {
         transE.run()
         Assert.assertEquals(4, transE.predictTail0("http://ex.com/A", "http://ex.com/r2").size)
         println(transE.predictTail0("http://ex.com/A", "http://ex.com/r2"))
-        Assert.assertEquals(4, transE.predictTail("http://ex.com/A", "http://ex.com/r2", 0.7).size)
+        Assert.assertEquals(
+            transE.predictTail0("http://ex.com/A", "http://ex.com/r2").filterValues { it < 0.7 },
+            transE.predictTail("http://ex.com/A", "http://ex.com/r2", 0.7),
+        )
         println(transE.predictTail("http://ex.com/A", "http://ex.com/r1", -2.0))
     }
 

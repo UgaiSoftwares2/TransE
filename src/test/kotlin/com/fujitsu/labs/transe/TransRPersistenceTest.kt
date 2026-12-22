@@ -6,11 +6,11 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import kotlin.math.sqrt
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.IOException
 import java.io.ObjectOutputStream
-import kotlin.math.sqrt
 
 class TransRPersistenceTest {
     @get:Rule
@@ -28,7 +28,6 @@ class TransRPersistenceTest {
             l1Flag=false
             nbatches=1
             nepoch=5
-            transr.precision=float32
             """.trimIndent(),
         )
         val model = TransR(params.path)
@@ -74,6 +73,68 @@ class TransRPersistenceTest {
     }
 
     @Test
+    fun rectangularMatricesUseConfiguredTrainingDistanceForEveryPrediction() {
+        val file = temporaryFolder.newFile("rectangular.bin")
+        writeVectorFile(
+            file,
+            arrayOf(arrayOf(doubleArrayOf(1.0, 1.0, 0.0), doubleArrayOf(0.0, 0.0, 1.0))),
+            relations = arrayOf(doubleArrayOf(2.0, 3.0, 0.0)),
+        )
+        for (l1 in listOf(true, false)) {
+            val params = temporaryFolder.newFile("rectangular-$l1.properties")
+            params.writeText("n=2\ntransr.relationDimension=3\nrate=0.001\nmethod=0\nmargin=1\nl1Flag=$l1\nnbatches=1\nnepoch=0\n")
+            val model = TransR(params.path)
+            model.loadVectors(file.path)
+            val expected = if (l1) 3.0 else 5.0
+            assertEquals(expected, model.predictTail0("A", "r").getValue("B"), 1e-6)
+            assertEquals(expected, model.predictHead0("r", "B").getValue("A"), 1e-6)
+            assertEquals(expected, model.predictRelation0("A", "B").getValue("r"), 1e-6)
+            assertEquals(l1, model.classify("A", "r", "B", 4.0))
+            assertThrows(IllegalArgumentException::class.java) { TransUTransR(params.path) }
+        }
+    }
+
+    @Test
+    fun trainingSupportsRectangularMatricesAndBoundsObservedProjections() {
+        val params = temporaryFolder.newFile("rectangular-training.properties")
+        params.writeText(
+            "n=2\ntransr.relationDimension=3\ntransr.pretrainEpochs=2\ntransr.batchSize=2\n" +
+                "rate=0.1\nmethod=1\nmargin=10\nl1Flag=false\nnbatches=1\nnepoch=3\n",
+        )
+        val entities = listOf("A", "B", "C")
+        val relations = listOf("r", "s")
+        val triples = listOf(Triple("A", "B", "r"), Triple("B", "C", "r"), Triple("C", "A", "s"))
+        val model = TransR(params.path)
+        model.prepare(entities, relations, triples).run()
+        val matrices = model.getRelationMatrixMap()
+        for (matrix in matrices.values) {
+            assertEquals(2, matrix.rows())
+            assertEquals(3, matrix.columns())
+        }
+        assertTrue(matrices.values.any { matrix -> (0 until 2).any { row -> matrix.getDouble(row, 2) != 0.0 } })
+        assertTrue(model.entityVec.all { row -> row.sumOf { it * it } <= 1.0 + 1e-10 })
+        for ((h, t, r) in triples) {
+            val matrix = matrices.getValue(r)
+            for (id in listOf(h, t)) {
+                val vec = model.entityVec[model.entity2id.getValue(id)]
+                val normSquared =
+                    (0 until 3).sumOf { column ->
+                        val value = vec.indices.sumOf { row -> vec[row] * matrix.getDouble(row, column) }
+                        value * value
+                    }
+                // ND4J may convert matrices to single precision during scoring.
+                assertTrue(normSquared <= 1.0 + 1e-6)
+            }
+        }
+        val file = temporaryFolder.newFile("rectangular-trained.bin")
+        model.saveVectors(file.path)
+        val restored = TransR(params.path)
+        restored.loadVectors(file.path)
+        assertEquals(model.predictTail0("A", "r"), restored.predictTail0("A", "r"))
+        assertEquals(model.predictHead0("s", "A"), restored.predictHead0("s", "A"))
+    }
+
+    @Test
     fun batchedPredictionMatchesScalarDistancesAcrossBlockBoundaries() {
         val entities = Array<DoubleArray?>(8193) { i -> doubleArrayOf((i % 17) / 16.0, (i % 13) / 8.0, (i % 11) / 8.0) }
         val relations = Array<DoubleArray?>(129) { i -> doubleArrayOf(i / 128.0, -i / 256.0) }
@@ -89,14 +150,16 @@ class TransRPersistenceTest {
             entities,
             relations,
         )
-        val model = TransR()
+        val params = temporaryFolder.newFile("block-distance.properties")
+        params.writeText("n=3\ntransr.relationDimension=2\nrate=0.001\nmethod=0\nmargin=1\nl1Flag=false\nnbatches=1\nnepoch=0\n")
+        val model = TransR(params.path)
         model.loadVectors(file.path)
 
         fun project(entity: Int, relation: Int, column: Int): Double =
             entities[entity]!!.indices.sumOf { i -> entities[entity]!![i] * matrices[relation][i][column] }
 
         fun distance(head: Int, tail: Int, relation: Int): Double =
-            sqrt(relations[relation]!!.indices.sumOf { column ->
+            (relations[relation]!!.indices.sumOf { column ->
                 val residual = project(head, relation, column) + relations[relation]!![column] - project(tail, relation, column)
                 residual * residual
             })

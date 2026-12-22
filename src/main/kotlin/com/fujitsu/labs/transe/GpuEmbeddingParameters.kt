@@ -28,6 +28,13 @@ internal fun uploadGpuMatrix(values: Array<DoubleArray>, precision: DataType): I
 
 internal fun rowDot(a: INDArray, b: INDArray): INDArray = a.mul(b).sum(1).reshape(a.size(0), 1L)
 
+internal fun normalizeGpuUnitRows(values: INDArray, precision: DataType) {
+    val lengths = values.norm2(1).reshape(values.size(0), 1L)
+    val zero = lengths.eq(0.0).castTo(precision)
+    values.diviColumnVector(lengths.add(zero))
+    values.get(NDArrayIndex.all(), NDArrayIndex.interval(0, 1)).addi(zero)
+}
+
 internal fun compactGpuRows(ids: INDArray): Pair<INDArray, INDArray> {
     // ND4J 1.0.0-M2.1 requires explicit allocation for Unique's dynamic outputs.
     val unique = Unique()

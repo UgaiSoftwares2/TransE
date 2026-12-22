@@ -12,7 +12,7 @@ class TransHBatchTrainerTest {
     @Test
     fun batchedHyperplaneGradientsMatchFiniteDifferences() {
         for (shared in listOf(false, true)) {
-            for (l1 in if (shared) listOf(false, true) else listOf(false)) {
+            for (l1 in listOf(false)) {
                 for (precision in listOf(DataType.DOUBLE, DataType.FLOAT)) {
                     val entities = arrayOf(
                         doubleArrayOf(0.2, 0.3, 0.0),
@@ -34,14 +34,15 @@ class TransHBatchTrainerTest {
                     fun objective(): Double {
                         val ranking = 2 * margin + score(0, 1, 0) - score(0, 2, 0) +
                             score(1, 2, 0) - score(0, 2, 0)
-                        if (shared) return ranking
                         val entityPenalty = entities.sumOf { maxOf(0.0, dot(it, it) - 1.0) }
-                        val projection = dot(relations[0], normals[0])
-                        val relationPenalty = maxOf(0.0, projection * projection / dot(relations[0], relations[0]) - epsilon * epsilon)
+                        val relationPenalty = relations.indices.sumOf { r ->
+                            val projection = dot(relations[r], normals[r])
+                            maxOf(0.0, projection * projection / dot(relations[r], relations[r]) - epsilon * epsilon)
+                        }
                         return ranking + weight * (entityPenalty + relationPenalty)
                     }
                     val expectedLoss = objective()
-                    val step = if (shared) rate else rate / 2
+                    val step = rate
                     val expected = parameters.map { vector ->
                         DoubleArray(vector.size) { i ->
                             val old = vector[i]
@@ -58,17 +59,7 @@ class TransHBatchTrainerTest {
                         val divisor = if (unit) length else maxOf(1.0, length)
                         for (i in vector.indices) vector[i] /= divisor
                     }
-                    normalize(expected[parameters.indexOf(normals[0])], true)
-                    if (shared) {
-                        entities.forEach { normalize(expected[parameters.indexOf(it)], false) }
-                        for (r in relations.indices) {
-                            val vector = expected[parameters.indexOf(relations[r])]
-                            val normal = expected[parameters.indexOf(normals[r])]
-                            val component = dot(vector, normal)
-                            for (i in vector.indices) vector[i] -= component * normal[i]
-                            normalize(vector, false)
-                        }
-                    }
+                    normals.forEach { normalize(expected[parameters.indexOf(it)], true) }
                     val batch = TransEDeviceBatch(
                         Nd4j.createFromArray(0, 0),
                         TransRDeviceSamples(
@@ -77,7 +68,7 @@ class TransHBatchTrainerTest {
                         ),
                     )
                     try {
-                        TransHBatchTrainer(entities, relations, normals, shared, l1, margin, rate, precision, weight, epsilon).use { trainer ->
+                        TransHBatchTrainer(entities, relations, normals, l1, margin, rate, precision, weight, epsilon).use { trainer ->
                             trainer.train(batch)
                             assertEquals(expectedLoss, trainer.loss(), 1e-4)
                             trainer.copyToHost()
@@ -104,7 +95,7 @@ class TransHBatchTrainerTest {
             ),
         )
         try {
-            TransHBatchTrainer(entities, relations, normals, false, false, 0.0, 0.01, DataType.DOUBLE).use { trainer ->
+            TransHBatchTrainer(entities, relations, normals, false, 0.0, 0.01, DataType.DOUBLE).use { trainer ->
                 trainer.train(batch)
                 trainer.copyToHost()
             }

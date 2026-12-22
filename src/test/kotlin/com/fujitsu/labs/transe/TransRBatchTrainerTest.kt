@@ -29,11 +29,11 @@ class TransRBatchTrainerTest {
             assertEquals(if (l1) 2.0 else 1.84, trainer.loss(), tolerance)
             trainer.copyToHost()
         }
-        assertArrayEquals(if (l1) doubleArrayOf(0.2, 0.2) else doubleArrayOf(0.24, 0.04), shared, tolerance)
-        assertArrayEquals(if (l1) doubleArrayOf(0.1, 0.0) else doubleArrayOf(0.08, 0.08), entities[1], tolerance)
-        assertArrayEquals(doubleArrayOf(-0.2, 0.0), entities[2], tolerance)
-        assertArrayEquals(if (l1) doubleArrayOf(1.01, 0.02) else doubleArrayOf(1.014, 0.004), matrices[0][0], tolerance)
-        assertArrayEquals(if (l1) doubleArrayOf(0.01, 0.99) else doubleArrayOf(0.008, 0.998), matrices[0][1], tolerance)
+        assertArrayEquals(if (l1) doubleArrayOf(0.2, 0.4) else doubleArrayOf(0.28, 0.08), shared, tolerance)
+        assertArrayEquals(if (l1) doubleArrayOf(0.2, -0.1) else doubleArrayOf(0.16, 0.06), entities[1], tolerance)
+        assertArrayEquals(doubleArrayOf(-0.3, 0.0), entities[2], tolerance)
+        assertArrayEquals(if (l1) doubleArrayOf(1.02, 0.04) else doubleArrayOf(1.028, 0.008), matrices[0][0], tolerance)
+        assertArrayEquals(if (l1) doubleArrayOf(0.02, 0.98) else doubleArrayOf(0.016, 0.996), matrices[0][1], tolerance)
     }
 
     @Test
@@ -71,11 +71,11 @@ class TransRBatchTrainerTest {
                 assertEquals(0.13, trainer.loss(), tolerance)
                 trainer.copyToHost()
             }
-            assertArrayEquals(doubleArrayOf(0.18, -0.02), shared, tolerance)
-            assertArrayEquals(doubleArrayOf(-0.04, 0.11), entities[1], tolerance)
-            assertArrayEquals(doubleArrayOf(-0.05, 0.0), entities[2], tolerance)
-            assertArrayEquals(doubleArrayOf(0.993, -0.002), matrices[0][0], tolerance)
-            assertArrayEquals(doubleArrayOf(-0.004, 1.001), matrices[0][1], tolerance)
+            assertArrayEquals(doubleArrayOf(0.16, -0.04), shared, tolerance)
+            assertArrayEquals(doubleArrayOf(-0.08, 0.12), entities[1], tolerance)
+            assertArrayEquals(doubleArrayOf(0.0, 0.0), entities[2], tolerance)
+            assertArrayEquals(doubleArrayOf(0.986, -0.004), matrices[0][0], tolerance)
+            assertArrayEquals(doubleArrayOf(-0.008, 1.002), matrices[0][1], tolerance)
         }
     }
 
@@ -162,4 +162,46 @@ class TransRBatchTrainerTest {
             for (matrix in matrices) assertEquals(1.0, matrix[0][0], 0.0)
         }
     }
+    @Test
+    fun mixedRelationsUseSingleSnapshotForSharedParametersAndProjectionGradients() {
+        val entities = arrayOf(doubleArrayOf(0.2, 0.1), doubleArrayOf(-0.3, 0.2), doubleArrayOf(0.1, -0.2))
+        val relations = arrayOf(entities[0], doubleArrayOf(0.1, 0.3))
+        val matrices = arrayOf(
+            arrayOf(doubleArrayOf(1.0, 0.1), doubleArrayOf(-0.1, 0.8)),
+            arrayOf(doubleArrayOf(0.8, -0.1), doubleArrayOf(0.2, 1.0)),
+        )
+        val samples = listOf(TransRTrainingSample(0, 1, 0, 0, 2), TransRTrainingSample(1, 2, 1, 0, 2))
+        val parameters = (entities.asList() + relations.asList() + matrices.flatMap { it.asList() }).distinct()
+        val margin = 2.0
+        val rate = 0.01
+        fun score(h: Int, t: Int, r: Int): Double = relations[r].indices.sumOf { column ->
+            val residual = relations[r][column] + entities[h].indices.sumOf { row ->
+                (entities[h][row] - entities[t][row]) * matrices[r][row][column]
+            }
+            residual * residual
+        }
+        fun loss() = samples.sumOf { p ->
+            maxOf(0.0, margin + score(p.head, p.tail, p.relation) - score(p.negativeHead, p.negativeTail, p.relation))
+        }
+        val expectedLoss = loss()
+        val expected = parameters.map { vector ->
+            DoubleArray(vector.size) { i ->
+                val old = vector[i]
+                vector[i] = old + 1e-6
+                val above = loss()
+                vector[i] = old - 1e-6
+                val below = loss()
+                vector[i] = old
+                old - rate * (above - below) / 2e-6
+            }
+        }
+        TransRBatchTrainer(entities, relations, matrices, false, margin, rate).use { trainer ->
+            trainer.train(samples)
+            assertEquals(expectedLoss, trainer.loss(), 1e-9)
+            trainer.copyToHost()
+        }
+        val learned = (entities.asList() + relations.asList() + matrices.flatMap { it.asList() }).distinct()
+        for (i in learned.indices) assertArrayEquals(expected[i], learned[i], 1e-8)
+    }
+
 }

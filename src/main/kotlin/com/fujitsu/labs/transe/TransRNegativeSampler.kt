@@ -30,6 +30,7 @@ internal data class ComplExDeviceBatch(
     val relations: INDArray,
     val samples: TransRDeviceSamples,
     val negativeMask: INDArray?,
+    val negativeSamples: List<TransRDeviceSamples> = listOf(samples),
 )
 
 internal fun deviceHistogram(labels: INDArray, bins: Int): INDArray {
@@ -226,35 +227,44 @@ internal class TransRNegativeSampler(
     /** ComplEx learns every positive, including positives with no valid corruption. */
     fun forEachLabeledBatch(samples: Int, batchSize: Int, action: (ComplExDeviceBatch) -> Unit) {
         require(samples >= 0 && batchSize > 0)
-        val windowSize = maxOf(1, 8192 / batchSize) * batchSize
-        var remaining = samples
-        while (remaining > 0) {
-            val count = minOf(remaining, windowSize)
+        forEachLabeledBatchSizes((0 until samples step batchSize).map { minOf(batchSize, samples - it) }, 1, action)
+    }
+
+    fun forEachLabeledBatchSizes(batchSizes: List<Int>, negativeRatio: Int, action: (ComplExDeviceBatch) -> Unit) {
+        require(batchSizes.all { it > 0 } && negativeRatio >= 0)
+        if (batchSizes.isEmpty()) return
+        for (window in batchSizes.chunked(maxOf(1, 8192 / batchSizes.max()))) {
             workspace.notifyScopeEntered().use {
-                val selected = randomIndices(count, positiveCount)
+                val selected = randomIndices(window.sum(), positiveCount)
                 val relations = ops.gather(originalRelations, selected, 0)
                 val valid = if (eligibleCount == positiveCount) null else ops.gather(positiveRelations, selected, 0).lt(relationCount)
-                val sampled = sampleDevice(selected)
-                // Mask unavailable negatives and use in-range placeholder IDs for gathering.
-                val endpoints = if (valid == null) sampled else TransRDeviceSamples(
-                    sampled.heads, sampled.tails,
-                    ops.where(sampled.negativeHeads, sampled.heads, valid),
-                    ops.where(sampled.negativeTails, sampled.tails, valid),
-                )
-                for (start in 0 until count step batchSize) {
-                    val end = minOf(start + batchSize, count)
+                val heads = ops.gather(positiveHeads, selected, 0)
+                val tails = ops.gather(positiveTails, selected, 0)
+                val negatives = List(negativeRatio) {
+                    val sampled = sampleDevice(selected)
+                    if (valid == null) sampled else TransRDeviceSamples(heads, tails,
+                        ops.where(sampled.negativeHeads, heads, valid), ops.where(sampled.negativeTails, tails, valid))
+                }
+                val endpoints = negatives.firstOrNull() ?: TransRDeviceSamples(heads, tails, heads, tails)
+                var start = 0
+                for (size in window) {
+                    val end = start + size
                     val interval = NDArrayIndex.interval(start.toLong(), end.toLong())
-                    action(ComplExDeviceBatch(relations.get(interval), endpoints.slice(start, end), valid?.get(interval)))
+                    action(ComplExDeviceBatch(relations.get(interval), endpoints.slice(start, end),
+                        valid?.get(interval), negatives.map { it.slice(start, end) }))
+                    start = end
                 }
             }
-            remaining -= count
         }
     }
 
     /** Visit each positive once, retaining TransH's shuffled-epoch sampling. */
-    fun forEachShuffledBatch(batchSizes: List<Int>, action: (TransEDeviceBatch) -> Unit) {
+    fun forEachShuffledBatch(batchSizes: List<Int>, onEmptyBatch: () -> Unit = {}, action: (TransEDeviceBatch) -> Unit) {
         require(batchSizes.all { it > 0 } && batchSizes.sum() == positiveCount)
-        if (eligibleCount == 0) return
+        if (eligibleCount == 0) {
+            batchSizes.forEach { _ -> onEmptyBatch() }
+            return
+        }
         epochWorkspace.notifyScopeEntered().use {
             // GPU sort indices are bounded to retain exact IDs in this ND4J release.
             // For blocked positives keep the original batch denominator when filtering.
@@ -293,9 +303,9 @@ internal class TransRNegativeSampler(
                                     endpoints.slice(start, stop), window[index].toLong(),
                                 ))
                                 start = stop
-                            }
+                            } else onEmptyBatch()
                         }
-                    }
+                    } else window.forEach { _ -> onEmptyBatch() }
                     offset = end
                 }
             }
