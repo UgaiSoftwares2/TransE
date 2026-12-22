@@ -40,6 +40,25 @@ query.csvは
 
 動作環境：Windows10とLinuxで確認済み (JDK8) MacOSでも動くはず
 
+## TransU (TransR)
+
+[Embedding Method for Knowledge Graph with Densely Defined Ontology](https://arxiv.org/abs/2504.02889)
+に基づき、TransR の関係別射影行列を利用した TransU を実装しています。
+
+トリプルのスコアは、関係 $r$ の射影行列 $M_r$ を用いた
+$\lVert hM_r + r - tM_r\rVert$ です。
+同一の識別子がエンティティと述語の両方に現れる場合、同じベクトルを共有して学習します。
+負例の生成にはエンティティと述語の和集合を使用し、予測候補は入力グラフでの役割に従います。
+ベクトルと射影行列は保存・読み込みできます。
+
+```bash
+./gradlew run --args="-e TransUTransR graph.ttl query.csv"
+./gradlew run --args="-e TransUTransR -s transu.bin graph.ttl"
+./gradlew run --args="-e TransUTransR -l transu.bin graph.ttl query.csv"
+```
+
+`-p` で既存の学習パラメータファイルを指定できます。
+
 params.properties の追加パラメータ（ComplEx）
 
     complex.regWeight = 0.001
