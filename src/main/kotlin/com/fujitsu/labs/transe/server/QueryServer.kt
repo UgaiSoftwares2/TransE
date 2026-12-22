@@ -51,6 +51,7 @@ class QueryServer {
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
+    @JvmSuppressWildcards
     fun postDiseases(queryTriple: List<List<String>>): String {
         logger.info("Query CSV Loading...")
         val queryObject = LoadQuery(makeTripleList(queryTriple))
