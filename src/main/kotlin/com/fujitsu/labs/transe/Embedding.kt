@@ -79,6 +79,59 @@ abstract class Embedding {
         relationTree0 = null
     }
 
+    internal fun prepareFastGraph(
+        entities: List<String>,
+        relations: List<String>,
+        triples: List<Triple<String, String, String>>,
+    ): List<FastTransXTrainer.TrainingTriple> {
+        val entityNames = entities.distinct()
+        val relationNames = relations.distinct()
+        val entityIds = entityNames.withIndex().associate { it.value to it.index }
+        val relationIds = relationNames.withIndex().associate { it.value to it.index }
+        val indexed =
+            triples.distinct().map { (head, tail, relation) ->
+                FastTransXTrainer.TrainingTriple(
+                    requireNotNull(entityIds[head]) { "Unknown training entity: $head" },
+                    requireNotNull(relationIds[relation]) { "Unknown training relation: $relation" },
+                    requireNotNull(entityIds[tail]) { "Unknown training entity: $tail" },
+                )
+            }
+        this.entities = entityNames
+        this.relations = relationNames
+        entityNum = entityNames.size
+        relationNum = relationNames.size
+        entity2id = entityIds.toMutableMap()
+        relation2id = relationIds.toMutableMap()
+        id2entity = entityNames.withIndex().associate { it.index to it.value }.toMutableMap()
+        id2relation = relationNames.withIndex().associate { it.index to it.value }.toMutableMap()
+        entityVec = emptyArray()
+        relationVec = emptyArray()
+        clearEmbeddingTrees()
+        return indexed
+    }
+
+    protected fun rankProjectedCandidates(
+        identifiers: Map<Int, String>,
+        parallel: Boolean = false,
+        score: (Int) -> Double,
+    ): Map<String, Double> {
+        val scores = DoubleArray(identifiers.size)
+        if (parallel && identifiers.size > threads && threads > 1) {
+            val workers = minOf(threads, identifiers.size)
+            val chunk = (identifiers.size - 1) / workers + 1
+            runBlocking {
+                for (start in scores.indices step chunk) {
+                    launch(predictionDispatcher) {
+                        for (i in start until minOf(scores.size, start + chunk)) scores[i] = score(i)
+                    }
+                }
+            }
+        } else {
+            for (i in scores.indices) scores[i] = score(i)
+        }
+        return scores.indices.sortedBy { scores[it] }.associate { identifiers.getValue(it) to scores[it] }
+    }
+
     fun getEntityTree(): KDTree<String> {
         if (entityTree0 == null) {
             entityTree0 = KDTree(entityVec, entities?.toTypedArray())

@@ -115,30 +115,8 @@ class TransE : Embedding {
         relations: List<String>,
         triples: List<Triple<String, String, String>>,
     ): TransE {
-        val entityNames = entities.distinct()
-        val relationNames = relations.distinct()
-        val entityIds = entityNames.withIndex().associate { it.value to it.index }
-        val relationIds = relationNames.withIndex().associate { it.value to it.index }
-        val indexed = triples.distinct().map { (head, tail, relation) ->
-            FastTransETrainer.TrainingTriple(
-                requireNotNull(entityIds[head]) { "Unknown training entity: $head" },
-                requireNotNull(relationIds[relation]) { "Unknown training relation: $relation" },
-                requireNotNull(entityIds[tail]) { "Unknown training entity: $tail" },
-            )
-        }
-        val training = FastTransETrainer(entityNames.size, relationNames.size, indexed, n, rate, margin, method != 0)
-        this.entities = entityNames
-        this.relations = relationNames
-        entityNum = entityNames.size
-        relationNum = relationNames.size
-        entity2id = entityIds.toMutableMap()
-        relation2id = relationIds.toMutableMap()
-        id2entity = entityNames.withIndex().associate { it.index to it.value }.toMutableMap()
-        id2relation = relationNames.withIndex().associate { it.index to it.value }.toMutableMap()
-        entityVec = emptyArray()
-        relationVec = emptyArray()
-        clearEmbeddingTrees()
-        trainer = training
+        val indexed = prepareFastGraph(entities, relations, triples)
+        trainer = FastTransETrainer(entityNum, relationNum, indexed, n, rate, margin, method != 0)
         return this
     }
 

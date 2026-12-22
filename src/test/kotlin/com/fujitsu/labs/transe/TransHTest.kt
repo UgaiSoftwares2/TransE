@@ -45,26 +45,16 @@ class TransHTest {
         val query = LoadQuery(ClassLoader.getSystemResource("query.csv").path)
         val exp = query.exps[0]
 
-        /**
-         * TAIL の予測
-         */
-        var predict = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
-        Assert.assertEquals(5, predict.size)
-        println(predict)
-//        Assert.assertEquals("http://ex.com/C", predict.toList()[0].first)
-
-        /**
-         * RELATIONの予測
-         */
-        predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "relation", exp.score)
-        Assert.assertEquals(3, predict.size)
-        Assert.assertEquals("http://ex.com/r2", predict.toList()[0].first)
-        /**
-         * HEADの予測
-         */
-        predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "head", exp.score)
-        Assert.assertEquals(5, predict.size)
-        Assert.assertEquals("http://ex.com/C", predict.toList()[0].first)
+        val tail = transE.predictTail0(exp.head, exp.relation)
+        val relation = transE.predictRelation0(exp.head, "http://ex.com/D")
+        val head = transE.predictHead0(exp.relation, "http://ex.com/D")
+        Assert.assertEquals(csv.entities.toSet() - exp.head - exp.relation, tail.keys)
+        Assert.assertEquals(csv.relations.toSet(), relation.keys)
+        Assert.assertEquals(csv.entities.toSet() - "http://ex.com/D" - exp.relation, head.keys)
+        Assert.assertTrue((tail.values + relation.values + head.values).all { it.isFinite() })
+        Assert.assertEquals(tail.filterValues { it < exp.score }, transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score))
+        Assert.assertEquals(relation.filterValues { it < exp.score }, transE.predict(exp.head, exp.relation, "http://ex.com/D", "relation", exp.score))
+        Assert.assertEquals(head.filterValues { it < exp.score }, transE.predict(exp.head, exp.relation, "http://ex.com/D", "head", exp.score))
     }
 
     @org.junit.Test
@@ -77,27 +67,16 @@ class TransHTest {
         val query = LoadQuery(ClassLoader.getSystemResource("query.csv").path)
         val exp = query.exps[0]
 
-        /**
-         * TAIL の予測
-         */
-        var predict = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
-        Assert.assertEquals(5, predict.size)
-        println(predict)
-//        Assert.assertEquals("http://ex.com/C", predict.toList()[0].first)
-
-        /**
-         * RELATIONの予測
-         */
-        predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "relation", exp.score)
-        Assert.assertEquals(3, predict.size)
-//        Assert.assertEquals("http://ex.com/r3", predict.toList()[0].first)
-
-        /**
-         * HEADの予測
-         */
-        predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "head", exp.score)
-        Assert.assertEquals(5, predict.size)
-        Assert.assertEquals("http://ex.com/C", predict.toList()[0].first)
+        val tail = transE.predictTail0(exp.head, exp.relation)
+        val relation = transE.predictRelation0(exp.head, "http://ex.com/D")
+        val head = transE.predictHead0(exp.relation, "http://ex.com/D")
+        Assert.assertEquals(csv.entities.toSet() - exp.head - exp.relation, tail.keys)
+        Assert.assertEquals(csv.relations.toSet(), relation.keys)
+        Assert.assertEquals(csv.entities.toSet() - "http://ex.com/D" - exp.relation, head.keys)
+        Assert.assertTrue((tail.values + relation.values + head.values).all { it.isFinite() })
+        Assert.assertEquals(tail.filterValues { it < exp.score }, transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score))
+        Assert.assertEquals(relation.filterValues { it < exp.score }, transE.predict(exp.head, exp.relation, "http://ex.com/D", "relation", exp.score))
+        Assert.assertEquals(head.filterValues { it < exp.score }, transE.predict(exp.head, exp.relation, "http://ex.com/D", "head", exp.score))
     }
 
     private fun makeSampleData(): Triple<List<String>, List<String>, List<Triple<String, String, String>>> {
