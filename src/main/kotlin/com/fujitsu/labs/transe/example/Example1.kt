@@ -9,6 +9,7 @@ import com.fujitsu.labs.transe.TransE
 import com.fujitsu.labs.transe.TransH
 import com.fujitsu.labs.transe.TransR
 import com.fujitsu.labs.transe.TransU
+import com.fujitsu.labs.transe.TransUTransR
 import com.fujitsu.labs.transe.validateCsvModel
 import com.fujitsu.labs.transe.validateRdfModel
 import mu.KotlinLogging
@@ -29,7 +30,7 @@ fun main(args: Array<String>) {
             addOption("h", false, "display this help")
             addOption("s", true, "save vectors to file")
             addOption("l", true, "load vectors from file")
-            addOption("e", true, "embedding algorithm (default:TransE) TransE, TransH, TransR, TransU")
+            addOption("e", true, "embedding algorithm (default:TransE) TransE, TransH, TransR, TransU, TransUTransR")
             addOption("r", true, "format of RDF (default: TURTLE) TURTLE, N-TRIPLES, N3, RDF/XML, CSV or TSV")
             addOption("p", true, "property file")
         }
@@ -54,22 +55,12 @@ fun main(args: Array<String>) {
         }
     logger.info("End RDF Graph Loading...")
     val transE: Embedding =
-        if (cmd.getOptionValue("e") == "TransH") {
-            if (cmd.hasOption("p")) TransH(cmd.getOptionValue("p")) else TransH()
-        } else if (cmd.getOptionValue("e") == "TransU") {
-            if (cmd.hasOption("p")) TransU(cmd.getOptionValue("p")) else TransU()
-        } else if (cmd.hasOption("e") && cmd.getOptionValue("e").equals("TransR")) {
-            if (cmd.hasOption("p")) {
-                TransR(cmd.getOptionValue("p"))
-            } else {
-                TransR()
-            }
-        } else {
-            if (cmd.hasOption("p")) {
-                TransE(cmd.getOptionValue("p"))
-            } else {
-                TransE()
-            }
+        when (cmd.getOptionValue("e")) {
+            "TransH" -> if (cmd.hasOption("p")) TransH(cmd.getOptionValue("p")) else TransH()
+            "TransR" -> if (cmd.hasOption("p")) TransR(cmd.getOptionValue("p")) else TransR()
+            "TransUTransR" -> if (cmd.hasOption("p")) TransUTransR(cmd.getOptionValue("p")) else TransUTransR()
+            "TransU" -> if (cmd.hasOption("p")) TransU(cmd.getOptionValue("p")) else TransU()
+            else -> if (cmd.hasOption("p")) TransE(cmd.getOptionValue("p")) else TransE()
         }
     if (cmd.hasOption("s")) {
         val entities = csv.entities
