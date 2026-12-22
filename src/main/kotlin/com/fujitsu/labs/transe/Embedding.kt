@@ -262,7 +262,41 @@ abstract class Embedding {
         }
     }
 
+    internal fun samplesInBatch(batch: Int): Int = fbH.size / nbatches + if (batch < fbH.size % nbatches) 1 else 0
+
     protected fun randMax(x: Int): Int = (srandom.nextDouble() * x).toInt()
+
+    protected fun negativeEntity(
+        head: Int,
+        tail: Int,
+        relation: Int,
+        corruptTail: Boolean,
+    ): Int? {
+        if (entityNum == 0) return null
+        repeat(minOf(entityNum, 32)) {
+            val candidate = randMax(entityNum)
+            val triple = if (corruptTail) Triple(head, relation, candidate) else Triple(candidate, relation, tail)
+            if (triple !in ok) return candidate
+        }
+        val start = randMax(entityNum)
+        var candidate = start
+        do {
+            val triple = if (corruptTail) Triple(head, relation, candidate) else Triple(candidate, relation, tail)
+            if (triple !in ok) return candidate
+            candidate = (candidate + 1) % entityNum
+        } while (candidate != start)
+        return null
+    }
+
+    internal fun sampleNegative(
+        head: Int,
+        tail: Int,
+        relation: Int,
+        corruptTail: Boolean,
+    ): Pair<Int, Boolean>? {
+        negativeEntity(head, tail, relation, corruptTail)?.let { return it to corruptTail }
+        return negativeEntity(head, tail, relation, !corruptTail)?.let { it to !corruptTail }
+    }
 
     protected fun add(
         e1: Int,

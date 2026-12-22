@@ -145,9 +145,9 @@ class TransH : Embedding {
             val tail = fbL[index]
             val relation = fbR[index]
             val corruptHead = rand(0.0, 1.0) < headCorruptionProbability[relation]
-            val candidate = negativeEntity(head, tail, relation, corruptHead)
+            val candidate = sampleTrainingNegativeEntity(head, tail, relation, corruptHead)
             val replaceHead = if (candidate == null) !corruptHead else corruptHead
-            val replacement = candidate ?: negativeEntity(head, tail, relation, replaceHead) ?: continue
+            val replacement = candidate ?: sampleTrainingNegativeEntity(head, tail, relation, replaceHead) ?: continue
             val negativeHead = if (replaceHead) replacement else head
             val negativeTail = if (replaceHead) tail else replacement
             val translation = relationVec[relation]
@@ -235,7 +235,7 @@ class TransH : Embedding {
         }
     }
 
-    private fun negativeEntity(
+    private fun sampleTrainingNegativeEntity(
         head: Int,
         tail: Int,
         relation: Int,
