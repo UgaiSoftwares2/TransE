@@ -271,7 +271,7 @@ abstract class Embedding {
         corruptTail: Boolean,
     ): Int? {
         if (entityNum == 0) return null
-        repeat(entityNum) {
+        repeat(minOf(entityNum, 32)) {
             val candidate = randMax(entityNum)
             val triple = if (corruptTail) Triple(head, relation, candidate) else Triple(candidate, relation, tail)
             if (triple !in ok) return candidate
@@ -284,6 +284,16 @@ abstract class Embedding {
             candidate = (candidate + 1) % entityNum
         } while (candidate != start)
         return null
+    }
+
+    internal fun sampleNegative(
+        head: Int,
+        tail: Int,
+        relation: Int,
+        corruptTail: Boolean,
+    ): Pair<Int, Boolean>? {
+        negativeEntity(head, tail, relation, corruptTail)?.let { return it to corruptTail }
+        return negativeEntity(head, tail, relation, !corruptTail)?.let { it to !corruptTail }
     }
 
     protected fun add(

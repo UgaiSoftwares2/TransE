@@ -352,13 +352,7 @@ class TransR : Embedding {
                     if (method == 0) {
                         pr = 500.0
                     }
-                    var corruptTail = randMax(1000) < pr
-                    var replacement = negativeEntity(fbH[i], fbL[i], fbR[i], corruptTail)
-                    if (replacement == null) {
-                        corruptTail = !corruptTail
-                        replacement = negativeEntity(fbH[i], fbL[i], fbR[i], corruptTail)
-                    }
-                    val j = replacement ?: continue
+                    val (j, corruptTail) = sampleNegative(fbH[i], fbL[i], fbR[i], randMax(1000) < pr) ?: continue
                     if (corruptTail) {
                         trainKb(fbH[i], fbL[i], fbR[i], fbH[i], j, fbR[i])
                     } else {
