@@ -8,6 +8,7 @@ import com.fujitsu.labs.transe.LoadRDF
 import com.fujitsu.labs.transe.TransE
 import com.fujitsu.labs.transe.TransR
 import com.fujitsu.labs.transe.validateCsvModel
+import com.fujitsu.labs.transe.validateRdfModel
 import mu.KotlinLogging
 import org.apache.commons.cli.DefaultParser
 import org.apache.commons.cli.Options
@@ -84,6 +85,7 @@ fun main(args: Array<String>) {
         if (cmd.hasOption("l")) {
             logger.info("Vector Loading...")
             transE.loadVectors(cmd.getOptionValue("l"))
+            if (csv is LoadRDF) validateRdfModel(transE, csv)
             if (csv is LoadCSV) validateCsvModel(transE, csv)
         } else {
             val entities = csv.entities

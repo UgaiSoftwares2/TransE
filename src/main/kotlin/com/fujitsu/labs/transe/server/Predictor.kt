@@ -3,6 +3,7 @@ package com.fujitsu.labs.transe.server
 import com.fujitsu.labs.transe.Embedding
 import com.fujitsu.labs.transe.LoadRDF
 import com.fujitsu.labs.transe.TransE
+import com.fujitsu.labs.transe.validateRdfModel
 import mu.KotlinLogging
 import java.io.File
 import java.util.Properties
@@ -46,6 +47,7 @@ object Predictor {
         val vFile = File(vectorFile)
         if (vFile.exists()) {
             transE.loadVectors(vectorFile)
+            validateRdfModel(transE, rdf)
         } else {
             transE.prepare(rdf.entities, rdf.relations, rdf.triples).run()
         }
