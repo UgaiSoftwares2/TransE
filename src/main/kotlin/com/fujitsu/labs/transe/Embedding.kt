@@ -1,8 +1,5 @@
 package com.fujitsu.labs.transe
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
 import smile.clustering.CentroidClustering
 import smile.clustering.KMeans
@@ -12,7 +9,6 @@ import smile.neighbor.Neighbor
 import java.io.FileInputStream
 import java.io.InputStream
 import java.util.Properties
-import java.util.SplittableRandom
 import java.util.concurrent.ThreadLocalRandom
 
 abstract class Embedding {
@@ -33,6 +29,7 @@ abstract class Embedding {
      */
     protected val nbatches: Int
     protected val nepoch: Int
+    protected val threads: Int
     var id2entity: MutableMap<Int, String> = mutableMapOf()
     var id2relation: MutableMap<Int, String> = mutableMapOf()
     var relationVec: Array<DoubleArray> = arrayOf()
@@ -41,9 +38,7 @@ abstract class Embedding {
     protected var entityNum: Int = 0
     var relation2id: MutableMap<String, Int> = mutableMapOf()
     var entity2id: MutableMap<String, Int> = mutableMapOf()
-    protected val entity2num: MutableMap<Int, Int> = mutableMapOf()
 
-    protected val ok: MutableSet<Triple<Int, Int, Int>> = mutableSetOf()
     protected var res: Double = 0.0
     protected val fbH: MutableList<Int> = mutableListOf()
     protected val fbL: MutableList<Int> = mutableListOf()
@@ -52,7 +47,6 @@ abstract class Embedding {
     protected val sixInvertNSqrt: Double
     protected val nInvert: Double
 
-    private val srandom = SplittableRandom(System.currentTimeMillis())
     var entities: List<String>? = null
     var relations: List<String>? = null
 
@@ -124,6 +118,8 @@ abstract class Embedding {
         l1Flag = property.getProperty("l1Flag").toBoolean()
         nbatches = property.getProperty("nbatches").toInt()
         nepoch = property.getProperty("nepoch").toInt()
+        threads = property.getProperty("threads")?.toInt() ?: Runtime.getRuntime().availableProcessors()
+        require(threads > 0 && n > 0 && nbatches > 0 && nepoch >= 0)
     }
 
     abstract fun run()
@@ -149,23 +145,26 @@ abstract class Embedding {
      */
     abstract fun classify(head: String, relation: String, tail: String, score: Double): Boolean
 
-    fun predictTail00(head: String, relation: String, entities: Set<String>): Map<String, Double> {
-        val vecA = entityVec[entity2id[head]!!]
-        val vecR1 = relationVec[relation2id[relation]!!]
-        //    val r = vecA + vecR1
-        val vecC = arrayAdd(vecA, vecR1)
-        val map: MutableMap<String, Double> = mutableMapOf()
-        runBlocking {
-            entities.forEach {
-                launch(Dispatchers.Default) {
-                    val predict = euc.d(vecC, entityVec[entity2id[it]!!])
-                    synchronized(map) {
-                        map[it] = predict
-                    }
-                }
-            }
-        }
-        return map.toList().sortedBy { it.second }.associate { it.first to it.second }.toMap()
+    fun predictTail00(head: String, relation: String, entities: Set<String>): Map<String, Double> =
+        restrictedTailScores(head, relation, entities).ranked()
+
+    internal fun restrictedTailScores(head: String, relation: String, candidates: Set<String>): CandidateScores {
+        val query = arrayAdd(entityVec[entity2id.getValue(head)], relationVec[relation2id.getValue(relation)])
+        val names = candidates.toList()
+        val ids = IntArray(names.size) { entity2id.getValue(names[it]) }
+        return scoreCandidates(ids, names, threads, query.size) { euc.d(query, entityVec[it]) }
+    }
+
+    internal open fun tailScores(head: String, relation: String) = CandidateScores.fromMap(predictTail0(head, relation))
+    internal open fun headScores(relation: String, tail: String) = CandidateScores.fromMap(predictHead0(relation, tail))
+    internal open fun relationScores(head: String, tail: String) = CandidateScores.fromMap(predictRelation0(head, tail))
+
+    internal fun candidateScores(entityCandidates: Boolean, work: Int, excluded: Set<String> = emptySet(), score: (Int) -> Double): CandidateScores {
+        val namesById = if (entityCandidates) id2entity else id2relation
+        val count = if (entityCandidates) entityVec.size else relationVec.size
+        val ids = (0 until count).filter { namesById.getValue(it) !in excluded }.toIntArray()
+        val names = ids.map { namesById.getValue(it) }
+        return scoreCandidates(ids, names, threads, work, score)
     }
 
     fun predict(head: String, relation: String, tail: String, location: String, score: Double): Map<String, Double> {
@@ -184,21 +183,8 @@ abstract class Embedding {
      * 類似エンティティの検索
      */
     fun getNeighbours(node: String, score: Double): Map<String, Double> {
-        val map: MutableMap<String, Double> = mutableMapOf()
-        val vecC = entityVec[entity2id[node]!!]
-        runBlocking {
-            entityVec.forEachIndexed { index, value ->
-                launch(Dispatchers.Default) {
-                    val predict = euc.d(vecC, value)
-                    if (predict > score) {
-                        synchronized(map) {
-                            map[id2entity[index]!!] = predict
-                        }
-                    }
-                }
-            }
-        }
-        return map.toList().sortedBy { it.second }.associate { it.first to it.second }.toMap()
+        val query = entityVec[entity2id.getValue(node)]
+        return candidateScores(true, query.size) { euc.d(query, entityVec[it]) }.ranked { it > score }
     }
 
     /**
@@ -206,44 +192,29 @@ abstract class Embedding {
      * @param score コサイン類似度がminScoreより大きい場合に出力
      */
     open fun predictTail(head: String, relation: String, score: Double): Map<String, Double> =
-        predictTail0(head, relation).filter {
-            it.value < score
-        }
+        tailScores(head, relation).ranked { it < score }
 
     /**
      * ヘッドとテールからリレーションを予測するメソッド.
      * @param score コサイン類似度がminScoreより大きい場合に出力
      */
     open fun predictRelation(head: String, tail: String, score: Double): Map<String, Double> =
-        predictRelation0(head, tail).filter {
-            it.value < score
-        }
+        relationScores(head, tail).ranked { it < score }
 
     /**
      * ヘッドとリレーションからテールを予測するメソッド.
      * @param score コサイン類似度がminScoreより大きい場合に出力
      */
     open fun predictHead(relation: String, tail: String, score: Double): Map<String, Double> =
-        predictHead0(relation, tail).filter {
-            it.value < score
-        }
-
-    protected fun rand(min: Double, max: Double): Double = min + (max - min) * ThreadLocalRandom.current().nextDouble()
-
-    protected fun normal(x: Double, miu: Double, sigma: Double): Double {
-        return 1.0 / Math.sqrt(2.0 * Math.PI) / sigma * Math.exp(-1.0 * (x - miu) * (x - miu) / (2.0 * sigma * sigma))
-    }
+        headScores(relation, tail).ranked { it < score }
 
     protected fun randn(miu: Double, sigma: Double, min: Double, max: Double): Double {
-        var x: Double
-        var y: Double
-        var dScope: Double
+        val random = ThreadLocalRandom.current()
+        var value: Double
         do {
-            x = rand(min, max)
-            y = normal(x, miu, sigma)
-            dScope = rand(0.0, normal(miu, miu, sigma))
-        } while (dScope > y)
-        return x
+            value = miu + sigma * random.nextGaussian()
+        } while (value < min || value > max)
+        return value
     }
 
     protected fun vecLen(a: DoubleArray): Double {
@@ -261,13 +232,57 @@ abstract class Embedding {
                 a[ii] /= x
     }
 
-    protected fun randMax(x: Int): Int = srandom.nextInt(x)
+    protected fun prepareGraph(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>) {
+        this.entities = entities.toList()
+        this.relations = relations.toList()
+        entity2id.clear()
+        id2entity.clear()
+        relation2id.clear()
+        id2relation.clear()
+        entities.forEachIndexed { index, name ->
+            entity2id[name] = index
+            id2entity[index] = name
+        }
+        relations.forEachIndexed { index, name ->
+            relation2id[name] = index
+            id2relation[index] = name
+        }
+        fbH.clear()
+        fbL.clear()
+        fbR.clear()
+        for ((head, tail, relation) in triples) {
+            fbH.add(entity2id.getValue(head))
+            fbL.add(entity2id.getValue(tail))
+            fbR.add(relation2id.getValue(relation))
+        }
+        entityNum = entities.size
+        relationNum = relations.size
+        clearPredictionCaches()
+    }
 
-    protected fun add(e1: Int, e2: Int, r: Int) {
-        fbH.add(e1)
-        fbR.add(r)
-        fbL.add(e2)
-        ok.add(Triple(e1, r, e2))
+    private fun clearPredictionCaches() {
+        entityTree0 = null
+        relationTree0 = null
+    }
+
+    protected fun restoreGraphMetadata() {
+        entityNum = entityVec.size
+        relationNum = relationVec.size
+        entities = List(entityNum) { id2entity.getValue(it) }
+        relations = List(relationNum) { id2relation.getValue(it) }
+        fbH.clear()
+        fbL.clear()
+        fbR.clear()
+        clearPredictionCaches()
+    }
+
+    protected fun trainInParallel(scratchWidth: Int, update: (Int, Int, Int, Int, Boolean, Array<DoubleArray>) -> Double) {
+        clearPredictionCaches()
+        CoroutineTraining(fbH.toIntArray(), fbR.toIntArray(), fbL.toIntArray(), entityNum, relationNum, method != 0)
+            .run(nepoch, nbatches, threads, scratchWidth, update) { epoch, loss ->
+                res = loss
+                logger.info { "epoch:$epoch $loss" }
+            }
     }
 
     /**

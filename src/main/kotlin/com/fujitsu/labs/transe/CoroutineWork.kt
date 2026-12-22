@@ -1,0 +1,180 @@
+package com.fujitsu.labs.transe
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import java.util.SplittableRandom
+
+/** Scores are written to disjoint array slots; ties use candidate order. */
+internal class CandidateScores(private val names: List<String>, private val scores: DoubleArray) {
+    fun ranked(include: (Double) -> Boolean = { true }): Map<String, Double> {
+        val order = scores.indices.filter { include(scores[it]) }.sortedBy { scores[it] }
+        return order.associateTo(LinkedHashMap(order.size)) { names[it] to scores[it] }
+    }
+
+    fun rank(target: String): Int? {
+        val index = names.indexOf(target)
+        if (index < 0) return null
+        val value = scores[index]
+        var rank = 1
+        for (i in scores.indices) {
+            val comparison = scores[i].compareTo(value)
+            if (comparison < 0 || (comparison == 0 && i < index)) rank++
+        }
+        return rank
+    }
+
+    companion object {
+        fun fromMap(map: Map<String, Double>) = CandidateScores(map.keys.toList(), map.values.toDoubleArray())
+    }
+}
+
+internal fun scoreCandidates(ids: IntArray, names: List<String>, threads: Int, workPerCandidate: Int, score: (Int) -> Double): CandidateScores {
+    val scores = DoubleArray(ids.size)
+    // Small vectors and short candidate lists are faster in a tight sequential loop.
+    val workers = minOf(threads, ids.size, (ids.size.toLong() * workPerCandidate / 100_000).coerceIn(1, threads.toLong()).toInt())
+    if (workers <= 1) {
+        for (i in ids.indices) scores[i] = score(ids[i])
+    } else {
+        runBlocking {
+            repeat(workers) { worker ->
+                launch(Dispatchers.Default) {
+                    val start = (worker.toLong() * ids.size / workers).toInt()
+                    val end = ((worker + 1L) * ids.size / workers).toInt()
+                    for (i in start until end) scores[i] = score(ids[i])
+                }
+            }
+        }
+    }
+    return CandidateScores(names, scores)
+}
+
+/** An immutable index maps a uniformly sampled rank to an entity not in the positive triples. */
+internal class CoroutineTraining(
+    private val heads: IntArray,
+    private val relations: IntArray,
+    private val tails: IntArray,
+    private val entityCount: Int,
+    relationCount: Int,
+    bernoulli: Boolean,
+) {
+    private class NegativeIndex(fixed: IntArray, relations: IntArray, replaced: IntArray, relationCount: Int) {
+        private val blocked = IntArray(fixed.size)
+        private val starts = IntArray(fixed.size)
+        private val ends = IntArray(fixed.size)
+        val groups = IntArray(relationCount)
+
+        init {
+            val order = fixed.indices.sortedWith(compareBy<Int> { fixed[it] }.thenBy { relations[it] }.thenBy { replaced[it] })
+            var start = 0
+            while (start < order.size) {
+                val first = order[start]
+                var end = start
+                var uniqueEnd = start
+                var previous = -1
+                while (end < order.size) {
+                    val sample = order[end]
+                    if (fixed[sample] != fixed[first] || relations[sample] != relations[first]) break
+                    val excluded = replaced[sample]
+                    if (excluded != previous) {
+                        blocked[uniqueEnd++] = excluded
+                        previous = excluded
+                    }
+                    end++
+                }
+                for (position in start until end) {
+                    starts[order[position]] = start
+                    ends[order[position]] = uniqueEnd
+                }
+                groups[relations[first]]++
+                start = end
+            }
+        }
+
+        fun available(sample: Int, entityCount: Int) = entityCount - (ends[sample] - starts[sample])
+
+        fun entityAt(sample: Int, rank: Int): Int {
+            val start = starts[sample]
+            var low = start
+            var high = ends[sample]
+            while (low < high) {
+                val middle = (low + high) ushr 1
+                if (blocked[middle] - (middle - start) <= rank) low = middle + 1 else high = middle
+            }
+            return rank + low - start
+        }
+    }
+
+    private val blockedTails = NegativeIndex(heads, relations, tails, relationCount)
+    private val blockedHeads = NegativeIndex(tails, relations, heads, relationCount)
+    private val tailProbability = DoubleArray(relationCount) { r ->
+        val h = blockedTails.groups[r]
+        val t = blockedHeads.groups[r]
+        if (!bernoulli || h + t == 0) 0.5 else h.toDouble() / (h + t)
+    }
+    private val entityLocks = Array(entityCount) { Any() }
+    private val relationLocks = Array(relationCount) { Any() }
+
+    fun run(epochs: Int, batches: Int, threads: Int, scratchWidth: Int, update: (Int, Int, Int, Int, Boolean, Array<DoubleArray>) -> Double, onEpoch: (Int, Double) -> Unit) {
+        require(epochs >= 0 && batches > 0 && threads > 0)
+        if (heads.isEmpty()) return
+        val batchCount = minOf(batches, heads.size)
+        val batchSize = heads.size / batchCount
+        val remainder = heads.size % batchCount
+        val workers = minOf(threads, (batchSize + if (remainder > 0) 1 else 0).coerceAtLeast(1))
+        val seed = SplittableRandom()
+        val randoms = Array(workers) { seed.split() }
+        val scratch = Array(workers) { Array(4) { DoubleArray(scratchWidth) } }
+        fun train(worker: Int, count: Int): Double {
+            val random = randoms[worker]
+            var loss = 0.0
+            repeat(count) {
+                val sample = random.nextInt(heads.size)
+                val r = relations[sample]
+                var replaceTail = random.nextDouble() < tailProbability[r]
+                var index = if (replaceTail) blockedTails else blockedHeads
+                var available = index.available(sample, entityCount)
+                if (available == 0) {
+                    replaceTail = !replaceTail
+                    index = if (replaceTail) blockedTails else blockedHeads
+                    available = index.available(sample, entityCount)
+                    if (available == 0) return@repeat
+                }
+                val replacement = index.entityAt(sample, random.nextInt(available))
+                val h = heads[sample]
+                val t = tails[sample]
+                val first = minOf(h, t, replacement)
+                val last = maxOf(h, t, replacement)
+                val middle = (h.toLong() + t + replacement - first - last).toInt()
+                // Every transaction takes the relation lock and then entity locks in ID order.
+                // This protects all vector and projection updates, including normalization.
+                loss += synchronized(relationLocks[r]) {
+                    synchronized(entityLocks[first]) {
+                        synchronized(entityLocks[middle]) {
+                            synchronized(entityLocks[last]) {
+                                update(h, r, t, replacement, replaceTail, scratch[worker])
+                            }
+                        }
+                    }
+                }
+            }
+            return loss
+        }
+        runBlocking {
+            repeat(epochs) { epoch ->
+                var loss = 0.0
+                repeat(batchCount) { batch ->
+                    val samples = batchSize + if (batch < remainder) 1 else 0
+                    val active = minOf(workers, samples)
+                    if (active == 1) loss += train(0, samples)
+                    else loss += List(active) { worker ->
+                        async(Dispatchers.Default) { train(worker, samples / active + if (worker < samples % active) 1 else 0) }
+                    }.awaitAll().sum()
+                }
+                onEpoch(epoch, loss)
+            }
+        }
+    }
+}
