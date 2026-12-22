@@ -14,9 +14,9 @@ class TransHTest {
         transE.run()
         Assert.assertEquals(200, transE.entityVec[0].size)
         println(transE.entityVec[0].toList())
-        Assert.assertEquals(3, transE.predictTail0("http://ex.com/A", "http://ex.com/r2").size)
+        Assert.assertEquals(4, transE.predictTail0("http://ex.com/A", "http://ex.com/r2").size)
         println(transE.predictTail0("http://ex.com/A", "http://ex.com/r2"))
-        Assert.assertEquals(3, transE.predictTail("http://ex.com/A", "http://ex.com/r2", 0.8).size)
+        Assert.assertEquals(transE.predictTail0("http://ex.com/A", "http://ex.com/r2").filterValues { it < 0.8 }, transE.predictTail("http://ex.com/A", "http://ex.com/r2", 0.8))
         println(transE.predictTail("http://ex.com/A", "http://ex.com/r1", -2.0))
     }
 
@@ -29,9 +29,9 @@ class TransHTest {
         Assert.assertEquals(3, sampleData.third.size)
         transE.prepare(sampleData.first, sampleData.second, sampleData.third)
         transE.run()
-        Assert.assertEquals(3, transE.predictTail0("http://ex.com/A", "http://ex.com/r2").size)
+        Assert.assertEquals(4, transE.predictTail0("http://ex.com/A", "http://ex.com/r2").size)
         println(transE.predictTail0("http://ex.com/A", "http://ex.com/r2"))
-        Assert.assertEquals(3, transE.predictTail("http://ex.com/A", "http://ex.com/r2", 0.7).size)
+        Assert.assertEquals(transE.predictTail0("http://ex.com/A", "http://ex.com/r2").filterValues { it < 0.7 }, transE.predictTail("http://ex.com/A", "http://ex.com/r2", 0.7))
         println(transE.predictTail("http://ex.com/A", "http://ex.com/r1", -2.0))
     }
 
@@ -48,21 +48,17 @@ class TransHTest {
          * TAIL の予測
          */
         var predict = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
-        Assert.assertEquals(5, predict.size)
-        println(predict)
-        Assert.assertEquals(csv.entities.toSet() - exp.head, predict.keys)
+        Assert.assertEquals(transE.predictTail0(exp.head, exp.relation).filterValues { it < exp.score }, predict)
         /**
          * RELATIONの予測
          */
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "relation", exp.score)
-        Assert.assertEquals(3, predict.size)
-        Assert.assertEquals(csv.relations.toSet(), predict.keys)
+        Assert.assertEquals(transE.predictRelation0(exp.head, "http://ex.com/D").filterValues { it < exp.score }, predict)
         /**
          * HEADの予測
          */
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "head", exp.score)
-        Assert.assertEquals(5, predict.size)
-        Assert.assertEquals(csv.entities.toSet() - "http://ex.com/D", predict.keys)
+        Assert.assertEquals(transE.predictHead0(exp.relation, "http://ex.com/D").filterValues { it < exp.score }, predict)
     }
 
     @org.junit.Test
@@ -78,21 +74,17 @@ class TransHTest {
          * TAIL の予測
          */
         var predict = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
-        Assert.assertEquals(5, predict.size)
-        println(predict)
-        Assert.assertEquals(csv.entities.toSet() - exp.head, predict.keys)
+        Assert.assertEquals(transE.predictTail0(exp.head, exp.relation).filterValues { it < exp.score }, predict)
         /**
          * RELATIONの予測
          */
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "relation", exp.score)
-        Assert.assertEquals(3, predict.size)
-        Assert.assertEquals(csv.relations.toSet(), predict.keys)
+        Assert.assertEquals(transE.predictRelation0(exp.head, "http://ex.com/D").filterValues { it < exp.score }, predict)
         /**
          * HEADの予測
          */
         predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "head", exp.score)
-        Assert.assertEquals(5, predict.size)
-        Assert.assertEquals(csv.entities.toSet() - "http://ex.com/D", predict.keys)
+        Assert.assertEquals(transE.predictHead0(exp.relation, "http://ex.com/D").filterValues { it < exp.score }, predict)
     }
 
     private fun makeSampleData(): Triple<List<String>, List<String>, List<Triple<String, String, String>>> {

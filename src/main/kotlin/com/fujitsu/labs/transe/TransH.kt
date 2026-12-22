@@ -1,304 +1,330 @@
 package com.fujitsu.labs.transe
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import java.io.FileInputStream
-import java.io.FileOutputStream
-import java.io.ObjectInputStream
-import java.io.ObjectOutputStream
+import mu.KotlinLogging
+import java.io.IOException
+import java.util.Properties
+import kotlin.math.abs
+import kotlin.math.sqrt
 
 /**
- * TransRを用いた学習、予測を行うクラス.
- * @author ugai@fujitsu.com
+ * TransH: Knowledge Graph Embedding by Translating on Hyperplanes (Wang et al., AAAI 2014).
+ * https://doi.org/10.1609/aaai.v28i1.8870
  */
-class TransH : Embedding {
+open class TransH : Embedding {
+    private val logger = KotlinLogging.logger {}
+    protected open val vectorFormat = "TransH:1"
+    protected var useL1Distance = false
+        private set
+    private var trainingEntities: Array<DoubleArray> = emptyArray()
+    private var explicitBatchSize: Int? = null
+    private var normals: Array<DoubleArray> = emptyArray()
+    private var constraintWeight = 0.25
+    private var orthogonalityTolerance = 0.01
 
-    private var a: Array<DoubleArray> = arrayOf()
-
-    constructor(fileName: String) : super(fileName)
-
-    constructor() : super()
-
-    /**
-     * ヘッドとリレーションからテールを予測するメソッド.
-     */
-    override fun predictTail0(head: String, relation: String): Map<String, Double> = tailScores(head, relation).ranked()
-
-    internal override fun tailScores(head: String, relation: String): CandidateScores {
-        val r = relation2id.getValue(relation)
-        val query = arrayAdd(project(entity2id.getValue(head), r), relationVec[r])
-        return candidateScores(true, n, setOf(head, relation)) { projectedDistance(query, it, r) }
+    constructor(fileName: String) : super(fileName) {
+        val properties = Properties()
+        java.io.File(fileName).inputStream().use { properties.load(it) }
+        loadParameters(properties)
     }
 
-    /**
-     * ヘッドとテールからリレーションを予測するメソッド.
-     */
-    override fun predictRelation0(head: String, tail: String): Map<String, Double> = relationScores(head, tail).ranked()
-
-    internal override fun relationScores(head: String, tail: String): CandidateScores {
-        val h = entity2id.getValue(head)
-        val t = entity2id.getValue(tail)
-        return candidateScores(false, n) { r -> euc.d(arraySub(project(t, r), project(h, r)), relationVec[r]) }
+    constructor() : super() {
+        val properties = Properties()
+        ClassLoader.getSystemResourceAsStream("params.properties").use { properties.load(it) }
+        loadParameters(properties)
     }
 
-    /**
-     * リレーションとテールからヘッドを予測するメソッド.
-     */
-    override fun predictHead0(relation: String, tail: String): Map<String, Double> = headScores(relation, tail).ranked()
-
-    internal override fun headScores(relation: String, tail: String): CandidateScores {
-        val r = relation2id.getValue(relation)
-        val query = arraySub(project(entity2id.getValue(tail), r), relationVec[r])
-        return candidateScores(true, n, setOf(tail, relation)) { projectedDistance(query, it, r) }
-    }
-
-    /**
-     * 3つ組がナレッジグラフに含まれていそうかどうか予測する
-     */
-    override fun classify(head: String, relation: String, tail: String, score: Double): Boolean {
-        val e1Vec = DoubleArray(n)
-        val e2Vec = DoubleArray(n)
-        val relationId = relation2id[relation]!!
-        val aRelationId = a[relationId]
-        val headVec = entityVec[entity2id[head]!!]
-        val tailVec = entityVec[entity2id[tail]!!]
-        var tmp1 = 0.0
-        var tmp2 = 0.0
-        for (jj in 0 until n) {
-            tmp1 += aRelationId[jj] * headVec[jj]
-            tmp2 += aRelationId[jj] * tailVec[jj]
-        }
-        for (ii in 0 until n) {
-            e1Vec[ii] += headVec[ii] - tmp1 * aRelationId[ii]
-            e2Vec[ii] += tailVec[ii] - tmp2 * aRelationId[ii]
-        }
-        return (euc.d(e2Vec, arrayAdd(e1Vec, relationVec[relation2id[relation]!!])) < score)
-    }
-
-    private fun projectionDot(entity: Int, relation: Int): Double {
-        val vector = entityVec[entity]
-        val direction = a[relation]
-        var sum = 0.0
-        for (i in vector.indices) sum += vector[i] * direction[i]
-        return sum
-    }
-
-    private fun project(entity: Int, relation: Int): DoubleArray {
-        val vector = entityVec[entity]
-        val projection = a[relation]
-        val dot = projectionDot(entity, relation)
-        return DoubleArray(n) { i -> vector[i] - dot * projection[i] }
-    }
-
-    private fun projectedDistance(query: DoubleArray, entity: Int, relation: Int): Double {
-        val vector = entityVec[entity]
-        val projection = a[relation]
-        val dot = projectionDot(entity, relation)
-        var squared = 0.0
-        for (i in query.indices) {
-            val delta = query[i] - (vector[i] - dot * projection[i])
-            squared += delta * delta
-        }
-        return kotlin.math.sqrt(squared)
+    private fun loadParameters(properties: Properties) {
+        constraintWeight = properties.getProperty("transh.constraintWeight", "0.25").toDouble()
+        orthogonalityTolerance = properties.getProperty("transh.epsilon", "0.01").toDouble()
+        explicitBatchSize = properties.getProperty("transh.batchSize")?.toInt()
+        require(explicitBatchSize?.let { it > 0 } ?: true)
+        require(n >= 2 && nbatches > 0 && nepoch >= 0)
+        require(rate.isFinite() && rate > 0 && margin.isFinite() && margin >= 0)
+        require(constraintWeight.isFinite() && constraintWeight >= 0)
+        require(orthogonalityTolerance in 0.0..1.0)
     }
 
     override fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransH {
-        prepareGraph(entities, relations, triples)
+        prepareGraph(entities.distinct(), relations.distinct(), triples.distinct())
+        entityVec = emptyArray()
+        relationVec = emptyArray()
+        normals = emptyArray()
+        trainingEntities = emptyArray()
         return this
     }
 
-    private fun calcSum(e1: Int, e2: Int, rel: Int): Double {
-        var tmp1 = 0.0
-        var tmp2 = 0.0
-        for (jj in 0 until n) {
-            tmp1 += a[rel][jj] * entityVec[e1][jj]
-            tmp2 += a[rel][jj] * entityVec[e2][jj]
-        }
-        var sum = 0.0
-        for (ii in 0 until n) sum += Math.abs(entityVec[e2][ii] - tmp2 * a[rel][ii] - (entityVec[e1][ii] - tmp1 * a[rel][ii]) - relationVec[rel][ii])
-        return sum
-    }
-
-    private fun norm2one(a: DoubleArray) {
-        val x = vecLen(a)
-        for (ii in a.indices)
-            a[ii] /= x
-    }
-
     override fun run() {
-        relationVec = Array(relationNum) { DoubleArray(n) }
-        entityVec = Array(entityNum) { DoubleArray(n) }
-        a = Array(relationNum) { DoubleArray(n) }
-        runBlocking {
-            launch(Dispatchers.Default) {
-                a.forEach {
-                    for (j in 0 until n) it[j] = randn(0.0, nInvert, -1.0, 1.0)
-                    norm2one(it)
-                }
+        adam?.reset()
+        val bound = 6.0 / sqrt(n.toDouble())
+
+        fun randomVector() = DoubleArray(n) { rand(-bound, bound) }
+        entityVec = initializeRows(entityNum) { randomVector().also { norm(it) } }
+        normals = initializeRows(relationNum) { randomVector().also { normalizeNormal(it) } }
+        relationVec = initializeRows(relationNum) { randomVector() }
+        trainingEntities = initializeTrainingEntities()
+        for (r in relationVec.indices) {
+            val translation = relationVec[r]
+            val normal = normals[r]
+            val projection = dot(translation, normal)
+            for (i in translation.indices) translation[i] -= projection * normal[i]
+            norm(translation)
+        }
+        useL1Distance = false
+        clearPredictionCaches()
+        res = 0.0
+        val order = fbH.indices.toMutableList()
+        val sampler = batchSampler()
+        val random = java.util.SplittableRandom()
+        if (order.isEmpty()) return
+        val batches = minOf(nbatches, order.size)
+        val batchSize = explicitBatchSize ?: (order.size / batches)
+        val remainder = if (explicitBatchSize == null) order.size % batches else 0
+        repeat(nepoch) { epoch ->
+            res = 0.0
+            for (i in order.lastIndex downTo 1) {
+                val j = random.nextInt(i + 1)
+                val value = order[i]
+                order[i] = order[j]
+                order[j] = value
             }
-            launch(Dispatchers.Default) {
-                relationVec.forEach {
-                    for (ii in 0 until n)
-                        it[ii] = randn(0.0, nInvert, -1.0, 1.0)
-                }
-            }
-            for (i in 0 until (entityNum / initbatch) + 1) {
-                launch(Dispatchers.Default) {
-                    for (j in i * initbatch until (i + 1) * initbatch) {
-                        if (j >= entityNum) break
-                        val eV = entityVec[j]
-                        for (ii in 0 until n) {
-                            eV[ii] = randn(0.0, nInvert, -sixInvertNSqrt, sixInvertNSqrt)
-                        }
+            var start = 0
+            var batch = 0
+            while (start < order.size) {
+                val end = start + minOf(order.size - start, batchSize + if (batch < remainder) 1 else 0)
+                val indices = order.subList(start, end)
+                val pairs =
+                    indices.mapNotNull { index ->
+                        val head = fbH[index]
+                        val tail = fbL[index]
+                        val relation = fbR[index]
+                        val (replacement, replaceTail) = sampler.negativeFor(index, random) ?: return@mapNotNull null
+                        TrainingPair(head, tail, relation, if (replaceTail) head else replacement, if (replaceTail) replacement else tail)
                     }
+                updateBatch(pairs)
+                start = end
+                batch++
+            }
+            logger.info("epoch:$epoch $res")
+        }
+    }
+
+    protected open fun initializeTrainingEntities(): Array<DoubleArray> = entityVec
+
+    internal data class TrainingPair(val head: Int, val tail: Int, val relation: Int, val negativeHead: Int, val negativeTail: Int)
+
+    internal fun updateBatch(pairs: List<TrainingPair>) {
+        val gradients = parallelGradients(pairs, threads) { (h, t, r, nh, nt), local ->
+            val head = trainingEntities[h]
+            val tail = trainingEntities[t]
+            val negativeHead = trainingEntities[nh]
+            val negativeTail = trainingEntities[nt]
+            val translation = relationVec[r]
+            val normal = normals[r]
+            val positive = residual(head, tail, translation, normal)
+            val negative = residual(negativeHead, negativeTail, translation, normal)
+            val loss = margin + dot(positive, positive) - dot(negative, negative)
+            if (loss <= 0.0) return@parallelGradients
+            local.loss += loss
+            accumulateScoreGradient(
+                head,
+                tail,
+                normal,
+                positive,
+                1.0,
+                local.gradient(head),
+                local.gradient(tail),
+                local.gradient(translation),
+                local.gradient(normal),
+            )
+            accumulateScoreGradient(
+                negativeHead,
+                negativeTail,
+                normal,
+                negative,
+                -1.0,
+                local.gradient(negativeHead),
+                local.gradient(negativeTail),
+                local.gradient(translation),
+                local.gradient(normal),
+            )
+        }
+
+        // Equation (4): include every entity and relation in the soft constraints.
+        if (constraintWeight > 0.0) {
+            for (entity in trainingEntities) {
+                val violation = dot(entity, entity) - 1.0
+                if (violation > 0.0) {
+                    gradients.loss += constraintWeight * violation
+                    val entityGradient = gradients.gradient(entity)
+                    for (i in entity.indices) entityGradient[i] += 2.0 * constraintWeight * entity[i]
                 }
             }
-        }
-        bfgs()
-    }
-
-    private fun bfgs() {
-        trainInParallel(0) { h, r, t, j, replaceTail, _ ->
-            val nh = if (replaceTail) h else j
-            val nt = if (replaceTail) j else t
-            val loss = trainKb(h, t, r, nh, nt, r)
-            norm(relationVec[r])
-            norm(entityVec[h])
-            norm(entityVec[t])
-            norm(entityVec[j])
-            norm(entityVec[h], a[r])
-            norm(entityVec[t], a[r])
-            norm(entityVec[j], a[r])
-            loss
-        }
-    }
-
-    private fun gradient(e1A: Int, e2A: Int, relA: Int, e1B: Int, e2B: Int, relB: Int) {
-        gradientOne(e1A, e2A, relA, -1)
-        gradientOne(e1B, e2B, relB, 1)
-    }
-
-    private fun trainKb(e1_a: Int, e2_a: Int, rel_a: Int, e1_b: Int, e2_b: Int, rel_b: Int): Double {
-        val sum1 = calcSum(e1_a, e2_a, rel_a)
-        val sum2 = calcSum(e1_b, e2_b, rel_b)
-        if (sum1 + margin > sum2) {
-            gradient(e1_a, e2_a, rel_a, e1_b, e2_b, rel_b)
-            return margin + sum1 - sum2
-        }
-        return 0.0
-    }
-
-    private fun gradientOne(e1: Int, e2: Int, rel: Int, belta: Int) {
-        var tmp1 = 0.0
-        var tmp2 = 0.0
-        var sum_x = 0.0
-        for (jj in 0 until n) {
-            tmp1 += a[rel][jj] * entityVec[e1][jj]
-            tmp2 += a[rel][jj] * entityVec[e2][jj]
-        }
-        for (ii in 0 until n) {
-            var x = 2.0 * (entityVec[e2][ii] - tmp2 * a[rel][ii] - (entityVec[e1][ii] - tmp1 * a[rel][ii]) - relationVec[rel][ii])
-            // for L1 distance function
-            x = if (x > 0) 1.0 else -1.0
-            sum_x += x * a[rel][ii]
-            relationVec[rel][ii] -= belta * rate * x
-            entityVec[e1][ii] -= belta * rate * x
-            entityVec[e2][ii] += belta * rate * x
-            a[rel][ii] += belta * rate * x * tmp1
-            a[rel][ii] -= belta * rate * x * tmp2
-        }
-        for (ii in 0 until n) {
-            a[rel][ii] += belta * rate * sum_x * entityVec[e1][ii]
-            a[rel][ii] -= belta * rate * sum_x * entityVec[e2][ii]
-        }
-
-        norm(relationVec[rel])
-        norm(entityVec[e1])
-        norm(entityVec[e2])
-
-        norm2one(a[rel])
-        norm(relationVec[rel], a[rel])
-    }
-
-    private fun norm(a: DoubleArray, aa: DoubleArray) {
-        norm2one(aa)
-        var sum = 0.0
-        while (true) {
-            for (i in 0 until n) {
-                sum += sqr(aa[i])
+            for (r in relationVec.indices) {
+                val translation = relationVec[r]
+                val normal = normals[r]
+                gradients.loss += constraintWeight *
+                    accumulateOrthogonalityGradient(
+                        translation,
+                        normal,
+                        orthogonalityTolerance,
+                        constraintWeight,
+                        gradients.gradient(translation),
+                        gradients.gradient(normal),
+                    )
             }
-            sum = Math.sqrt(sum)
-            for (i in 0 until n) aa[i] /= sum
-            var x = 0.0
-            for (ii in 0 until n) {
-                x += aa[ii] * a[ii]
+        }
+        updateGradients(gradients)
+        parallelRows(normals.size, threads) { normalizeNormal(normals[it]) }
+    }
+
+    private fun normalizeNormal(normal: DoubleArray) {
+        val length = vecLen(normal)
+        if (length == 0.0) {
+            normal[0] = 1.0
+        } else {
+            for (i in normal.indices) normal[i] /= length
+        }
+    }
+
+    private fun score(
+        head: Int,
+        tail: Int,
+        relation: Int,
+    ): Double {
+        val h = entityVec[head]
+        val t = entityVec[tail]
+        val translation = relationVec[relation]
+        val normal = normals[relation]
+        var projection = 0.0
+        for (i in h.indices) projection += (h[i] - t[i]) * normal[i]
+        var result = 0.0
+        for (i in h.indices) {
+            val value = h[i] - t[i] - projection * normal[i] + translation[i]
+            result += if (useL1Distance) abs(value) else value * value
+        }
+        return result
+    }
+
+    override fun predictTail0(head: String, relation: String) = tailScores(head, relation).ranked()
+    internal override fun tailScores(head: String, relation: String): CandidateScores {
+        val h = entity2id[head] ?: return CandidateScores.fromMap(emptyMap())
+        val r = relation2id[relation] ?: return CandidateScores.fromMap(emptyMap())
+        return candidateScores(true, entityVec[h].size) { score(h, it, r) }
+    }
+
+    internal override fun restrictedTailScores(head: String, relation: String, candidates: Set<String>): CandidateScores {
+        val h = entity2id.getValue(head)
+        val r = relation2id.getValue(relation)
+        val names = candidates.toList()
+        return scoreCandidates(IntArray(names.size) { entity2id.getValue(names[it]) }, names, threads, entityVec[h].size) { score(h, it, r) }
+    }
+
+    override fun predictHead0(relation: String, tail: String) = headScores(relation, tail).ranked()
+    internal override fun headScores(relation: String, tail: String): CandidateScores {
+        val r = relation2id[relation] ?: return CandidateScores.fromMap(emptyMap())
+        val t = entity2id[tail] ?: return CandidateScores.fromMap(emptyMap())
+        return candidateScores(true, entityVec[t].size) { score(it, t, r) }
+    }
+
+    override fun predictRelation0(head: String, tail: String) = relationScores(head, tail).ranked()
+    internal override fun relationScores(head: String, tail: String): CandidateScores {
+        val h = entity2id[head] ?: return CandidateScores.fromMap(emptyMap())
+        val t = entity2id[tail] ?: return CandidateScores.fromMap(emptyMap())
+        return candidateScores(false, entityVec[h].size) { score(h, t, it) }
+    }
+
+    override fun classify(
+        head: String,
+        relation: String,
+        tail: String,
+        score: Double,
+    ): Boolean {
+        val h = entity2id[head] ?: return false
+        val r = relation2id[relation] ?: return false
+        val t = entity2id[tail] ?: return false
+        return score(h, t, r) < score
+    }
+
+    override fun saveVectors(fileName: String) = saveAlignedVectors(fileName) { output ->
+        output.writeObject(vectorFormat)
+        output.writeObject(normals)
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    override fun loadVectors(fileName: String) = loadAlignedVectors(fileName) { marker, input, entities, relations ->
+        val data = if (marker == vectorFormat) input.readObject() else marker
+        val loaded = data as? Array<DoubleArray?> ?: throw IOException("Invalid TransH normals")
+        val dimension = entities.firstOrNull()?.size ?: relations.firstOrNull()?.size ?: n
+        if (dimension < 2 || (entities.asSequence() + relations.asSequence()).any { it.size != dimension } ||
+            loaded.size != relations.size || loaded.any { it == null || it.size != dimension || it.any { v -> !v.isFinite() } || abs(vecLen(it) - 1.0) > 1e-6 }) {
+            throw IOException("Invalid TransH vector dimensions or hyperplane normals")
+        }
+        normals = loaded as Array<DoubleArray>
+        trainingEntities = emptyArray()
+        useL1Distance = false
+    }
+
+    companion object {
+        private fun dot(
+            a: DoubleArray,
+            b: DoubleArray,
+        ): Double = a.indices.sumOf { a[it] * b[it] }
+
+        internal fun residual(
+            head: DoubleArray,
+            tail: DoubleArray,
+            translation: DoubleArray,
+            normal: DoubleArray,
+        ): DoubleArray {
+            val difference = DoubleArray(head.size) { head[it] - tail[it] }
+            val projection = dot(difference, normal)
+            return DoubleArray(head.size) { difference[it] - projection * normal[it] + translation[it] }
+        }
+
+        // Differentiate ||(I - ww^T)(h - t) + d||^2 with respect to every parameter.
+        internal fun accumulateScoreGradient(
+            head: DoubleArray,
+            tail: DoubleArray,
+            normal: DoubleArray,
+            residual: DoubleArray,
+            sign: Double,
+            headGradient: DoubleArray,
+            tailGradient: DoubleArray,
+            translationGradient: DoubleArray,
+            normalGradient: DoubleArray,
+        ) {
+            val projection = head.indices.sumOf { (head[it] - tail[it]) * normal[it] }
+            val residualProjection = dot(residual, normal)
+            for (i in head.indices) {
+                val entityGradient = 2.0 * sign * (residual[i] - residualProjection * normal[i])
+                headGradient[i] += entityGradient
+                tailGradient[i] -= entityGradient
+                translationGradient[i] += 2.0 * sign * residual[i]
+                normalGradient[i] -= 2.0 * sign * (projection * residual[i] + residualProjection * (head[i] - tail[i]))
             }
-            if (x > 0.1) {
-                for (ii in 0 until n) {
-                    a[ii] -= rate * aa[ii]
-                    aa[ii] -= rate * a[ii]
-                }
-            } else
-                break
         }
-        norm2one(aa)
-    }
 
-    private fun sqr(x: Double): Double {
-        return x * x
-    }
-
-    /**
-     * 学習したベクトルをファイルに保存する.
-     * @param fileName 保存するファイル名.
-     */
-    override fun saveVectors(fileName: String) {
-        val oos = ObjectOutputStream(FileOutputStream(fileName))
-        oos.writeObject(entityVec)
-        oos.writeObject(relationVec)
-        oos.writeObject(id2entity)
-        oos.writeObject(id2relation)
-        oos.writeObject(entity2id)
-        oos.writeObject(relation2id)
-        oos.writeObject(a)
-        oos.close()
-    }
-
-    /**
-     * 学習済みベクトルを読み込む.
-     */
-    override fun loadVectors(fileName: String) {
-        val oos = ObjectInputStream(FileInputStream(fileName))
-        var x = oos.readObject()
-        when (x) {
-            is Array<*> -> entityVec = x as Array<DoubleArray>
+        // Gradient of the active squared cosine penalty in equation (4).
+        internal fun accumulateOrthogonalityGradient(
+            translation: DoubleArray,
+            normal: DoubleArray,
+            epsilon: Double,
+            weight: Double,
+            translationGradient: DoubleArray,
+            normalGradient: DoubleArray,
+        ): Double {
+            val squaredLength = dot(translation, translation)
+            if (squaredLength == 0.0) return 0.0
+            val projection = dot(translation, normal)
+            val cosineSquared = projection * projection / squaredLength
+            val violation = cosineSquared - epsilon * epsilon
+            if (violation <= 0.0) return 0.0
+            val factor = 2.0 * weight * projection / squaredLength
+            for (i in translation.indices) {
+                translationGradient[i] += factor * normal[i] - 2.0 * weight * cosineSquared * translation[i] / squaredLength
+                normalGradient[i] += factor * translation[i]
+            }
+            return violation
         }
-        x = oos.readObject()
-        when (x) {
-            is Array<*> -> relationVec = x as Array<DoubleArray>
-        }
-        x = oos.readObject()
-        when (x) {
-            is MutableMap<*, *> -> id2entity = x as MutableMap<Int, String>
-        }
-        x = oos.readObject()
-        when (x) {
-            is MutableMap<*, *> -> id2relation = x as MutableMap<Int, String>
-        }
-        x = oos.readObject()
-        when (x) {
-            is MutableMap<*, *> -> entity2id = x as MutableMap<String, Int>
-        }
-        x = oos.readObject()
-        when (x) {
-            is MutableMap<*, *> -> relation2id = x as MutableMap<String, Int>
-        }
-        x = oos.readObject()
-        when (x) {
-            is Array<*> -> a = x as Array<DoubleArray>
-        }
-        oos.close()
-        restoreGraphMetadata()
     }
 }

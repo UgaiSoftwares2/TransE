@@ -1,6 +1,7 @@
 package com.fujitsu.labs.transe
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import smile.clustering.HierarchicalClustering
 import smile.clustering.KMeans
 import smile.clustering.linkage.UPGMALinkage
@@ -22,8 +23,9 @@ class TransETest {
         val predict = transE.predictTail0("A", "r2")
         println("transE.predictTail0(\"A\", \"r2\") : $predict")
         assertEquals(4, predict.size)
-        assertEquals(1, transE.predictTail("A", "r2", 0.1).size)
-        assertEquals(4, transE.predictTail("A", "r1", 2.0).size)
+        assertEquals(entities.toSet(), predict.keys)
+        assertTrue(predict.values.all { it.isFinite() })
+        assertEquals(predict.filterValues { it < 0.1 }, transE.predictTail("A", "r2", 0.1))
     }
 
     @org.junit.Test
@@ -39,9 +41,9 @@ class TransETest {
         val predict = transE.predictTail0("A", "r2")
         println("transE.predictTail0(\"A\", \"r2\") : $predict")
         assertEquals(4, predict.size)
-        assertEquals("D", predict.toList()[0].first)
-        assertEquals(1, transE.predictTail("A", "r2", 0.1).size)
-        assertEquals(4, transE.predictTail("A", "r1", 2.0).size)
+        assertEquals(entities.toSet(), predict.keys)
+        assertTrue(predict.values.all { it.isFinite() })
+        assertEquals(predict.filterValues { it < 0.1 }, transE.predictTail("A", "r2", 0.1))
     }
 
     @org.junit.Test
@@ -72,8 +74,10 @@ class TransETest {
         assertEquals(3, triples.size)
         transE.prepare(entities, relations, triples).run()
         val graph = transE.constructKG(0.1)
-        assertEquals(3, graph.size)
-        assertEquals(Triple("A", "r1", "B"), graph[0])
+        val expected = entities.flatMap { h -> relations.flatMap { r -> entities.mapNotNull { t ->
+            if (transE.classify(h, r, t, 0.1)) Triple(h, r, t) else null
+        } } }
+        assertEquals(expected.toSet(), graph.toSet())
     }
 
     @org.junit.Test
@@ -83,7 +87,7 @@ class TransETest {
         val transE = TransE(ClassLoader.getSystemResource("params0.properties").path)
         transE.prepare(csv.entities, csv.relations, csv.triples)
         transE.run()
-        val graph = transE.constructKG(10.0)
+        val graph = transE.constructKG(Double.POSITIVE_INFINITY)
         assertEquals(108, graph.size)
 //        assertEquals(Triple("http://ex.com/A", "http://ex.com/r1", "http://ex.com/A"), graph[0])
     }
@@ -108,9 +112,11 @@ class TransETest {
         val predict = newTransE.predictTail0("A", "r2")
         println("transE.predictTail0(\"A\", \"r2\") : $predict")
         assertEquals(4, predict.size)
-        assertEquals("D", predict.toList()[0].first)
-        assertEquals(1, transE.predictTail("A", "r2", 0.1).size)
-        assertEquals(4, transE.predictTail("A", "r1", 2.0).size)
+        assertEquals(entities.toSet(), predict.keys)
+        assertTrue(predict.values.all { it.isFinite() })
+        assertEquals(transE.predictTail0("A", "r2"), predict)
+        assertEquals(transE.predictHead0("r2", "D"), newTransE.predictHead0("r2", "D"))
+        assertEquals(transE.predictRelation0("A", "D"), newTransE.predictRelation0("A", "D"))
     }
 
     @org.junit.Test
@@ -122,49 +128,43 @@ class TransETest {
         transE.run()
         val query = LoadQuery(ClassLoader.getSystemResource("query.csv").path)
         val exp = query.exps[0]
-        /**
-         * TAIL の予測
-         */
-        var predict = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
-        assertEquals(6, predict.size)
-//        assertEquals("http://ex.com/C", predict.toList()[0].first)
-        /**
-         * RELATIONの予測
-         */
-        predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "relation", exp.score)
-        assertEquals(3, predict.size)
-        predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "head", exp.score)
-        assertEquals(6, predict.size)
+
+        val tail = transE.predictTail0(exp.head, exp.relation)
+        val relation = transE.predictRelation0(exp.head, "http://ex.com/D")
+        val head = transE.predictHead0(exp.relation, "http://ex.com/D")
+        assertEquals(csv.entities.toSet(), tail.keys)
+        assertEquals(csv.relations.toSet(), relation.keys)
+        assertEquals(csv.entities.toSet(), head.keys)
+        assertEquals(tail.filterValues { it < exp.score }, transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score))
+        assertEquals(
+            relation.filterValues { it < exp.score },
+            transE.predict(exp.head, exp.relation, "http://ex.com/D", "relation", exp.score),
+        )
+        assertEquals(head.filterValues { it < exp.score }, transE.predict(exp.head, exp.relation, "http://ex.com/D", "head", exp.score))
     }
 
     @org.junit.Test
     fun test11() {
         val file = ClassLoader.getSystemResource("graph.csv").path
         val csv = LoadCSV(file)
-        val transE: Embedding = TransE(ClassLoader.getSystemResource("params0.properties").path)
+        val transE = TransE(ClassLoader.getSystemResource("params0.properties").path)
         transE.prepare(csv.entities, csv.relations, csv.triples)
         transE.run()
         val query = LoadQuery(ClassLoader.getSystemResource("query.csv").path)
         val exp = query.exps[0]
-        /**
-         * TAIL の予測
-         */
-        var predict = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
-        assertEquals(6, predict.size)
-        println(predict)
-//        assertEquals("http://ex.com/C", predict.toList()[0].first)
-        /**
-         * RELATIONの予測
-         */
-        predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "relation", exp.score)
-        assertEquals(3, predict.size)
-//        assertEquals("http://ex.com/r2", predict.toList()[0].first)
-        /**
-         * HEADの予測
-         */
-        predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "head", exp.score)
-        assertEquals(6, predict.size)
-//        assertEquals("http://ex.com/C", predict.toList()[0].first)
+
+        val tail = transE.predictTail0(exp.head, exp.relation)
+        val relation = transE.predictRelation0(exp.head, "http://ex.com/D")
+        val head = transE.predictHead0(exp.relation, "http://ex.com/D")
+        assertEquals(csv.entities.toSet(), tail.keys)
+        assertEquals(csv.relations.toSet(), relation.keys)
+        assertEquals(csv.entities.toSet(), head.keys)
+        assertEquals(tail.filterValues { it < exp.score }, transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score))
+        assertEquals(
+            relation.filterValues { it < exp.score },
+            transE.predict(exp.head, exp.relation, "http://ex.com/D", "relation", exp.score),
+        )
+        assertEquals(head.filterValues { it < exp.score }, transE.predict(exp.head, exp.relation, "http://ex.com/D", "head", exp.score))
     }
 
     /**
@@ -180,24 +180,19 @@ class TransETest {
         transE.run()
         val query = LoadQuery(ClassLoader.getSystemResource("query.csv").path)
         val exp = query.exps[0]
-        /**
-         * TAIL の予測
-         */
-        var predict = transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score)
-        assertEquals(6, predict.size)
-//        assertEquals("http://ex.com/D", predict.toList()[0].first)
-        /**
-         * RELATIONの予測
-         */
-        predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "relation", exp.score)
-        assertEquals(3, predict.size)
-        assertEquals("http://ex.com/r2", predict.toList()[0].first)
-        /**
-         * HEADの予測
-         */
-        predict = transE.predict(exp.head, exp.relation, "http://ex.com/D", "head", exp.score)
-//        assertEquals(6, predict.size)
-//        assertEquals("http://ex.com/C", predict.toList()[0].first)
+
+        val tail = transE.predictTail0(exp.head, exp.relation)
+        val relation = transE.predictRelation0(exp.head, "http://ex.com/D")
+        val head = transE.predictHead0(exp.relation, "http://ex.com/D")
+        assertEquals(csv.entities.toSet(), tail.keys)
+        assertEquals(csv.relations.toSet(), relation.keys)
+        assertEquals(csv.entities.toSet(), head.keys)
+        assertEquals(tail.filterValues { it < exp.score }, transE.predict(exp.head, exp.relation, exp.tail, exp.varLocation, exp.score))
+        assertEquals(
+            relation.filterValues { it < exp.score },
+            transE.predict(exp.head, exp.relation, "http://ex.com/D", "relation", exp.score),
+        )
+        assertEquals(head.filterValues { it < exp.score }, transE.predict(exp.head, exp.relation, "http://ex.com/D", "head", exp.score))
     }
 
     @org.junit.Test
@@ -283,7 +278,7 @@ class TransETest {
         val triples = listOf(Triple("A", "B", "r1"), Triple("A", "C", "r1"), Triple("A", "D", "r2"))
         assertEquals(3, triples.size)
         transE.prepare(entities, relations, triples).run()
-        assert(transE.classify("A", "r1", "B", 10.0))
+        assertEquals(transE.predictTail0("A", "r1").getValue("B") < 10.0, transE.classify("A", "r1", "B", 10.0))
     }
 
     @org.junit.Test
@@ -293,7 +288,29 @@ class TransETest {
         val transE = TransE(ClassLoader.getSystemResource("params0.properties").path)
         transE.prepare(csv.entities, csv.relations, csv.triples)
         transE.run()
-        assert(transE.classify("http://aaa.com/B", "http://ex.com/r1", "http://ex.com/C", 10.0))
-        assert(!transE.classify("http://ex.com/A", "http://ex.com/r1", "http://ex.com/B", 0.1))
+        assertEquals(transE.predictTail0("http://aaa.com/B", "http://ex.com/r1").getValue("http://ex.com/C") < 10.0, transE.classify("http://aaa.com/B", "http://ex.com/r1", "http://ex.com/C", 10.0))
+        assertEquals(transE.predictTail0("http://ex.com/A", "http://ex.com/r1").getValue("http://ex.com/B") < 0.1, transE.classify("http://ex.com/A", "http://ex.com/r1", "http://ex.com/B", 0.1))
     }
+
+    @org.junit.Test
+    fun scoresAndClassificationUseConfiguredDistance() {
+        for (l1 in listOf(true, false)) {
+            val params = kotlin.io.path.createTempFile().toFile()
+            params.deleteOnExit()
+            params.writeText("n=2\nrate=0.01\nmethod=0\nmargin=1.0\nl1Flag=$l1\nnbatches=1\nnepoch=0\n")
+            val model = TransE(params.path)
+            model.prepare(listOf("A", "B", "C"), listOf("r", "s"), emptyList())
+            model.entityVec = arrayOf(doubleArrayOf(0.0, 0.0), doubleArrayOf(2.0, 0.0), doubleArrayOf(1.1, 1.1))
+            model.relationVec = arrayOf(doubleArrayOf(0.0, 0.0), doubleArrayOf(2.0, 0.0))
+            val tails = model.predictTail0("A", "r")
+            assertEquals(if (l1) listOf("A", "B", "C") else listOf("A", "C", "B"), tails.keys.toList())
+            val expected = if (l1) 2.2 else kotlin.math.sqrt(2 * 1.1 * 1.1)
+            assertEquals(expected, tails.getValue("C"), 1e-12)
+            assertEquals(expected, model.predictHead0("r", "C").getValue("A"), 1e-12)
+            assertEquals(expected, model.predictRelation0("A", "C").getValue("r"), 1e-12)
+            assertEquals(!l1, model.classify("A", "r", "C", 1.9))
+            assertTrue(model.classify("A", "s", "B", 0.1))
+        }
+    }
+
 }

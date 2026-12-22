@@ -41,7 +41,7 @@ class EvaluaterTest {
         transE.prepare(entities, relations, triples).run()
         val predict = transE.predictTail0("A", "r2")
         println("transE.predictTail0(\"A\", \"r2\") : $predict")
-        Assert.assertEquals(3, predict.size)
+        Assert.assertEquals(4, predict.size)
         val evaluater = Evaluater()
         println(evaluater.evalTail(triples, transE))
     }

@@ -117,6 +117,20 @@ internal class CoroutineTraining(
     private val entityLocks = Array(entityCount) { Any() }
     private val relationLocks = Array(relationCount) { Any() }
 
+    // The caller supplies the shuffled positive index, so every positive is visited once per epoch.
+    fun negativeFor(sample: Int, random: SplittableRandom): Pair<Int, Boolean>? {
+        var corruptTail = random.nextDouble() < tailProbability[relations[sample]]
+        var index = if (corruptTail) blockedTails else blockedHeads
+        var available = index.available(sample, entityCount)
+        if (available == 0) {
+            corruptTail = !corruptTail
+            index = if (corruptTail) blockedTails else blockedHeads
+            available = index.available(sample, entityCount)
+            if (available == 0) return null
+        }
+        return index.entityAt(sample, random.nextInt(available)) to corruptTail
+    }
+
     fun run(epochs: Int, batches: Int, threads: Int, scratchWidth: Int, update: (Int, Int, Int, Int, Boolean, Array<DoubleArray>) -> Double, onEpoch: (Int, Double) -> Unit) {
         require(epochs >= 0 && batches > 0 && threads > 0)
         if (heads.isEmpty()) return
@@ -174,6 +188,56 @@ internal class CoroutineTraining(
                     }.awaitAll().sum()
                 }
                 onEpoch(epoch, loss)
+            }
+        }
+    }
+}
+
+/** Worker-owned gradients. Array keys identify parameters by reference. */
+internal class BatchGradients {
+    val rows = LinkedHashMap<DoubleArray, DoubleArray>()
+    var loss = 0.0
+
+    fun gradient(row: DoubleArray): DoubleArray = rows.getOrPut(row) { DoubleArray(row.size) }
+
+    fun merge(other: BatchGradients) {
+        loss += other.loss
+        for ((row, values) in other.rows) {
+            val target = rows[row]
+            if (target == null) rows[row] = values
+            else for (i in target.indices) target[i] += values[i]
+        }
+    }
+}
+
+/** Each worker reads the same immutable minibatch parameters. Updates begin only after all workers join. */
+internal fun <T> parallelGradients(pairs: List<T>, threads: Int, accumulate: (T, BatchGradients) -> Unit): BatchGradients {
+    val workers = minOf(threads, (pairs.size / 32).coerceAtLeast(1))
+    if (workers == 1) return BatchGradients().also { result -> pairs.forEach { accumulate(it, result) } }
+    return runBlocking {
+        val parts = List(workers) { worker ->
+            async(Dispatchers.Default) {
+                val result = BatchGradients()
+                val start = (worker.toLong() * pairs.size / workers).toInt()
+                val end = ((worker + 1L) * pairs.size / workers).toInt()
+                for (i in start until end) accumulate(pairs[i], result)
+                result
+            }
+        }.awaitAll()
+        parts.first().also { merged -> for (i in 1 until parts.size) merged.merge(parts[i]) }
+    }
+}
+
+internal fun parallelRows(count: Int, threads: Int, action: (Int) -> Unit) {
+    val workers = minOf(threads, (count / 128).coerceAtLeast(1))
+    if (workers == 1) {
+        for (i in 0 until count) action(i)
+    } else runBlocking {
+        repeat(workers) { worker ->
+            launch(Dispatchers.Default) {
+                val start = (worker.toLong() * count / workers).toInt()
+                val end = ((worker + 1L) * count / workers).toInt()
+                for (i in start until end) action(i)
             }
         }
     }

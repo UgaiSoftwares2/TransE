@@ -8,6 +8,11 @@ import smile.neighbor.KDTree
 import smile.neighbor.Neighbor
 import java.io.FileInputStream
 import java.io.InputStream
+import java.io.FileOutputStream
+import java.io.ObjectInputStream
+import java.io.ObjectOutputStream
+import java.io.EOFException
+import java.io.IOException
 import java.util.Properties
 import java.util.concurrent.ThreadLocalRandom
 
@@ -30,6 +35,7 @@ abstract class Embedding {
     protected val nbatches: Int
     protected val nepoch: Int
     protected val threads: Int
+    internal val adam: SparseAdam?
     var id2entity: MutableMap<Int, String> = mutableMapOf()
     var id2relation: MutableMap<Int, String> = mutableMapOf()
     var relationVec: Array<DoubleArray> = arrayOf()
@@ -104,9 +110,9 @@ abstract class Embedding {
      */
     constructor(fileName: String) : this(FileInputStream(fileName))
 
-    private constructor(stream: InputStream) {
-        val property = Properties()
-        property.load(stream)
+    private constructor(stream: InputStream) : this(Properties().apply { stream.use { load(it) } })
+
+    protected constructor(property: Properties) {
         logger.debug { property.toString() }
         rate = property.getProperty("rate").toDouble()
         method = property.getProperty("method").toInt()
@@ -120,6 +126,11 @@ abstract class Embedding {
         nepoch = property.getProperty("nepoch").toInt()
         threads = property.getProperty("threads")?.toInt() ?: Runtime.getRuntime().availableProcessors()
         require(threads > 0 && n > 0 && nbatches > 0 && nepoch >= 0)
+        adam = when (property.getProperty("optimizer", "default").trim().lowercase()) {
+            "default" -> null
+            "adam" -> SparseAdam(rate)
+            else -> throw IllegalArgumentException("optimizer must be default or adam")
+        }
     }
 
     abstract fun run()
@@ -148,7 +159,7 @@ abstract class Embedding {
     fun predictTail00(head: String, relation: String, entities: Set<String>): Map<String, Double> =
         restrictedTailScores(head, relation, entities).ranked()
 
-    internal fun restrictedTailScores(head: String, relation: String, candidates: Set<String>): CandidateScores {
+    internal open fun restrictedTailScores(head: String, relation: String, candidates: Set<String>): CandidateScores {
         val query = arrayAdd(entityVec[entity2id.getValue(head)], relationVec[relation2id.getValue(relation)])
         val names = candidates.toList()
         val ids = IntArray(names.size) { entity2id.getValue(names[it]) }
@@ -260,7 +271,7 @@ abstract class Embedding {
         clearPredictionCaches()
     }
 
-    private fun clearPredictionCaches() {
+    protected fun clearPredictionCaches() {
         entityTree0 = null
         relationTree0 = null
     }
@@ -283,6 +294,85 @@ abstract class Embedding {
                 res = loss
                 logger.info { "epoch:$epoch $loss" }
             }
+    }
+
+    protected fun rand(min: Double, max: Double): Double = min + (max - min) * ThreadLocalRandom.current().nextDouble()
+
+    internal fun batchSampler() = CoroutineTraining(fbH.toIntArray(), fbR.toIntArray(), fbL.toIntArray(), entityNum, relationNum, method != 0)
+
+    internal fun samplesInBatch(batch: Int): Int = fbH.size / nbatches + if (batch < fbH.size % nbatches) 1 else 0
+
+    internal fun updateGradients(gradients: BatchGradients) {
+        res += gradients.loss
+        for ((parameter, gradient) in gradients.rows) {
+            if (adam != null) adam.update(parameter, gradient)
+            else for (i in parameter.indices) parameter[i] -= rate * gradient[i]
+        }
+    }
+
+    protected fun initializeRows(count: Int, initialize: () -> DoubleArray): Array<DoubleArray> {
+        val rows = Array(count) { DoubleArray(0) }
+        parallelRows(count, threads) { rows[it] = initialize() }
+        return rows
+    }
+
+    protected fun vectorDistance(first: DoubleArray, second: DoubleArray, squaredL2: Boolean = false): Double {
+        var sum = 0.0
+        for (i in first.indices) {
+            val difference = first[i] - second[i]
+            sum += if (l1Flag) kotlin.math.abs(difference) else difference * difference
+        }
+        return if (l1Flag || squaredL2) sum else kotlin.math.sqrt(sum)
+    }
+
+    // The aligned models use the same serialization layout as TransU. The earlier coroutine
+    // layout also includes the two inverse identifier maps; accept those on load.
+    protected fun saveAlignedVectors(fileName: String, extra: (ObjectOutputStream) -> Unit = {}) {
+        ObjectOutputStream(FileOutputStream(fileName)).use { output ->
+            output.writeObject(entityVec)
+            output.writeObject(relationVec)
+            output.writeObject(id2entity)
+            output.writeObject(id2relation)
+            extra(output)
+        }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    protected fun loadAlignedVectors(fileName: String, extra: (Any?, ObjectInputStream, Array<DoubleArray>, Array<DoubleArray>) -> Unit = { marker, _, _, _ ->
+        if (marker != null) throw IOException("Unexpected model data: $marker")
+    }) {
+        ObjectInputStream(FileInputStream(fileName)).use { input ->
+            fun vectors(label: String): Array<DoubleArray> {
+                val rows = input.readObject() as? Array<DoubleArray?> ?: throw IOException("Invalid $label vectors")
+                if (rows.any { it == null || it.any { value -> !value.isFinite() } }) throw IOException("Invalid $label vectors")
+                val width = rows.firstOrNull()?.size
+                if (rows.any { it!!.size != width }) throw IOException("Invalid $label dimensions")
+                return rows as Array<DoubleArray>
+            }
+            fun identifiers(count: Int): MutableMap<Int, String> {
+                val map = input.readObject() as? Map<*, *> ?: throw IOException("Invalid identifiers")
+                if (map.size != count || map.keys.any { it !is Int || it !in 0 until count } || map.values.any { it !is String } || map.values.toSet().size != count) throw IOException("Invalid identifiers")
+                return (map as Map<Int, String>).toMutableMap()
+            }
+            fun next(): Any? = try { input.readObject() } catch (_: EOFException) { null }
+            val e = vectors("entity")
+            val r = vectors("relation")
+            val eIds = identifiers(e.size)
+            val rIds = identifiers(r.size)
+            var marker = next()
+            if (marker is Map<*, *>) {
+                if (next() !is Map<*, *>) throw IOException("Invalid legacy identifier maps")
+                marker = next()
+            }
+            extra(marker, input, e, r)
+            entityVec = e
+            relationVec = r
+            id2entity = eIds
+            id2relation = rIds
+            entity2id = eIds.entries.associate { it.value to it.key }.toMutableMap()
+            relation2id = rIds.entries.associate { it.value to it.key }.toMutableMap()
+            restoreGraphMetadata()
+        }
     }
 
     /**
