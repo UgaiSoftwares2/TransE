@@ -121,6 +121,7 @@ class ComplEx : Embedding {
         relations: List<String>,
         triples: List<Triple<String, String, String>>,
     ): ComplEx {
+        resetTrainingData()
         entityNum = entities.size
         relationNum = relations.size
         runBlocking {
@@ -146,6 +147,7 @@ class ComplEx : Embedding {
     }
 
     override fun run() {
+        clearPredictionCaches()
         logger.info("Start Initializing")
         val dim = n
         relationVec = Array(relationNum) { DoubleArray(dim * 2) }

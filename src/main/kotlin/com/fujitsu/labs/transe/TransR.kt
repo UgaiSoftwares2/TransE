@@ -201,6 +201,14 @@ class TransR : Embedding {
         relations: List<String>,
         triples: List<Triple<String, String, String>>,
     ): TransR {
+        resetTrainingData()
+        leftEntity.clear()
+        rightEntity.clear()
+        leftMean.clear()
+        rightMean.clear()
+        leftVar.clear()
+        rightVar.clear()
+        relationMatrixMap = emptyMap()
         entityNum = entities.size
         relationNum = relations.size
         runBlocking {
@@ -302,6 +310,8 @@ class TransR : Embedding {
     }
 
     override fun run() {
+        clearPredictionCaches()
+        relationMatrixMap = emptyMap()
         relationVec = Array(relationNum) { DoubleArray(m) }
         entityVec = Array(entityNum) { DoubleArray(n) }
         a = Array(relationNum) { Array(n) { DoubleArray(m) } }
