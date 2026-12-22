@@ -50,7 +50,7 @@ class TransUTest {
             for (format in listOf("TransUTransE:1", "TransUComplEx:1")) {
                 java.io.ObjectOutputStream(file.outputStream()).use {
                     it.writeObject(arrayOf(doubleArrayOf(1.0)))
-                    it.writeObject(arrayOf(doubleArrayOf(2.0)))
+                    it.writeObject(arrayOf(doubleArrayOf(if (format == "TransUTransE:1") 2.0 else 1.0)))
                     it.writeObject(mapOf(0 to "r"))
                     it.writeObject(mapOf(0 to "r"))
                     it.writeObject(format)
@@ -64,5 +64,14 @@ class TransUTest {
         } finally {
             file.delete()
         }
+    }
+
+    @Test
+    fun allSamplesAndOppositeSideAreAvailable() {
+        val model = TransU()
+        model.prepare(listOf("A", "B"), listOf("r"), List(101) { Triple("A", "A", "r") })
+        assertEquals(101, model.samplesPerEpoch())
+        model.prepare(listOf("A", "B"), listOf("r"), listOf(Triple("A", "A", "r"), Triple("A", "B", "r")))
+        assertEquals(1 to false, model.sampleNegative(0, 0, 0, true))
     }
 }

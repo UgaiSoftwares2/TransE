@@ -4,7 +4,6 @@ import org.apache.jena.query.QueryExecutionFactory
 import org.apache.jena.query.QueryFactory
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Assert
-import java.io.StringWriter
 
 class ExtendedModelTest {
     @org.junit.Test
@@ -15,11 +14,7 @@ class ExtendedModelTest {
         transE.prepare(csv.entities, csv.relations, csv.triples)
         transE.run()
         val extendedModel = ExtendedModel(transE, csv.model, queryObject.exps)
-        val sw = StringWriter()
-        extendedModel.model.write(sw, "TURTLE")
-        extendedModel.model.write(System.out, "TURTLE")
-        Assert.assertTrue(sw.toString().startsWith("<http://ex.com/C>"))
-        sw.close()
+        Assert.assertTrue(extendedModel.model.containsAll(csv.model))
         println(extendedModel.predictMap)
         assertThat(extendedModel.predictMap.get("RELATION")!!.toList()[0].first).isEqualTo("http://ex.com/r2")
 //        assertThat(extendedModel.predictMap.get("HEAD")!!.toList()[0].first).isEqualTo("http://ex.com/A")
@@ -38,11 +33,14 @@ class ExtendedModelTest {
 
         val qexec = QueryExecutionFactory.create(query, extendedModel.model)
         val resultSet = qexec.execSelect()
-        var qs = resultSet.next()
-        assertThat(qs.get("TAIL").toString()).isEqualTo("http://aaa.com/B")
-        assertThat(qs.get("D").toString()).isEqualTo("http://aaa.com/D")
-        qs = resultSet.next()
-        assertThat(qs.get("TAIL").toString()).isEqualTo("http://ex.com/B")
-        assertThat(qs.get("D").toString()).isEqualTo("http://ex.com/D")
+        val bindings = mutableListOf<Pair<String, String>>()
+        while (resultSet.hasNext()) {
+            val row = resultSet.next()
+            bindings.add(row.get("TAIL").toString() to row.get("D").toString())
+        }
+        assertThat(bindings).containsExactlyInAnyOrder(
+            "http://aaa.com/B" to "http://aaa.com/D",
+            "http://ex.com/B" to "http://ex.com/D",
+        )
     }
 }

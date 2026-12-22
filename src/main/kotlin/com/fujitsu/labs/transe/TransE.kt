@@ -135,18 +135,11 @@ open class TransE : Embedding {
         relations: List<String>,
         triples: List<Triple<String, String, String>>,
     ): TransE {
-        entity2id.clear()
-        relation2id.clear()
-        id2entity.clear()
-        id2relation.clear()
+        resetTrainingData()
         leftEntity.clear()
         rightEntity.clear()
         leftNum.clear()
         rightNum.clear()
-        fbH.clear()
-        fbL.clear()
-        fbR.clear()
-        ok.clear()
         runBlocking {
             launch(Dispatchers.Default) {
                 for (i in 0 until entities.size) {
@@ -235,7 +228,7 @@ open class TransE : Embedding {
         relationVec = Array(relationNum) { randomVector() }
     }
 
-    protected open fun samplesPerEpoch(): Int = fbH.size
+    internal fun samplesPerEpoch(): Int = fbH.size
 
     private fun train() {
         logger.info("Start Learning")
@@ -255,9 +248,7 @@ open class TransE : Embedding {
                         1000.0 * rightNum[relation]!! / (rightNum[relation]!! + leftNum[relation]!!)
                     }
                 val corruptTail = randMax(1000) < probability
-                val initial = negativeEntity(head, tail, relation, corruptTail)
-                val replaceTail = if (initial == null) !corruptTail else corruptTail
-                val replacement = initial ?: negativeEntity(head, tail, relation, replaceTail) ?: continue
+                val (replacement, replaceTail) = sampleNegative(head, tail, relation, corruptTail, vectors.size) ?: continue
                 val negativeHead = if (replaceTail) head else replacement
                 val negativeTail = if (replaceTail) replacement else tail
 
@@ -271,38 +262,6 @@ open class TransE : Embedding {
             logger.info("epoch:$epoch $res")
         }
     }
-
-    internal fun negativeEntity(
-        head: Int,
-        tail: Int,
-        relation: Int,
-        corruptTail: Boolean,
-    ): Int? {
-        val size = trainingEntityVec.size
-        repeat(minOf(size, 32)) {
-            val candidate = randMax(size)
-            if (!isKnownCorruption(head, tail, relation, candidate, corruptTail)) return candidate
-        }
-        val start = randMax(size)
-        for (offset in 0 until size) {
-            val candidate = (start + offset) % size
-            if (!isKnownCorruption(head, tail, relation, candidate, corruptTail)) return candidate
-        }
-        return null
-    }
-
-    private fun isKnownCorruption(
-        head: Int,
-        tail: Int,
-        relation: Int,
-        replacement: Int,
-        corruptTail: Boolean,
-    ): Boolean =
-        if (corruptTail) {
-            ok.contains(Triple(head, relation, replacement))
-        } else {
-            ok.contains(Triple(replacement, relation, tail))
-        }
 
     private fun calcSum(
         e1: Int,

@@ -262,7 +262,60 @@ abstract class Embedding {
         }
     }
 
+    internal fun samplesInBatch(batch: Int): Int = fbH.size / nbatches + if (batch < fbH.size % nbatches) 1 else 0
+
     protected fun randMax(x: Int): Int = (srandom.nextDouble() * x).toInt()
+
+    private fun negativeEntity(
+        head: Int,
+        tail: Int,
+        relation: Int,
+        corruptTail: Boolean,
+        candidateCount: Int,
+    ): Int? {
+        if (candidateCount == 0) return null
+        repeat(minOf(candidateCount, 32)) {
+            val candidate = randMax(candidateCount)
+            val triple = if (corruptTail) Triple(head, relation, candidate) else Triple(candidate, relation, tail)
+            if (triple !in ok) return candidate
+        }
+        val start = randMax(candidateCount)
+        for (offset in 0 until candidateCount) {
+            val candidate = (start + offset) % candidateCount
+            val triple = if (corruptTail) Triple(head, relation, candidate) else Triple(candidate, relation, tail)
+            if (triple !in ok) return candidate
+        }
+        return null
+    }
+
+    internal fun sampleNegative(
+        head: Int,
+        tail: Int,
+        relation: Int,
+        corruptTail: Boolean,
+        candidateCount: Int = entityNum,
+    ): Pair<Int, Boolean>? {
+        negativeEntity(head, tail, relation, corruptTail, candidateCount)?.let { return it to corruptTail }
+        return negativeEntity(head, tail, relation, !corruptTail, candidateCount)?.let { it to !corruptTail }
+    }
+
+    protected fun clearPredictionCaches() {
+        entityNdMap0 = emptyMap()
+        relationNdMap0 = emptyMap()
+    }
+
+    protected fun resetTrainingData() {
+        id2entity.clear()
+        id2relation.clear()
+        entity2id.clear()
+        relation2id.clear()
+        entity2num.clear()
+        ok.clear()
+        fbH.clear()
+        fbL.clear()
+        fbR.clear()
+        clearPredictionCaches()
+    }
 
     protected fun add(
         e1: Int,
