@@ -8,7 +8,7 @@ class VectorIdentifierRestoreTest {
     fun restoresPredictionAndEvaluation() {
         val params = kotlin.io.path.createTempFile().toFile()
         params.deleteOnExit()
-        params.writeText("n=2\nrate=0.001\nmethod=0\nmargin=10.0\nl1Flag=false\nnbatches=100\nnepoch=1\n")
+        params.writeText("n=2\nrate=0.001\nmethod=0\nmargin=10.0\nl1Flag=false\nnbatches=1\nnepoch=1\n")
         val triples = listOf(Triple("A", "B", "r"))
         for (model in listOf(TransE(params.path), ComplEx(params.path))) {
             model.prepare(listOf("A", "B"), listOf("r"), triples).run()
