@@ -10,6 +10,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.IOException
 import java.io.ObjectOutputStream
+import kotlin.math.sqrt
 
 class TransRPersistenceTest {
     @get:Rule
@@ -27,6 +28,7 @@ class TransRPersistenceTest {
             l1Flag=false
             nbatches=1
             nepoch=5
+            transr.precision=float32
             """.trimIndent(),
         )
         val model = TransR(params.path)
@@ -69,6 +71,58 @@ class TransRPersistenceTest {
         model.loadVectors(file.path)
         assertEquals(1.0, model.predictTail0("A", "r").getValue("B"), 1e-6)
         assertFalse(model.classify("A", "r", "B", 0.5))
+    }
+
+    @Test
+    fun batchedPredictionMatchesScalarDistancesAcrossBlockBoundaries() {
+        val entities = Array<DoubleArray?>(8193) { i -> doubleArrayOf((i % 17) / 16.0, (i % 13) / 8.0, (i % 11) / 8.0) }
+        val relations = Array<DoubleArray?>(129) { i -> doubleArrayOf(i / 128.0, -i / 256.0) }
+        val matrices = Array(129) { i ->
+            arrayOf(doubleArrayOf(1.0, i / 128.0), doubleArrayOf(-0.5, 0.25), doubleArrayOf(i / 64.0, -1.0))
+        }
+        val file = temporaryFolder.newFile("batched-prediction.bin")
+        writeVectorFile(
+            file,
+            matrices,
+            entities.indices.associateWith { "e$it" },
+            relations.indices.associateWith { "r$it" },
+            entities,
+            relations,
+        )
+        val model = TransR()
+        model.loadVectors(file.path)
+
+        fun project(entity: Int, relation: Int, column: Int): Double =
+            entities[entity]!!.indices.sumOf { i -> entities[entity]!![i] * matrices[relation][i][column] }
+
+        fun distance(head: Int, tail: Int, relation: Int): Double =
+            sqrt(relations[relation]!!.indices.sumOf { column ->
+                val residual = project(head, relation, column) + relations[relation]!![column] - project(tail, relation, column)
+                residual * residual
+            })
+
+        val tails = model.predictTail0("e42", "r128")
+        val heads = model.predictHead0("r128", "e8192")
+        val predicates = model.predictRelation0("e42", "e8192")
+        assertEquals(entities.size, tails.size)
+        assertEquals(entities.size, heads.size)
+        assertEquals(relations.size, predicates.size)
+        for (i in entities.indices) {
+            assertEquals(distance(42, i, 128), tails.getValue("e$i"), 1e-10)
+            assertEquals(distance(i, 8192, 128), heads.getValue("e$i"), 1e-10)
+        }
+        for (i in relations.indices) {
+            assertEquals(distance(42, 8192, i), predicates.getValue("r$i"), 1e-10)
+        }
+        val neighbours = model.getNeighbours("e42", 0.0)
+        for (i in entities.indices) {
+            val expected = sqrt(entities[i]!!.indices.sumOf { column ->
+                val difference = entities[i]!![column] - entities[42]!![column]
+                difference * difference
+            })
+            if (expected > 0) assertEquals(expected, neighbours.getValue("e$i"), 1e-10)
+            else assertFalse(neighbours.containsKey("e$i"))
+        }
     }
 
     @Test

@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
+import org.nd4j.linalg.api.buffer.DataType
 import org.nd4j.linalg.api.ndarray.INDArray
 import org.nd4j.linalg.factory.Nd4j
 import org.nd4j.linalg.ops.transforms.Transforms
@@ -35,6 +36,8 @@ abstract class Embedding {
      */
     protected val nbatches: Int
     protected val nepoch: Int
+    protected val transRBatchSize: Int
+    protected val transRPrecision: DataType
     protected var id2entity: MutableMap<Int, String> = mutableMapOf()
     protected var id2relation: MutableMap<Int, String> = mutableMapOf()
     protected var relationVec: Array<DoubleArray> = arrayOf()
@@ -55,14 +58,14 @@ abstract class Embedding {
     var relationNdMap0: Map<String, INDArray> = mapOf()
     private val srandom = SplittableRandom(System.currentTimeMillis())
 
-    protected fun getEntityNdMap(): Map<String, INDArray> {
+    protected open fun getEntityNdMap(): Map<String, INDArray> {
         if (entityNdMap0.isEmpty()) {
             entityNdMap0 = id2entity.asIterable().associate { it.value to Nd4j.create(arrayOf(entityVec[it.key])) }.toMap()
         }
         return entityNdMap0
     }
 
-    protected fun getRelationNdMap(): Map<String, INDArray> {
+    protected open fun getRelationNdMap(): Map<String, INDArray> {
         if (relationNdMap0.isEmpty()) {
             relationNdMap0 = id2relation.asIterable().associate { it.value to Nd4j.create(arrayOf(relationVec[it.key])) }.toMap()
         }
@@ -90,6 +93,13 @@ abstract class Embedding {
         l1Flag = property.getProperty("l1Flag").toBoolean()
         nbatches = property.getProperty("nbatches").toInt()
         nepoch = property.getProperty("nepoch").toInt()
+        transRBatchSize = property.getProperty("transr.batchSize", "128").toInt()
+        require(transRBatchSize >= 0) { "transr.batchSize must be non-negative" }
+        transRPrecision = when (property.getProperty("transr.precision", "float64").trim().lowercase()) {
+            "float32" -> DataType.FLOAT
+            "float64" -> DataType.DOUBLE
+            else -> throw IllegalArgumentException("transr.precision must be float32 or float64")
+        }
     }
 
     abstract fun run()
@@ -155,7 +165,7 @@ abstract class Embedding {
     /**
      * 類似エンティティの検索
      */
-    fun getNeighbours(
+    open fun getNeighbours(
         node: String,
         score: Double,
     ): Map<String, Double> {
@@ -262,7 +272,67 @@ abstract class Embedding {
         }
     }
 
+    internal fun samplesInBatch(batch: Int): Int = fbH.size / nbatches + if (batch < fbH.size % nbatches) 1 else 0
+
     protected fun randMax(x: Int): Int = (srandom.nextDouble() * x).toInt()
+
+    @JvmOverloads
+    protected fun negativeEntity(
+        head: Int,
+        tail: Int,
+        relation: Int,
+        corruptTail: Boolean,
+        candidateCount: Int = entityNum,
+    ): Int? {
+        if (candidateCount == 0) return null
+
+        fun isNegative(candidate: Int): Boolean =
+            if (corruptTail) Triple(head, relation, candidate) !in ok else Triple(candidate, relation, tail) !in ok
+
+        repeat(minOf(candidateCount, 32)) {
+            val candidate = srandom.nextInt(candidateCount)
+            if (isNegative(candidate)) return candidate
+        }
+        // Reservoir sampling gives every remaining valid candidate equal probability.
+        var selected: Int? = null
+        var count = 0
+        for (candidate in 0 until candidateCount) {
+            if (isNegative(candidate)) {
+                count++
+                if (srandom.nextInt(count) == 0) selected = candidate
+            }
+        }
+        return selected
+    }
+
+    internal fun sampleNegative(
+        head: Int,
+        tail: Int,
+        relation: Int,
+        corruptTail: Boolean,
+        candidateCount: Int = entityNum,
+    ): Pair<Int, Boolean>? {
+        negativeEntity(head, tail, relation, corruptTail, candidateCount)?.let { return it to corruptTail }
+        return negativeEntity(head, tail, relation, !corruptTail, candidateCount)?.let { it to !corruptTail }
+    }
+
+    protected fun clearPredictionCaches() {
+        entityNdMap0 = emptyMap()
+        relationNdMap0 = emptyMap()
+    }
+
+    protected fun resetTrainingData() {
+        id2entity.clear()
+        id2relation.clear()
+        entity2id.clear()
+        relation2id.clear()
+        entity2num.clear()
+        ok.clear()
+        fbH.clear()
+        fbL.clear()
+        fbR.clear()
+        clearPredictionCaches()
+    }
 
     protected fun add(
         e1: Int,
@@ -291,6 +361,15 @@ abstract class Embedding {
 
     protected open fun writeModelData(output: ObjectOutputStream) {
         // The original vector-only format requires no additional data.
+    }
+
+    protected open fun validateLoadedVectors(
+        entities: Array<DoubleArray>,
+        relations: Array<DoubleArray>,
+        entityIds: Map<Int, String>,
+        relationIds: Map<Int, String>,
+    ) {
+        // Vector-only models do not require shared rows.
     }
 
     protected open fun readModelData(
@@ -355,6 +434,7 @@ abstract class Embedding {
             val relationIds = readIdentifiers(input, relations.size, "relation")
             val entityNames = entityIds.entries.associate { it.value to it.key }
             val relationNames = relationIds.entries.associate { it.value to it.key }
+            validateLoadedVectors(entities, relations, entityIds, relationIds)
             readModelData(input, entities, relations)
 
             entityVec = entities

@@ -2,6 +2,8 @@ package com.fujitsu.labs.transe
 
 import com.opencsv.CSVReader
 import mu.KotlinLogging
+import org.apache.jena.riot.out.NodeFmtLib
+import org.apache.jena.sparql.util.NodeFactoryExtra
 import java.io.BufferedReader
 import java.io.FileReader
 
@@ -63,15 +65,15 @@ class LoadQuery {
             val variable = parseVar(first)
             head = variable.first
             relation = fixURI(second)
-            tail = fixURI(third)
-            exps.add(Exp(head, second, third, head, "head", variable.second))
+            tail = fixObject(third)
+            exps.add(Exp(head, graphIdentifier(second), objectIdentifier(third), head, "head", variable.second))
             queryString = queryString + "?$head $relation $tail .\n"
         } else if (isVar(second)) {
             val variable = parseVar(second)
             relation = variable.first
             head = fixURI(first)
-            tail = fixURI(third)
-            exps.add(Exp(first, relation, third, relation, "relation", variable.second))
+            tail = fixObject(third)
+            exps.add(Exp(graphIdentifier(first), relation, objectIdentifier(third), relation, "relation", variable.second))
             queryString = queryString + "$head ?$relation $tail .\n"
         } else if (isVar(third)) {
             logger.debug("Third")
@@ -79,12 +81,12 @@ class LoadQuery {
             tail = variable.first
             head = fixURI(first)
             relation = fixURI(second)
-            exps.add(Exp(first, second, tail, tail, "tail", variable.second))
+            exps.add(Exp(graphIdentifier(first), graphIdentifier(second), tail, tail, "tail", variable.second))
             queryString = queryString + "$head $relation ?$tail .\n"
         } else {
             head = fixURI0(first)
             relation = fixURI0(second)
-            tail = fixURI0(third)
+            tail = if (isVar0(third)) third else fixObject(third)
             queryString = queryString + "$head $relation $tail .\n"
         }
         logger.debug(queryString)
@@ -107,21 +109,21 @@ class LoadQuery {
 
     fun getQueryString() = queryString
 
-    private fun fixURI(str: String): String {
-        if (!str.startsWith("http")) {
-            return "ex:" + str
+    private fun objectIdentifier(str: String): String =
+        if (str.startsWith('"')) {
+            val node = NodeFactoryExtra.parseNode(str)
+            require(node.isLiteral) { "Invalid RDF literal: $str" }
+            NodeFmtLib.strNT(node)
         } else {
-            return "<$str>"
+            graphIdentifier(str)
         }
+
+    private fun fixObject(str: String): String {
+        val identifier = objectIdentifier(str)
+        return if (str.startsWith('"')) identifier else "<$identifier>"
     }
 
-    private fun fixURI0(str: String): String {
-        if (isVar0(str)) {
-            return str
-        } else if (!str.startsWith("http")) {
-            return "ex:" + str
-        } else {
-            return "<$str>"
-        }
-    }
+    private fun fixURI(str: String): String = "<${graphIdentifier(str)}>"
+
+    private fun fixURI0(str: String): String = if (isVar0(str)) str else fixURI(str)
 }
