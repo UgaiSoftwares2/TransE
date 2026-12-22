@@ -52,22 +52,40 @@ internal fun scoreCandidates(ids: IntArray, names: List<String>, threads: Int, w
 }
 
 /** An immutable index maps a uniformly sampled rank to an entity not in the positive triples. */
-internal class CoroutineTraining(
+internal class CoroutineTraining @JvmOverloads constructor(
     private val heads: IntArray,
     private val relations: IntArray,
     private val tails: IntArray,
     private val entityCount: Int,
     relationCount: Int,
     bernoulli: Boolean,
+    threads: Int = 1,
 ) {
-    private class NegativeIndex(fixed: IntArray, relations: IntArray, replaced: IntArray, relationCount: Int) {
+    private class NegativeIndex(fixed: IntArray, relations: IntArray, replaced: IntArray, entityCount: Int, relationCount: Int) {
         private val blocked = IntArray(fixed.size)
         private val starts = IntArray(fixed.size)
         private val ends = IntArray(fixed.size)
         val groups = IntArray(relationCount)
 
         init {
-            val order = fixed.indices.sortedWith(compareBy<Int> { fixed[it] }.thenBy { relations[it] }.thenBy { replaced[it] })
+            // Three stable counting-sort passes order integer IDs lexicographically without boxing.
+            var order = IntArray(fixed.size) { it }
+            var scratch = IntArray(fixed.size)
+            val counts = IntArray(maxOf(entityCount, relationCount))
+            for (keys in arrayOf(replaced, relations, fixed)) {
+                counts.fill(0)
+                for (sample in order) counts[keys[sample]]++
+                var offset = 0
+                for (key in counts.indices) {
+                    val frequency = counts[key]
+                    counts[key] = offset
+                    offset += frequency
+                }
+                for (sample in order) scratch[counts[keys[sample]]++] = sample
+                val previous = order
+                order = scratch
+                scratch = previous
+            }
             var start = 0
             while (start < order.size) {
                 val first = order[start]
@@ -107,8 +125,21 @@ internal class CoroutineTraining(
         }
     }
 
-    private val blockedTails = NegativeIndex(heads, relations, tails, relationCount)
-    private val blockedHeads = NegativeIndex(tails, relations, heads, relationCount)
+    private val blockedTails: NegativeIndex
+    private val blockedHeads: NegativeIndex
+
+    init {
+        val indexes = if (threads > 1 && heads.size >= 4096) runBlocking {
+            val tailIndex = async(Dispatchers.Default) { NegativeIndex(heads, relations, tails, entityCount, relationCount) }
+            val headIndex = async(Dispatchers.Default) { NegativeIndex(tails, relations, heads, entityCount, relationCount) }
+            tailIndex.await() to headIndex.await()
+        } else {
+            NegativeIndex(heads, relations, tails, entityCount, relationCount) to
+                NegativeIndex(tails, relations, heads, entityCount, relationCount)
+        }
+        blockedTails = indexes.first
+        blockedHeads = indexes.second
+    }
     private val tailProbability = DoubleArray(relationCount) { r ->
         val h = blockedTails.groups[r]
         val t = blockedHeads.groups[r]

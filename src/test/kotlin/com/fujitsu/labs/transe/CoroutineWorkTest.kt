@@ -89,6 +89,44 @@ class CoroutineWorkTest {
     }
 
     @Test
+    fun preparedGraphAndParallelIndexesCanBeReusedSafely() {
+        val config = Files.createTempFile("prepare-graph", ".properties")
+        try {
+            Files.writeString(config, "n=4\nrate=0.001\nmargin=1\nmethod=1\nl1Flag=true\nnbatches=7\nnepoch=1\nthreads=8\n")
+            val entities = List(64) { "e$it" }
+            val relations = List(4) { "r$it" }
+            // A non-random-access list and repeated positive triples exercise both encoding and integer sorting.
+            val triples = java.util.LinkedList(List(5003) { Triple(entities[it % 64], entities[(it * 7 + 1) % 64], relations[it % 4]) })
+            val model = TransE(config.toString())
+            model.prepare(entities, relations, triples)
+            val sampler = model.batchSampler()
+            assertSame(sampler, model.batchSampler())
+            val sequential = CoroutineTraining(
+                triples.map { model.entity2id.getValue(it.first) }.toIntArray(),
+                triples.map { model.relation2id.getValue(it.third) }.toIntArray(),
+                triples.map { model.entity2id.getValue(it.second) }.toIntArray(),
+                entities.size, relations.size, true, 1,
+            )
+            val expectedRandom = java.util.SplittableRandom(42)
+            val actualRandom = java.util.SplittableRandom(42)
+            for (i in triples.indices) assertEquals(sequential.negativeFor(i, expectedRandom), sampler.negativeFor(i, actualRandom))
+
+            val pretraining = TransE(config.toString())
+            pretraining.copyPreparedGraphFrom(model)
+            assertSame(sampler, pretraining.batchSampler())
+            model.prepare(listOf("x", "y"), listOf("s"), listOf(Triple("x", "y", "s")))
+            assertNotSame(sampler, model.batchSampler())
+            assertEquals(setOf("x", "y"), model.entity2id.keys)
+            assertEquals(entities.toSet(), pretraining.entity2id.keys)
+            assertSame(sampler, pretraining.batchSampler())
+            pretraining.run()
+            assertEquals(entities.toSet(), pretraining.predictTail0("e0", "r0").keys)
+        } finally {
+            Files.deleteIfExists(config)
+        }
+    }
+
+    @Test
     fun chunkedScoresAndDirectRanksAgreeWithSortedScores() {
         val size = 5000
         val ids = IntArray(size) { it }

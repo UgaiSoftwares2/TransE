@@ -178,13 +178,7 @@ open class TransR : Embedding {
 
     private fun initializeFromTransE() {
         val model = TransE(pretrainingProperties)
-        val entities = List(entityNum) { id2entity.getValue(it) }
-        val relations = List(relationNum) { id2relation.getValue(it) }
-        val triples =
-            fbH.indices.map { i ->
-                Triple(id2entity.getValue(fbH[i]), id2entity.getValue(fbL[i]), id2relation.getValue(fbR[i]))
-            }
-        model.prepare(entities, relations, triples)
+        model.copyPreparedGraphFrom(this)
         model.pretrain(pretrainEpochs)
         entityVec = model.entityVec
         // The rectangular identity maps the common coordinates. Nonzero initial values let extra relation axes learn.

@@ -46,9 +46,13 @@ abstract class Embedding {
     var entity2id: MutableMap<String, Int> = mutableMapOf()
 
     protected var res: Double = 0.0
-    protected val fbH: MutableList<Int> = mutableListOf()
-    protected val fbL: MutableList<Int> = mutableListOf()
-    protected val fbR: MutableList<Int> = mutableListOf()
+    protected var fbH = IntArray(0)
+        private set
+    protected var fbL = IntArray(0)
+        private set
+    protected var fbR = IntArray(0)
+        private set
+    private var trainingSampler: CoroutineTraining? = null
     protected val nSqrt: Double
     protected val sixInvertNSqrt: Double
     protected val nInvert: Double
@@ -244,30 +248,63 @@ abstract class Embedding {
     }
 
     protected fun prepareGraph(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>) {
-        this.entities = entities.toList()
-        this.relations = relations.toList()
-        entity2id.clear()
-        id2entity.clear()
-        relation2id.clear()
-        id2relation.clear()
-        entities.forEachIndexed { index, name ->
-            entity2id[name] = index
-            id2entity[index] = name
+        val entityNames = entities.toList()
+        val relationNames = relations.toList()
+        val entityIds = LinkedHashMap<String, Int>(entityNames.size)
+        val entitiesById = LinkedHashMap<Int, String>(entityNames.size)
+        val relationIds = LinkedHashMap<String, Int>(relationNames.size)
+        val relationsById = LinkedHashMap<Int, String>(relationNames.size)
+        entityNames.forEachIndexed { index, name ->
+            entityIds[name] = index
+            entitiesById[index] = name
         }
-        relations.forEachIndexed { index, name ->
-            relation2id[name] = index
-            id2relation[index] = name
+        relationNames.forEachIndexed { index, name ->
+            relationIds[name] = index
+            relationsById[index] = name
         }
-        fbH.clear()
-        fbL.clear()
-        fbR.clear()
-        for ((head, tail, relation) in triples) {
-            fbH.add(entity2id.getValue(head))
-            fbL.add(entity2id.getValue(tail))
-            fbR.add(relation2id.getValue(relation))
+        val samples = if (triples is java.util.RandomAccess) triples else triples.toList()
+        val heads = IntArray(samples.size)
+        val tails = IntArray(samples.size)
+        val predicates = IntArray(samples.size)
+        val encodingThreads = if (samples.size >= 4096) threads else 1
+        parallelRowRanges(samples.size, encodingThreads) { start, end ->
+            for (i in start until end) {
+                val (head, tail, relation) = samples[i]
+                heads[i] = entityIds.getValue(head)
+                tails[i] = entityIds.getValue(tail)
+                predicates[i] = relationIds.getValue(relation)
+            }
         }
-        entityNum = entities.size
-        relationNum = relations.size
+        // Publish only after every range has been encoded. The arrays are read-only during training.
+        this.entities = entityNames
+        this.relations = relationNames
+        entity2id = entityIds
+        id2entity = entitiesById
+        relation2id = relationIds
+        id2relation = relationsById
+        fbH = heads
+        fbL = tails
+        fbR = predicates
+        entityNum = entityNames.size
+        relationNum = relationNames.size
+        trainingSampler = null
+        clearPredictionCaches()
+    }
+
+    /** TransR pretraining uses exactly the same graph and corruption distribution as its TransE model. */
+    internal fun copyPreparedGraphFrom(source: Embedding) {
+        entities = source.entities?.toList()
+        relations = source.relations?.toList()
+        entity2id = source.entity2id.toMutableMap()
+        id2entity = source.id2entity.toMutableMap()
+        relation2id = source.relation2id.toMutableMap()
+        id2relation = source.id2relation.toMutableMap()
+        entityNum = source.entityNum
+        relationNum = source.relationNum
+        fbH = source.fbH
+        fbL = source.fbL
+        fbR = source.fbR
+        trainingSampler = if (method == source.method) source.batchSampler() else null
         clearPredictionCaches()
     }
 
@@ -281,16 +318,16 @@ abstract class Embedding {
         relationNum = relationVec.size
         entities = List(entityNum) { id2entity.getValue(it) }
         relations = List(relationNum) { id2relation.getValue(it) }
-        fbH.clear()
-        fbL.clear()
-        fbR.clear()
+        fbH = IntArray(0)
+        fbL = IntArray(0)
+        fbR = IntArray(0)
+        trainingSampler = null
         clearPredictionCaches()
     }
 
     protected fun trainInParallel(scratchWidth: Int, update: (Int, Int, Int, Int, Boolean, Array<DoubleArray>) -> Double) {
         clearPredictionCaches()
-        CoroutineTraining(fbH.toIntArray(), fbR.toIntArray(), fbL.toIntArray(), entityNum, relationNum, method != 0)
-            .run(nepoch, nbatches, threads, scratchWidth, update) { epoch, loss ->
+        batchSampler().run(nepoch, nbatches, threads, scratchWidth, update) { epoch, loss ->
                 res = loss
                 logger.info { "epoch:$epoch $loss" }
             }
@@ -298,7 +335,9 @@ abstract class Embedding {
 
     protected fun rand(min: Double, max: Double): Double = min + (max - min) * ThreadLocalRandom.current().nextDouble()
 
-    internal fun batchSampler() = CoroutineTraining(fbH.toIntArray(), fbR.toIntArray(), fbL.toIntArray(), entityNum, relationNum, method != 0)
+    internal fun batchSampler(): CoroutineTraining = trainingSampler ?: CoroutineTraining(
+        fbH, fbR, fbL, entityNum, relationNum, method != 0, threads,
+    ).also { trainingSampler = it }
 
     internal fun samplesInBatch(batch: Int): Int = fbH.size / nbatches + if (batch < fbH.size % nbatches) 1 else 0
 
