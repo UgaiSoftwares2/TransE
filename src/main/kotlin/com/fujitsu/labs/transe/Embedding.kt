@@ -266,26 +266,33 @@ abstract class Embedding {
 
     protected fun randMax(x: Int): Int = (srandom.nextDouble() * x).toInt()
 
+    @JvmOverloads
     protected fun negativeEntity(
         head: Int,
         tail: Int,
         relation: Int,
         corruptTail: Boolean,
+        candidateCount: Int = entityNum,
     ): Int? {
-        if (entityNum == 0) return null
-        repeat(minOf(entityNum, 32)) {
-            val candidate = randMax(entityNum)
-            val triple = if (corruptTail) Triple(head, relation, candidate) else Triple(candidate, relation, tail)
-            if (triple !in ok) return candidate
+        if (candidateCount == 0) return null
+
+        fun isNegative(candidate: Int): Boolean =
+            if (corruptTail) Triple(head, relation, candidate) !in ok else Triple(candidate, relation, tail) !in ok
+
+        repeat(minOf(candidateCount, 32)) {
+            val candidate = srandom.nextInt(candidateCount)
+            if (isNegative(candidate)) return candidate
         }
-        val start = randMax(entityNum)
-        var candidate = start
-        do {
-            val triple = if (corruptTail) Triple(head, relation, candidate) else Triple(candidate, relation, tail)
-            if (triple !in ok) return candidate
-            candidate = (candidate + 1) % entityNum
-        } while (candidate != start)
-        return null
+        // Reservoir sampling gives every remaining valid candidate equal probability.
+        var selected: Int? = null
+        var count = 0
+        for (candidate in 0 until candidateCount) {
+            if (isNegative(candidate)) {
+                count++
+                if (srandom.nextInt(count) == 0) selected = candidate
+            }
+        }
+        return selected
     }
 
     internal fun sampleNegative(

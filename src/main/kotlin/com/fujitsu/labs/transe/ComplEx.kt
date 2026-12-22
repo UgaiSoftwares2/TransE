@@ -181,42 +181,15 @@ open class ComplEx : Embedding {
                 val tail = fbL[i]
                 val relation = fbR[i]
                 val corruptTail = randMax(2) == 0
-                val replacement = sampleTrainingNegativeEntity(head, tail, relation, corruptTail)
+                val replacement = negativeEntity(head, tail, relation, corruptTail, trainingEntities.size)
                 val replaceTail = if (replacement == null) !corruptTail else corruptTail
-                val j = replacement ?: sampleTrainingNegativeEntity(head, tail, relation, replaceTail)
+                val j = replacement ?: negativeEntity(head, tail, relation, replaceTail, trainingEntities.size)
                 updateWithLabel(head, tail, relation, 1)
                 if (j != null) updateWithLabel(if (replaceTail) head else j, if (replaceTail) j else tail, relation, -1)
             }
             logger.info("epoch:$epoch $res")
         }
     }
-
-    private fun sampleTrainingNegativeEntity(
-        head: Int,
-        tail: Int,
-        relation: Int,
-        corruptTail: Boolean,
-    ): Int? {
-        // Try random candidates first, then scan once to handle fully connected graphs.
-        repeat(32) {
-            val candidate = randMax(trainingEntities.size)
-            if (isNegative(head, tail, relation, corruptTail, candidate)) return candidate
-        }
-        val start = randMax(trainingEntities.size)
-        for (offset in trainingEntities.indices) {
-            val candidate = (start + offset) % trainingEntities.size
-            if (isNegative(head, tail, relation, corruptTail, candidate)) return candidate
-        }
-        return null
-    }
-
-    private fun isNegative(
-        head: Int,
-        tail: Int,
-        relation: Int,
-        corruptTail: Boolean,
-        candidate: Int,
-    ): Boolean = if (corruptTail) Triple(head, relation, candidate) !in ok else Triple(candidate, relation, tail) !in ok
 
     private fun updateWithLabel(
         e1: Int,
