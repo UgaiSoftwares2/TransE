@@ -108,6 +108,7 @@ open class TransH : Embedding {
     }
 
     override fun run() {
+        adam?.reset()
         val bound = 6.0 / sqrt(n.toDouble())
 
         fun randomVector() = DoubleArray(n) { rand(-bound, bound) }
@@ -233,7 +234,8 @@ open class TransH : Embedding {
         }
         // Sum the gradients before the SGD update, including shared parameters.
         for ((vector, gradient) in gradients) {
-            for (i in vector.indices) vector[i] -= rate * gradient[i]
+            if (adam != null) adam.update(vector, gradient)
+            else for (i in vector.indices) vector[i] -= rate * gradient[i]
         }
         for (normal in normals) normalizeNormal(normal)
     }

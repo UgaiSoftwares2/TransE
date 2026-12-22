@@ -35,6 +35,7 @@ abstract class Embedding {
      */
     protected val nbatches: Int
     protected val nepoch: Int
+    internal val adam: SparseAdam?
     protected var id2entity: MutableMap<Int, String> = mutableMapOf()
     protected var id2relation: MutableMap<Int, String> = mutableMapOf()
     protected var relationVec: Array<DoubleArray> = arrayOf()
@@ -90,6 +91,11 @@ abstract class Embedding {
         l1Flag = property.getProperty("l1Flag").toBoolean()
         nbatches = property.getProperty("nbatches").toInt()
         nepoch = property.getProperty("nepoch").toInt()
+        adam = when (property.getProperty("optimizer", "default").trim().lowercase()) {
+            "default" -> null
+            "adam" -> SparseAdam(rate)
+            else -> throw IllegalArgumentException("optimizer must be default or adam")
+        }
     }
 
     abstract fun run()

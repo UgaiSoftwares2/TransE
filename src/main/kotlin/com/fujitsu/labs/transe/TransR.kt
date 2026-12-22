@@ -332,6 +332,7 @@ open class TransR : Embedding {
     protected open fun samplesPerEpoch(): Int = fbH.size
 
     override fun run() {
+        adam?.reset()
         clearPredictionCaches()
         relationMatrixMap = emptyMap()
         initializeFromTransE()
@@ -464,11 +465,13 @@ open class TransR : Embedding {
         }
         // All gradients use the same pre-update parameters, including shared TransU rows.
         for ((vector, gradient) in vectorGradients) {
-            for (i in vector.indices) vector[i] -= rate * gradient[i]
+            if (adam != null) adam.update(vector, gradient)
+            else for (i in vector.indices) vector[i] -= rate * gradient[i]
         }
         for ((relation, gradient) in matrixGradients) {
             for (row in 0 until n) {
-                for (column in 0 until m) a[relation][row][column] -= rate * gradient[row][column]
+                if (adam != null) adam.update(a[relation][row], gradient[row])
+                else for (column in 0 until m) a[relation][row][column] -= rate * gradient[row][column]
             }
         }
     }

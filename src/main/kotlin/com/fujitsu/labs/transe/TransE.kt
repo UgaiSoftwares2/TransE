@@ -250,6 +250,7 @@ open class TransE : Embedding {
                     requireNotNull(relation2id[relation]) { "Unknown validation relation: $relation" },
                 )
             }
+        adam?.reset()
         clearPredictionCaches()
         logger.info("Start Initializing")
         val timeElapsed = measureTimeMillis { initializeVectors() }
@@ -370,7 +371,8 @@ open class TransE : Embedding {
         }
         // Algorithm 1 sums the gradients before taking a single SGD step.
         for ((vector, gradient) in gradients) {
-            for (i in vector.indices) vector[i] -= rate * gradient[i]
+            if (adam != null) adam.update(vector, gradient)
+            else for (i in vector.indices) vector[i] -= rate * gradient[i]
         }
     }
 

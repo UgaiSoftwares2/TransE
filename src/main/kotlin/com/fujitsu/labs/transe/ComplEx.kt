@@ -171,15 +171,16 @@ open class ComplEx : Embedding {
         val validation = validationTriples.map { tripleIds(it) }.distinct()
         val known =
             if (validation.isEmpty()) emptySet() else ok + validation + additionalKnownTriples.map { tripleIds(it) }
+        adam?.reset()
         clearPredictionCaches()
         logger.info("Start Initializing")
         // SplittableRandom is used sequentially; it is not thread-safe.
         entityVec = Array(entityNum) { DoubleArray(n * 2) { standardNormal() } }
         relationVec = Array(relationNum) { DoubleArray(n * 2) { standardNormal() } }
         trainingEntities = initializeTrainingEntities()
-        gradientSquares =
-            (trainingEntities.asSequence() + relationVec.asSequence())
-                .associateWith { DoubleArray(it.size) }
+        gradientSquares = if (adam == null) {
+            (trainingEntities.asSequence() + relationVec.asSequence()).associateWith { DoubleArray(it.size) }
+        } else emptyMap()
         entityNdMap0 = emptyMap()
         relationNdMap0 = emptyMap()
         sgd(validation, known)
@@ -200,7 +201,7 @@ open class ComplEx : Embedding {
     ) {
         val samples = samplesPerEpoch()
         logger.info("samples per epoch: $samples")
-        val parameters = gradientSquares.keys.toList()
+        val parameters = (trainingEntities.asSequence() + relationVec.asSequence()).distinct().toList()
         var bestMrr = Double.NEGATIVE_INFINITY
         var bestVectors: List<DoubleArray>? = null
         res = 0.0
@@ -229,10 +230,13 @@ open class ComplEx : Embedding {
                 }
                 // Algorithm 1: one AdaGrad update on the summed minibatch gradient.
                 for ((vector, gradient) in gradients) {
-                    val squared = gradientSquares.getValue(vector)
-                    for (k in vector.indices) {
-                        squared[k] += gradient[k] * gradient[k]
-                        vector[k] -= rate * gradient[k] / Math.sqrt(squared[k] + epsilon)
+                    if (adam != null) adam.update(vector, gradient)
+                    else {
+                        val squared = gradientSquares.getValue(vector)
+                        for (k in vector.indices) {
+                            squared[k] += gradient[k] * gradient[k]
+                            vector[k] -= rate * gradient[k] / Math.sqrt(squared[k] + epsilon)
+                        }
                     }
                 }
             }

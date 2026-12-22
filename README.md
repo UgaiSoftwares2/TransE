@@ -316,6 +316,22 @@ complex.negativeRatio = 1
 complex.validationInterval = 50
 ```
 
+## Adamオプティマイザ
+
+`optimizer=adam` でTransE、TransR、TransH、ComplExと対応するTransU派生モデルのCPU学習にAdamを使用できます。
+共有ベクトルはミニバッチ内の勾配を集約してから、一次・二次モーメントとバイアス補正用のステップを更新します。
+β₁=0.9、β₂=0.999、ε=10⁻⁸ を使用し、学習率は `rate` で指定します。モデルを再学習する際にはAdamの状態を初期化します。
+`optimizer=default` は基本モデルの原論文に従うSGD（TransE・TransR・TransH系）またはAdaGrad（ComplEx系）です。
+
+TransU提案論文の実験条件を使用する例です。
+
+```properties
+optimizer = adam
+rate = 0.001
+```
+
+ComplEx系で提案論文の条件を使用する場合は `rate=0.01` を指定します。
+
 ## テスト
 
 TransU のベクトル共有、予測候補の制限、保存・読み込みを検証するには、
