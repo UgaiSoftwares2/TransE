@@ -152,7 +152,7 @@ $h_\perp+r-t_\perp$ の距離をスコアに用います。
 | データセット | 学習・評価データ | 比較モデル | 試行回数 |
 | --- | --- | --- | --- |
 | FB15K | train 483,142件、valid 50,000件、test 59,071件 | TransE、TransH、TransU(TransE)、TransU(TransH) | 各10回 |
-| SpeckledBand（論文中の Speckled String） | 同梱 `SpeckledBand.ttl` の4,342件を学習と評価の両方に使用 | 上記4モデル、ComplEx、TransU(ComplEx) | 各1回 |
+| SpeckledBand（論文中の Speckled String） | KGRC-RDF 公式データ `SpeckledBand.ttl` の4,342件を学習と評価の両方に使用 | 上記4モデル、ComplEx、TransU(ComplEx) | 各1回 |
 
 FB15K の学習には train のみを使用します。valid と test は Filtered 評価の既知トリプル集合に使用し、test で順位を算出します。
 SpeckledBand は論文と同様に学習済みデータに対する評価です。FB15K のエンティティ候補は14,951件、リレーション候補は1,345件です。
@@ -175,7 +175,21 @@ done
 wc -l data/FB15k/*.txt
 ```
 
-元のアーカイブに含まれる `freebase_mtr100_mte100-{train,valid,test}.txt` という名前にも対応します。SpeckledBand は追加のダウンロードを必要としません。
+元のアーカイブに含まれる `freebase_mtr100_mte100-{train,valid,test}.txt` という名前にも対応します。
+
+### SpeckledBand の準備
+
+[KnowledgeGraphJapan/KGRC-RDF の公式 SpeckledBand データ](https://github.com/KnowledgeGraphJapan/KGRC-RDF/blob/d62328bd166d8b1eafde529a61ee025775ce9a64/SpeckledBand/SpeckledBand.ttl) を使用します。同梱の `SpeckledBand.ttl` はこのコミットのファイルとバイト単位で一致していることを確認済みです。
+再取得する場合は次のコマンドを実行してください。
+
+```bash
+curl --fail --location --retry 2 \
+  "https://raw.githubusercontent.com/KnowledgeGraphJapan/KGRC-RDF/d62328bd166d8b1eafde529a61ee025775ce9a64/SpeckledBand/SpeckledBand.ttl" \
+  -o SpeckledBand.ttl
+printf '%s  %s\n' c566ff5ee9764a469b1f74e77b344876eec71fa8c9d1296200e9c6c20a5f8908 SpeckledBand.ttl | sha256sum --check
+```
+
+既定の実験では同梱ファイルを読み込みます。別の場所に公式データを保存した場合は `--speckled <ファイルパス>` で指定できます。
 
 ### 実行
 
