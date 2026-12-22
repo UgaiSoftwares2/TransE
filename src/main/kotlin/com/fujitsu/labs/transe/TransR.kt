@@ -264,7 +264,7 @@ open class TransR : Embedding {
                         sum2 += it.value.size.toDouble()
                         sum3 += sqr(it.value.size.toDouble())
                     }
-                    leftMean[i] = if (sum1 == 0.0) 1.0 else sum2 / sum1
+                    leftMean[i] = if (sum1 == 0.0) 0.0 else sum2 / sum1
                     leftVar[i] = if (sum1 == 0.0) 0.0 else sum3 / sum1 - sqr(leftMean[i]!!)
                 }
             }
@@ -278,7 +278,7 @@ open class TransR : Embedding {
                         sum2 += it.value.size.toDouble()
                         sum3 += sqr(it.value.size.toDouble())
                     }
-                    rightMean[i] = if (sum1 == 0.0) 1.0 else sum2 / sum1
+                    rightMean[i] = if (sum1 == 0.0) 0.0 else sum2 / sum1
                     rightVar[i] = if (sum1 == 0.0) 0.0 else sum3 / sum1 - sqr(rightMean[i]!!)
                 }
             }
@@ -364,9 +364,9 @@ open class TransR : Embedding {
                             (rightMean.getValue(relation) + leftMean.getValue(relation))
                     }
                 val corruptTail = rand(0.0, 1.0) < probability
-                val replacement = negativeEntity(head, tail, relation, corruptTail)
+                val replacement = sampleTrainingNegativeEntity(head, tail, relation, corruptTail)
                 val replaceTail = if (replacement == null) !corruptTail else corruptTail
-                val j = replacement ?: negativeEntity(head, tail, relation, replaceTail) ?: continue
+                val j = replacement ?: sampleTrainingNegativeEntity(head, tail, relation, replaceTail) ?: continue
                 val negativeHead = if (replaceTail) head else j
                 val negativeTail = if (replaceTail) j else tail
                 trainKb(head, tail, relation, negativeHead, negativeTail)
@@ -380,7 +380,7 @@ open class TransR : Embedding {
         }
     }
 
-    private fun negativeEntity(
+    private fun sampleTrainingNegativeEntity(
         head: Int,
         tail: Int,
         relation: Int,

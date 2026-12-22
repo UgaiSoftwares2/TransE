@@ -47,22 +47,13 @@ class LoadCSV(private val fileName: String, private val separator: Char = ',') :
         var record: Array<String>? = csvReader.readNext()
         while (record != null) {
             logger.debug(record[0] + " | " + record[1] + " | " + record[2])
-            entityList.add(record[0])
-            entityList.add(record[2])
-            relationList.add(record[1])
-            tripleList.add(Triple(record[0], record[2], record[1]))
-            var head = record[0]
-            if (!head.startsWith("http")) {
-                head = "http://ex.com/" + head
-            }
-            var relation = record[1]
-            if (!relation.startsWith("http")) {
-                relation = "http://ex.com/" + relation
-            }
-            var tail = record[2]
-            if (!tail.startsWith("http")) {
-                tail = "http://ex.com/" + tail
-            }
+            val head = graphIdentifier(record[0])
+            val relation = graphIdentifier(record[1])
+            val tail = graphIdentifier(record[2])
+            entityList.add(head)
+            entityList.add(tail)
+            relationList.add(relation)
+            tripleList.add(Triple(head, tail, relation))
 
             model.createResource(head).addProperty(model.createProperty(relation), model.createResource(tail))
             record = csvReader.readNext()
