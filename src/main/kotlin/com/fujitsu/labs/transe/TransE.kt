@@ -9,7 +9,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mu.KotlinLogging
+import org.nd4j.linalg.api.ndarray.INDArray
 import org.nd4j.linalg.ops.transforms.Transforms
+import kotlin.math.abs
+import kotlin.math.sign
+import kotlin.math.sqrt
 import kotlin.system.measureTimeMillis
 
 /**
@@ -47,7 +51,7 @@ open class TransE : Embedding {
         runBlocking {
             relationMap.forEach {
                 launch(Dispatchers.Default) {
-                    val predict = Transforms.euclideanDistance(vecC, relationMap[it.key]!!)
+                    val predict = distance(vecC, relationMap[it.key]!!)
                     synchronized(map) {
                         map[it.key] = predict
                     }
@@ -74,7 +78,7 @@ open class TransE : Embedding {
         runBlocking {
             entityMap.forEach {
                 launch(Dispatchers.Default) {
-                    val predict = Transforms.euclideanDistance(vecC, entityMap[it.key]!!)
+                    val predict = distance(vecC, entityMap[it.key]!!)
                     synchronized(map) {
                         map[it.key] = predict
                     }
@@ -98,7 +102,7 @@ open class TransE : Embedding {
         val vecH = entityMap[head]
         val vecR = relationMap[relation]
         val vecT = entityMap[tail]
-        val distance = Transforms.euclideanDistance(vecT!!, vecH!!.add(vecR))
+        val distance = distance(vecT!!, vecH!!.add(vecR))
         logger.debug("Distance: $distance")
         return (distance < score)
     }
@@ -120,7 +124,7 @@ open class TransE : Embedding {
         runBlocking {
             entityMap.forEach {
                 launch(Dispatchers.Default) {
-                    val predict = Transforms.euclideanDistance(vecC, entityMap[it.key]!!)
+                    val predict = distance(vecC, entityMap[it.key]!!)
                     synchronized(map) {
                         map[it.key] = predict
                     }
@@ -209,162 +213,221 @@ open class TransE : Embedding {
         return this
     }
 
-    override fun run() {
+    private fun distance(
+        first: INDArray,
+        second: INDArray,
+    ): Double = if (l1Flag) Transforms.manhattanDistance(first, second) else Transforms.euclideanDistance(first, second)
+
+    override fun run() = run(emptyList())
+
+    /** Train up to nepoch epochs, retaining the best raw mean rank on supplied validation triples. */
+    fun run(
+        validationTriples: List<Triple<String, String, String>>,
+        patience: Int? = null,
+    ) {
+        require(n > 0) { "Embedding dimension must be positive" }
+        require(rate.isFinite() && rate > 0) { "Learning rate must be finite and positive" }
+        require(margin.isFinite() && margin >= 0) { "Margin must be finite and non-negative" }
+        require(nbatches > 0 && nepoch >= 0) { "Invalid batch or epoch count" }
+        require(patience == null || (patience > 0 && validationTriples.isNotEmpty())) { "Patience requires validation triples" }
+        val validation =
+            validationTriples.map { (head, tail, relation) ->
+                Triple(
+                    requireNotNull(entity2id[head]) { "Unknown validation entity: $head" },
+                    requireNotNull(entity2id[tail]) { "Unknown validation entity: $tail" },
+                    requireNotNull(relation2id[relation]) { "Unknown validation relation: $relation" },
+                )
+            }
         clearPredictionCaches()
         adam?.reset()
         logger.info("Start Initializing")
         val timeElapsed = measureTimeMillis { initializeVectors() }
-        entityNdMap0 = emptyMap()
-        relationNdMap0 = emptyMap()
         logger.info("End Initializing (${timeElapsed}ms)")
-        train()
+        train(validation, patience)
+        clearPredictionCaches()
     }
 
-    protected fun randomVector(): DoubleArray =
-        DoubleArray(n) {
-            randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
-        }.also { norm(it) }
+    protected fun randomVector(): DoubleArray {
+        val bound = 6.0 / sqrt(n.toDouble())
+        return DoubleArray(n) { rand(-bound, bound) }
+    }
+
+    private fun normalizeUnit(vector: DoubleArray) {
+        val length = vecLen(vector)
+        if (length == 0.0) {
+            vector[0] = 1.0
+        } else {
+            for (i in vector.indices) vector[i] /= length
+        }
+    }
 
     protected open fun initializeVectors() {
+        relationVec = Array(relationNum) { randomVector().also { normalizeUnit(it) } }
         entityVec = Array(entityNum) { randomVector() }
-        relationVec = Array(relationNum) { randomVector() }
     }
 
     internal fun samplesPerEpoch(): Int = fbH.size
 
-    private fun train() {
+    private fun train(
+        validation: List<Triple<Int, Int, Int>>,
+        patience: Int?,
+    ) {
         logger.info("Start Learning")
         val vectors = trainingEntityVec
-        val samplesPerEpoch = samplesPerEpoch()
+        val order = (0 until samplesPerEpoch()).toMutableList()
+        // TransU's embedding rows also include predicate-only identifiers used as entity candidates.
+        vectors.forEach { normalizeUnit(it) }
+        val parameters = (vectors.asSequence() + relationVec.asSequence()).distinct().toList()
+        var bestRank = Double.POSITIVE_INFINITY
+        var bestVectors: List<DoubleArray>? = null
+        var staleEpochs = 0
         for (epoch in 0 until nepoch) {
             res = 0.0
-            for (k in 0 until samplesPerEpoch) {
-                val i = randMax(fbH.size)
-                val head = fbH[i]
-                val tail = fbL[i]
-                val relation = fbR[i]
-                val probability =
-                    if (method == 0) {
-                        500.0
-                    } else {
-                        1000.0 * rightNum[relation]!! / (rightNum[relation]!! + leftNum[relation]!!)
-                    }
-                val corruptTail = randMax(1000) < probability
-                val (replacement, replaceTail) = sampleNegative(head, tail, relation, corruptTail, vectors.size) ?: continue
-                val negativeHead = if (replaceTail) head else replacement
-                val negativeTail = if (replaceTail) replacement else tail
-
-                trainKb(head, tail, relation, negativeHead, negativeTail, relation)
-                // Shared vectors may occur in several positions of the same triple.
-                norm(relationVec[relation])
-                norm(vectors[head])
-                norm(vectors[tail])
-                norm(vectors[replacement])
+            for (i in order.lastIndex downTo 1) {
+                val j = randMax(i + 1)
+                val value = order[i]
+                order[i] = order[j]
+                order[j] = value
+            }
+            var start = 0
+            for (batch in 0 until minOf(nbatches, order.size)) {
+                val end = start + samplesInBatch(batch)
+                val pairs = ArrayList<TrainingPair>(end - start)
+                for (position in start until end) {
+                    val i = order[position]
+                    val head = fbH[i]
+                    val tail = fbL[i]
+                    val relation = fbR[i]
+                    val probability = if (method == 0) 0.5 else rightNum[relation]!! / (rightNum[relation]!! + leftNum[relation]!!)
+                    val (replacement, replaceTail) =
+                        sampleNegative(head, tail, relation, rand(0.0, 1.0) < probability, vectors.size)
+                            ?: continue
+                    pairs.add(
+                        TrainingPair(head, tail, relation, if (replaceTail) head else replacement, if (replaceTail) replacement else tail),
+                    )
+                }
+                updateBatch(pairs)
+                // Restore the entity constraint before the next minibatch and for final inference.
+                vectors.forEach { normalizeUnit(it) }
+                start = end
             }
             logger.info("epoch:$epoch $res")
             epochListener?.invoke(epoch + 1, res)
+            if (validation.isNotEmpty()) {
+                val rank = validationMeanRank(validation)
+                logger.info("validation mean rank:$rank")
+                if (rank < bestRank) {
+                    bestRank = rank
+                    bestVectors = parameters.map { it.copyOf() }
+                    staleEpochs = 0
+                } else {
+                    staleEpochs++
+                    if (patience != null && staleEpochs >= patience) break
+                }
+            }
         }
+        // Restore values in place so TransU's shared references remain intact.
+        bestVectors?.forEachIndexed { index, vector -> vector.copyInto(parameters[index]) }
+    }
+
+    internal data class TrainingPair(val head: Int, val tail: Int, val relation: Int, val negativeHead: Int, val negativeTail: Int)
+
+    // Array keys use reference identity, so shared entity/predicate rows are updated once per batch.
+    internal fun updateBatch(pairs: List<TrainingPair>) {
+        val gradients = mutableMapOf<DoubleArray, DoubleArray>()
+        val vectors = trainingEntityVec
+        for ((headId, tailId, relationId, negativeHeadId, negativeTailId) in pairs) {
+            val head = vectors[headId]
+            val tail = vectors[tailId]
+            val relation = relationVec[relationId]
+            val negativeHead = vectors[negativeHeadId]
+            val negativeTail = vectors[negativeTailId]
+            val positive = score(head, relation, tail)
+            val negative = score(negativeHead, relation, negativeTail)
+            val loss = margin + positive - negative
+            if (loss <= 0.0) continue
+            res += loss
+            val headGradient = gradients.getOrPut(head) { DoubleArray(n) }
+            val tailGradient = gradients.getOrPut(tail) { DoubleArray(n) }
+            val relationGradient = gradients.getOrPut(relation) { DoubleArray(n) }
+            val negativeHeadGradient = gradients.getOrPut(negativeHead) { DoubleArray(n) }
+            val negativeTailGradient = gradients.getOrPut(negativeTail) { DoubleArray(n) }
+            for (i in 0 until n) {
+                val p = distanceGradient(head[i] + relation[i] - tail[i], positive)
+                val q = distanceGradient(negativeHead[i] + relation[i] - negativeTail[i], negative)
+                headGradient[i] += p
+                relationGradient[i] += p - q
+                tailGradient[i] -= p
+                negativeHeadGradient[i] -= q
+                negativeTailGradient[i] += q
+            }
+        }
+        // Algorithm 1 sums the gradients before taking a single optimizer step.
+        for ((vector, gradient) in gradients) {
+            if (adam != null) {
+                adam.update(vector, gradient)
+            } else {
+                for (i in vector.indices) vector[i] -= rate * gradient[i]
+            }
+        }
+    }
+
+    private fun distanceGradient(
+        residual: Double,
+        distance: Double,
+    ): Double =
+        if (l1Flag) {
+            sign(residual)
+        } else if (distance == 0.0) {
+            0.0
+        } else {
+            residual / distance
+        }
+
+    private fun score(
+        head: DoubleArray,
+        relation: DoubleArray,
+        tail: DoubleArray,
+    ): Double {
+        var sum = 0.0
+        for (i in head.indices) {
+            val residual = head[i] + relation[i] - tail[i]
+            sum += if (l1Flag) abs(residual) else residual * residual
+        }
+        return if (l1Flag) sum else sqrt(sum)
     }
 
     internal override fun evaluationScore(
         head: Int,
         relation: Int,
         tail: Int,
-    ): Double {
-        val h = entityVec[head]
-        val t = entityVec[tail]
-        val r = relationVec[relation]
-        var sum = 0.0
-        for (i in h.indices) {
-            val residual = h[i] + r[i] - t[i]
-            sum += if (l1Flag) Math.abs(residual) else residual * residual
-        }
-        return sum
-    }
+    ): Double = score(entityVec[head], relationVec[relation], entityVec[tail])
 
-    private fun calcSum(
-        e1: Int,
-        e2: Int,
-        rel: Int,
-    ): Double {
-        var sum = 0.0
-        val vectors = trainingEntityVec
-        if (l1Flag) {
-            for (ii in 0 until n)
-                sum += Math.abs(vectors[e2][ii] - vectors[e1][ii] - relationVec[rel][ii])
-        } else {
-            for (ii in 0 until n)
-                sum += Math.pow(vectors[e2][ii] - vectors[e1][ii] - relationVec[rel][ii], 2.0)
-        }
-        return sum
-    }
-
-    private fun gradient(
-        e1A: Int,
-        e2A: Int,
-        relA: Int,
-        e1B: Int,
-        e2B: Int,
-        relB: Int,
-    ) {
-        val vectors = trainingEntityVec
-        if (adam != null) {
-            val gradients = mutableMapOf<DoubleArray, DoubleArray>()
-            val head = vectors[e1A]
-            val tail = vectors[e2A]
-            val relation = relationVec[relA]
-            val negativeHead = vectors[e1B]
-            val negativeTail = vectors[e2B]
-            val negativeRelation = relationVec[relB]
-            val hg = gradients.getOrPut(head) { DoubleArray(n) }
-            val tg = gradients.getOrPut(tail) { DoubleArray(n) }
-            val rg = gradients.getOrPut(relation) { DoubleArray(n) }
-            val nhg = gradients.getOrPut(negativeHead) { DoubleArray(n) }
-            val ntg = gradients.getOrPut(negativeTail) { DoubleArray(n) }
-            val nrg = gradients.getOrPut(negativeRelation) { DoubleArray(n) }
-            for (i in 0 until n) {
-                val positive = head[i] + relation[i] - tail[i]
-                val negative = negativeHead[i] + negativeRelation[i] - negativeTail[i]
-                val p = if (l1Flag) Math.signum(positive) else 2.0 * positive
-                val q = if (l1Flag) Math.signum(negative) else 2.0 * negative
-                hg[i] += p
-                rg[i] += p
-                tg[i] -= p
-                nhg[i] -= q
-                nrg[i] -= q
-                ntg[i] += q
+    private fun validationMeanRank(triples: List<Triple<Int, Int, Int>>): Double {
+        var total = 0.0
+        for ((h, t, r) in triples) {
+            val head = entityVec[h]
+            val tail = entityVec[t]
+            val relation = relationVec[r]
+            val target = score(head, relation, tail)
+            var headRank = 1.0
+            var tailRank = 1.0
+            for (i in entityVec.indices) {
+                if (i != h) headRank += rankContribution(score(entityVec[i], relation, tail), target)
+                if (i != t) tailRank += rankContribution(score(head, relation, entityVec[i]), target)
             }
-            for ((vector, gradient) in gradients) adam.update(vector, gradient)
-            return
+            total += headRank + tailRank
         }
-        for (ii in 0 until n) {
-            // Compute both gradients before changing any shared parameter.
-            val positive = vectors[e2A][ii] - vectors[e1A][ii] - relationVec[relA][ii]
-            val negative = vectors[e2B][ii] - vectors[e1B][ii] - relationVec[relB][ii]
-            val positiveStep = rate * if (l1Flag) Math.signum(positive) else 2.0 * positive
-            val negativeStep = rate * if (l1Flag) Math.signum(negative) else 2.0 * negative
-            relationVec[relA][ii] += positiveStep
-            vectors[e1A][ii] += positiveStep
-            vectors[e2A][ii] -= positiveStep
-            relationVec[relB][ii] -= negativeStep
-            vectors[e1B][ii] -= negativeStep
-            vectors[e2B][ii] += negativeStep
-        }
+        return total / (2.0 * triples.size)
     }
 
-    private fun trainKb(
-        e1A: Int,
-        e2A: Int,
-        relA: Int,
-        e1B: Int,
-        e2B: Int,
-        relB: Int,
-    ) {
-        val sum1 = calcSum(e1A, e2A, relA)
-        val sum2 = calcSum(e1B, e2B, relB)
-        if (sum1 + margin > sum2) {
-            res += margin + sum1 - sum2
-            gradient(e1A, e2A, relA, e1B, e2B, relB)
+    private fun rankContribution(
+        candidate: Double,
+        target: Double,
+    ): Double =
+        when {
+            candidate < target -> 1.0
+            candidate == target -> 0.5
+            else -> 0.0
         }
-    }
 }

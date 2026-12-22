@@ -112,6 +112,23 @@ class PaperExperimentTest {
     }
 
     @Test
+    fun transEAdamUsesAccumulatedBatchGradient() {
+        val params = folder.newFile("transe-adam.properties")
+        params.writeText("n=2\nrate=0.01\nmethod=0\nmargin=10\nl1Flag=false\nnbatches=1\nnepoch=1\nseed=42\noptimizer=adam\n")
+        val model = TransE(params.path)
+        model.entityVec = arrayOf(doubleArrayOf(0.0, 0.0), doubleArrayOf(1.0, 0.0), doubleArrayOf(0.0, 1.0))
+        val relation = doubleArrayOf(0.0, 0.0)
+        Embedding::class.java.getDeclaredField("relationVec").apply { isAccessible = true }.set(model, arrayOf(relation))
+        model.updateBatch(listOf(TransE.TrainingPair(0, 1, 0, 0, 2), TransE.TrainingPair(0, 2, 0, 1, 2)))
+        val diagonal = 1.0 / kotlin.math.sqrt(2.0)
+        assertArrayEquals(
+            doubleArrayOf(0.01 * (1 + diagonal) / (1 + diagonal + 1e-8), -0.01 * diagonal / (diagonal + 1e-8)),
+            relation,
+            1e-12,
+        )
+    }
+
+    @Test
     fun adamUsesBiasCorrectionAndIndependentRowState() {
         val adam = SparseAdam(0.01)
         val first = doubleArrayOf(1.0)

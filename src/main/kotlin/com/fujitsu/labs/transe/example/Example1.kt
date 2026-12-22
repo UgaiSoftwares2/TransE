@@ -6,6 +6,7 @@ import com.fujitsu.labs.transe.ExtendedModel
 import com.fujitsu.labs.transe.LoadCSV
 import com.fujitsu.labs.transe.LoadQuery
 import com.fujitsu.labs.transe.LoadRDF
+import com.fujitsu.labs.transe.RDFModel
 import com.fujitsu.labs.transe.TransE
 import com.fujitsu.labs.transe.TransH
 import com.fujitsu.labs.transe.TransR
@@ -27,6 +28,16 @@ import kotlin.system.measureTimeMillis
 
 private val logger = KotlinLogging.logger {}
 
+private fun loadGraph(
+    fileName: String,
+    lang: String,
+): RDFModel =
+    when (lang) {
+        "CSV" -> LoadCSV(fileName)
+        "TSV" -> LoadCSV(fileName, '\t')
+        else -> LoadRDF(fileName, lang)
+    }
+
 fun main(args: Array<String>) {
     val options =
         Options().apply {
@@ -40,6 +51,7 @@ fun main(args: Array<String>) {
             )
             addOption("r", true, "format of RDF (default: TURTLE) TURTLE, N-TRIPLES, N3, RDF/XML, CSV or TSV")
             addOption("p", true, "property file")
+            addOption("v", true, "validation graph for TransE / TransU (same input format)")
         }
     val cmd = DefaultParser().parse(options, args)
     if (cmd.hasOption("h")) {
@@ -49,17 +61,8 @@ fun main(args: Array<String>) {
     }
     val cmds = cmd.args
     logger.info("Start RDF Graph Loading...")
-    val csv =
-        if (cmd.hasOption("r")) {
-            val lang = cmd.getOptionValue("r")
-            when {
-                lang.equals("CSV") -> LoadCSV(cmds[0])
-                lang.equals("TSV") -> LoadCSV(cmds[0], '\t')
-                else -> LoadRDF(cmds[0], lang)
-            }
-        } else {
-            LoadRDF(cmds[0])
-        }
+    val lang = cmd.getOptionValue("r", "TURTLE")
+    val csv = loadGraph(cmds[0], lang)
     logger.info("End RDF Graph Loading...")
     val transE: Embedding =
         when (cmd.getOptionValue("e")) {
@@ -72,6 +75,26 @@ fun main(args: Array<String>) {
             "TransU" -> if (cmd.hasOption("p")) TransU(cmd.getOptionValue("p")) else TransU()
             else -> if (cmd.hasOption("p")) TransE(cmd.getOptionValue("p")) else TransE()
         }
+    require(!cmd.hasOption("v") || (transE is TransE && !cmd.hasOption("l"))) {
+        "Validation is supported when training TransE or TransU"
+    }
+    val validationTriples =
+        cmd.getOptionValue("v")?.let { fileName ->
+            val validation = loadGraph(fileName, lang)
+            try {
+                validation.triples.toList()
+            } finally {
+                validation.model.close()
+            }
+        }
+
+    fun train() {
+        if (transE is TransE && validationTriples != null) {
+            transE.run(validationTriples)
+        } else {
+            transE.run()
+        }
+    }
     if (cmd.hasOption("s")) {
         val entities = csv.entities
         val relations = csv.relations
@@ -84,7 +107,7 @@ fun main(args: Array<String>) {
         logger.info("End Preparing (${timeElapsed}ms)")
         timeElapsed =
             measureTimeMillis {
-                transE.run()
+                train()
             }
         logger.info("End Learning (${timeElapsed}ms)")
         transE.saveVectors(cmd.getOptionValue("s"))
@@ -102,7 +125,7 @@ fun main(args: Array<String>) {
             logger.info("Start Learning")
             val timeElapsed =
                 measureTimeMillis {
-                    transE.run()
+                    train()
                 }
             logger.info("End Learning (${timeElapsed}ms)")
         }
