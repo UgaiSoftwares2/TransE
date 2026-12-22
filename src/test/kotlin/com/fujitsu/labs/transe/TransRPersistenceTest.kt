@@ -97,17 +97,68 @@ class TransRPersistenceTest {
 
     private fun writeVectorFile(
         file: File,
-        matrices: Array<Array<DoubleArray>>?,
+        matrices: Any?,
+        entityIds: Map<*, *> = mapOf(0 to "A", 1 to "B"),
+        relationIds: Map<*, *> = mapOf(0 to "r"),
+        entities: Array<DoubleArray?> = arrayOf(doubleArrayOf(0.0, 0.0), doubleArrayOf(1.0, 0.0)),
+        relations: Array<DoubleArray?> = arrayOf(doubleArrayOf(2.0, 0.0)),
     ) {
         ObjectOutputStream(file.outputStream()).use { output ->
-            output.writeObject(arrayOf(doubleArrayOf(0.0, 0.0), doubleArrayOf(1.0, 0.0)))
-            output.writeObject(arrayOf(doubleArrayOf(2.0, 0.0)))
-            output.writeObject(mutableMapOf(0 to "A", 1 to "B"))
-            output.writeObject(mutableMapOf(0 to "r"))
+            output.writeObject(entities)
+            output.writeObject(relations)
+            output.writeObject(entityIds)
+            output.writeObject(relationIds)
             if (matrices != null) {
                 output.writeObject("TransR:1")
                 output.writeObject(matrices)
             }
         }
+    }
+
+    @Test
+    fun invalidIdentifiersAreRejectedWithoutChangingLoadedModel() {
+        val file = temporaryFolder.newFile("identifiers.bin")
+        val original = arrayOf(arrayOf(doubleArrayOf(2.0, 0.0), doubleArrayOf(0.0, 2.0)))
+        val replacement = arrayOf(arrayOf(doubleArrayOf(1.0, 0.0), doubleArrayOf(0.0, 1.0)))
+        writeVectorFile(file, original)
+        val model = TransR()
+        model.loadVectors(file.path)
+        val predictions = model.predictTail0("A", "r")
+        val matrices = model.getRelationMatrixMap()
+
+        for (ids in listOf(mapOf(4 to "r"), mapOf("wrong" to "r"), mapOf(0 to 1), mapOf(0 to null), emptyMap<Any, Any>())) {
+            writeVectorFile(file, replacement, relationIds = ids)
+            assertThrows(IOException::class.java) { model.loadVectors(file.path) }
+        }
+        for (ids in listOf(mapOf(0 to "A", 2 to "B"), mapOf(0 to "A", 1 to "A"), mapOf(0 to "A"))) {
+            writeVectorFile(file, replacement, entityIds = ids)
+            assertThrows(IOException::class.java) { model.loadVectors(file.path) }
+        }
+        assertEquals(mapOf("A" to 0, "B" to 1), model.entity2id)
+        assertEquals(mapOf("r" to 0), model.relation2id)
+        assertEquals(matrices, model.getRelationMatrixMap())
+        assertEquals(predictions, model.predictTail0("A", "r"))
+        assertTrue(model.classify("A", "r", "B", 0.5))
+    }
+
+    @Test
+    fun nullVectorAndMatrixRowsAreRejectedWithoutChangingLoadedModel() {
+        val file = temporaryFolder.newFile("null-rows.bin")
+        val original = arrayOf(arrayOf(doubleArrayOf(2.0, 0.0), doubleArrayOf(0.0, 2.0)))
+        writeVectorFile(file, original)
+        val model = TransR()
+        model.loadVectors(file.path)
+        val predictions = model.predictTail0("A", "r")
+
+        writeVectorFile(file, arrayOf<Array<DoubleArray>?>(null))
+        assertThrows(IOException::class.java) { model.loadVectors(file.path) }
+        writeVectorFile(file, arrayOf(arrayOf(null, doubleArrayOf(0.0, 1.0))))
+        assertThrows(IOException::class.java) { model.loadVectors(file.path) }
+        writeVectorFile(file, original, entities = arrayOf(null, doubleArrayOf(1.0, 0.0)))
+        assertThrows(IOException::class.java) { model.loadVectors(file.path) }
+        writeVectorFile(file, original, relations = arrayOf(null))
+        assertThrows(IOException::class.java) { model.loadVectors(file.path) }
+        assertEquals(predictions, model.predictTail0("A", "r"))
+        assertTrue(model.classify("A", "r", "B", 0.5))
     }
 }
