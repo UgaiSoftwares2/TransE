@@ -2,8 +2,10 @@ package com.fujitsu.labs.transe
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.nd4j.linalg.api.buffer.DataType
+import org.nd4j.linalg.factory.Nd4j
 
 class TransRBatchTrainerTest {
     @Test
@@ -74,6 +76,90 @@ class TransRBatchTrainerTest {
             assertArrayEquals(doubleArrayOf(-0.05, 0.0), entities[2], tolerance)
             assertArrayEquals(doubleArrayOf(0.993, -0.002), matrices[0][0], tolerance)
             assertArrayEquals(doubleArrayOf(-0.004, 1.001), matrices[0][1], tolerance)
+        }
+    }
+
+    @Test
+    fun compactingMultipleBatchesPreservesSequentialUpdatesAndSharedRows() {
+        for (precision in listOf(DataType.DOUBLE, DataType.FLOAT)) {
+            val tolerance = if (precision == DataType.DOUBLE) 1e-9 else 1e-6
+            val entities = arrayOf(doubleArrayOf(0.2, 0.0), doubleArrayOf(0.1, -0.1), doubleArrayOf(-0.2, 0.2))
+            val expectedEntities = entities.map { it.copyOf() }.toTypedArray()
+            val relations = arrayOf(entities[0], doubleArrayOf(0.3, 0.1))
+            val expectedRelations = arrayOf(expectedEntities[0], relations[1].copyOf())
+            val matrices = arrayOf(
+                arrayOf(doubleArrayOf(1.0, 0.1), doubleArrayOf(-0.2, 0.8)),
+                arrayOf(doubleArrayOf(0.9, -0.1), doubleArrayOf(0.3, 1.0)),
+            )
+            val expectedMatrices = matrices.map { matrix -> matrix.map { it.copyOf() }.toTypedArray() }.toTypedArray()
+            val batches = listOf(
+                listOf(TransRTrainingSample(0, 1, 0, 0, 2), TransRTrainingSample(1, 0, 0, 2, 0)),
+                listOf(TransRTrainingSample(2, 0, 1, 1, 0)),
+                listOf(TransRTrainingSample(2, 1, 0, 2, 0)),
+            )
+            val expectedLoss = TransRBatchTrainer(expectedEntities, expectedRelations, expectedMatrices, false, 1.0, 0.1, precision).use { trainer ->
+                batches.forEach(trainer::train)
+                trainer.copyToHost()
+                trainer.loss()
+            }
+            val deviceBatches = batches.map { batch ->
+                TransRDeviceBatch(batch.first().relation, TransRDeviceSamples(
+                    Nd4j.createFromArray(*batch.map { it.head }.toIntArray()),
+                    Nd4j.createFromArray(*batch.map { it.tail }.toIntArray()),
+                    Nd4j.createFromArray(*batch.map { it.negativeHead }.toIntArray()),
+                    Nd4j.createFromArray(*batch.map { it.negativeTail }.toIntArray()),
+                ))
+            }
+            try {
+                TransRBatchTrainer(entities, relations, matrices, false, 1.0, 0.1, precision).use { trainer ->
+                    trainer.trainWindow(deviceBatches)
+                    trainer.copyToHost()
+                    assertEquals(expectedLoss, trainer.loss(), tolerance)
+                }
+            } finally {
+                for ((_, samples) in deviceBatches) {
+                    listOf(samples.heads, samples.tails, samples.negativeHeads, samples.negativeTails).forEach { it.close() }
+                }
+            }
+            for (i in entities.indices) assertArrayEquals(expectedEntities[i], entities[i], tolerance)
+            for (i in relations.indices) {
+                assertArrayEquals(expectedRelations[i], relations[i], tolerance)
+                for (row in matrices[i].indices) assertArrayEquals(expectedMatrices[i][row], matrices[i][row], tolerance)
+            }
+        }
+    }
+
+    @Test
+    fun combinedNormalizationEnforcesBothEntityConstraints() {
+        val entities = arrayOf(doubleArrayOf(2.0, 0.0), doubleArrayOf(0.0, 2.0))
+        val relations = arrayOf(doubleArrayOf(2.0, 0.0))
+        val matrices = arrayOf(arrayOf(doubleArrayOf(2.0, 0.0), doubleArrayOf(0.0, 2.0)))
+        TransRBatchTrainer(entities, relations, matrices, false, 1.0, 0.0).use { trainer ->
+            trainer.train(listOf(TransRTrainingSample(0, 1, 0, 1, 1)))
+            trainer.copyToHost()
+        }
+        assertArrayEquals(doubleArrayOf(0.5, 0.0), entities[0], 1e-9)
+        assertArrayEquals(doubleArrayOf(0.0, 0.5), entities[1], 1e-9)
+        assertArrayEquals(doubleArrayOf(1.0, 0.0), relations[0], 1e-9)
+    }
+
+    @Test
+    fun gpuInitializationRetainsSharedRowsAndTruncatedDistributions() {
+        for (precision in listOf(DataType.DOUBLE, DataType.FLOAT)) {
+            // A one-dimensional relation has the narrowest bounds (one sigma).
+            val entities = Array(64) { DoubleArray(1) }
+            val predicateOnly = Array(64) { DoubleArray(1) }
+            val relations = arrayOf(entities[0], *predicateOnly)
+            val matrices = Array(relations.size) { emptyArray<DoubleArray>() }
+            TransRBatchTrainer(entities + predicateOnly, relations, matrices, true, 1.0, 0.1, precision, entities.size).use { trainer ->
+                trainer.copyToHost()
+            }
+            assertTrue(entities.all { it[0].isFinite() && kotlin.math.abs(it[0]) <= 1.000001 })
+            assertTrue(predicateOnly.all { it[0].isFinite() && kotlin.math.abs(it[0]) <= 1.0 })
+            assertTrue(entities.any { it[0] != 0.0 })
+            assertTrue(predicateOnly.any { it[0] != 0.0 })
+            assertEquals(entities[0][0], relations[0][0], 0.0)
+            for (matrix in matrices) assertEquals(1.0, matrix[0][0], 0.0)
         }
     }
 }

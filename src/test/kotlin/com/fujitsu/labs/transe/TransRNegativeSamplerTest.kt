@@ -69,4 +69,35 @@ class TransRNegativeSamplerTest {
             for (index in triples.indices) assertFalse(sampler.canSample(index))
         }
     }
+
+    @Test
+    fun gpuPositiveSamplingGroupsBatchesByRelationAndSkipsUnusableTriples() {
+        val eligible = listOf(Triple(0, 1, 0), Triple(1, 2, 0), Triple(2, 0, 1))
+        val saturated = (0 until 3).flatMap { head -> (0 until 3).map { tail -> Triple(head, tail, 2) } }
+        val triples = eligible + saturated
+        sampler(3, triples, doubleArrayOf(0.5, 0.5, 0.5, 0.5)).use { sampler ->
+            val observed = mutableSetOf<Int>()
+            var samples = 0
+            sampler.forEachBatch(512, 17) { relation, batch ->
+                observed.add(relation)
+                val heads = batch.heads.toIntVector()
+                val tails = batch.tails.toIntVector()
+                val negativeHeads = batch.negativeHeads.toIntVector()
+                val negativeTails = batch.negativeTails.toIntVector()
+                assertTrue(heads.size in 1..17)
+                samples += heads.size
+                for (i in heads.indices) {
+                    assertTrue(Triple(heads[i], tails[i], relation) in eligible)
+                    assertFalse(Triple(negativeHeads[i], negativeTails[i], relation) in triples)
+                }
+            }
+            assertTrue(samples in 1..511)
+            assertEquals(setOf(0, 1), observed)
+        }
+        sampler(3, eligible, doubleArrayOf(0.5, 0.5)).use { sampler ->
+            var samples = 0L
+            sampler.forEachBatch(129, 16) { _, batch -> samples += batch.heads.length() }
+            assertEquals(129L, samples)
+        }
+    }
 }

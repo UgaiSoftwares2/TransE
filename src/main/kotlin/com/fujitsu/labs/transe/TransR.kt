@@ -371,6 +371,21 @@ open class TransR : Embedding {
         clearPredictionTables()
         relationVec = Array(relationNum) { DoubleArray(m) }
         entityVec = Array(entityNum) { DoubleArray(n) }
+        res = 0.0
+        if (transRBatchSize == 0) {
+            initializeCpuVectors()
+            trainingEntities = initializeTrainingEntities()
+            bfgs()
+        } else {
+            // Host matrices are populated only when the trained GPU parameters
+            // are exported. Shared vectors are aliased before GPU initialization.
+            a = Array(relationNum) { emptyArray() }
+            trainingEntities = initializeTrainingEntities()
+            if (trainingEntities.isNotEmpty() || relationVec.isNotEmpty()) trainBatches()
+        }
+    }
+
+    private fun initializeCpuVectors() {
         a = Array(relationNum) { Array(n) { DoubleArray(m) } }
         runBlocking {
             launch(Dispatchers.Default) {
@@ -400,12 +415,6 @@ open class TransR : Embedding {
                 }
             }
         }
-        trainingEntities = initializeTrainingEntities()
-        if (transRBatchSize == 0) {
-            bfgs()
-        } else {
-            trainBatches()
-        }
     }
 
     private fun sample(): TransRTrainingSample? {
@@ -426,32 +435,20 @@ open class TransR : Embedding {
 
     private fun trainBatches() {
         val samples = samplesPerEpoch()
-        if (samples == 0 || nepoch == 0) return
         logger.info("samples per epoch: $samples, ND4J batch size: $transRBatchSize, precision: $transRPrecision")
-        val tailProbabilities = DoubleArray(relationNum, ::tailProbability)
-        TransRNegativeSampler(trainingEntities.size, fbH, fbL, fbR, leftEntity, rightEntity, tailProbabilities).use { sampler ->
-            TransRBatchTrainer(trainingEntities, relationVec, a, l1Flag, margin, rate, transRPrecision).use { trainer ->
-                repeat(nepoch) { epoch ->
-                    val groups = List(samples) { randMax(fbH.size) }.filter(sampler::canSample).groupBy { fbR[it] }
-                    val batches = groups.values.flatMap { it.chunked(transRBatchSize) }.shuffled()
-                    trainer.resetLoss()
-                    // Generate negatives for several consecutive mini-batches
-                    // at once, keeping their endpoint indices on the device.
-                    for (window in batches.chunked(maxOf(1, 8192 / transRBatchSize))) {
-                        sampler.withSamples(window.flatten().toIntArray()) { endpoints ->
-                            var start = 0
-                            for (batch in window) {
-                                val end = start + batch.size
-                                trainer.train(fbR[batch.first()], endpoints.slice(start, end))
-                                start = end
-                            }
-                        }
+        TransRBatchTrainer(trainingEntities, relationVec, a, l1Flag, margin, rate, transRPrecision, entityVec.size).use { trainer ->
+            if (samples > 0 && nepoch > 0) {
+                val tailProbabilities = DoubleArray(relationNum, ::tailProbability)
+                TransRNegativeSampler(trainingEntities.size, fbH, fbL, fbR, leftEntity, rightEntity, tailProbabilities).use { sampler ->
+                    repeat(nepoch) { epoch ->
+                        trainer.resetLoss()
+                        sampler.forEachWindow(samples, transRBatchSize, trainer::trainWindow)
+                        res = trainer.loss()
+                        logger.info("epoch:$epoch $res")
                     }
-                    res = trainer.loss()
-                    logger.info("epoch:$epoch $res")
                 }
-                trainer.copyToHost()
             }
+            trainer.copyToHost()
         }
     }
 

@@ -119,4 +119,26 @@ class TransUTransRTest {
             assertTrue(values.values.all { (it as Double).isFinite() })
         }
     }
+
+    @Test
+    fun initializesGpuModelEvenWithoutTrainingEpochs() {
+        val params = temporaryFolder.newFile("initialize.properties")
+        params.writeText("n=3\nrate=0.001\nmethod=0\nmargin=1.0\nl1Flag=true\nnbatches=100\nnepoch=0\ntransr.precision=float32\n")
+        val model = TransUTransR(params.path)
+        model.prepare(listOf("A", "r"), listOf("r", "unused"), emptyList()).run()
+        assertTrue(model.entityVec.any { row -> row.any { it != 0.0 } })
+        for (matrix in model.getRelationMatrixMap().values) {
+            for (i in 0 until 3) for (j in 0 until 3) assertEquals(if (i == j) 1.0 else 0.0, matrix.getDouble(i, j), 0.0)
+        }
+        val saved = temporaryFolder.newFile("initialized.bin")
+        model.saveVectors(saved.path)
+        val restored = TransUTransR(params.path)
+        restored.loadVectors(saved.path)
+        assertEquals(model.predictTail0("A", "r"), restored.predictTail0("A", "r"))
+        ObjectInputStream(saved.inputStream()).use {
+            val entities = it.readObject() as Array<*>
+            val relations = it.readObject() as Array<*>
+            assertTrue(entities[model.entity2id.getValue("r")] === relations[model.relation2id.getValue("r")])
+        }
+    }
 }
