@@ -74,6 +74,11 @@ abstract class Embedding {
 
     private var entityTree0: KDTree<String>? = null
 
+    protected fun clearEmbeddingTrees() {
+        entityTree0 = null
+        relationTree0 = null
+    }
+
     fun getEntityTree(): KDTree<String> {
         if (entityTree0 == null) {
             entityTree0 = KDTree(entityVec, entities?.toTypedArray())
