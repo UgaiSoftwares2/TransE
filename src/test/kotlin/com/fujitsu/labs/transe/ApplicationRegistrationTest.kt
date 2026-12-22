@@ -45,6 +45,14 @@ class ApplicationRegistrationTest {
             val response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString())
             assertEquals(response.body(), 200, response.statusCode())
             assertTrue(response.body().contains("general script to edit RDF/XML graph"))
+            for (body in listOf("""[["A","r"]]""", """[["A","r","B","C"]]""")) {
+                val invalid =
+                    HttpRequest.newBuilder(request.uri())
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString(body))
+                        .build()
+                assertEquals(400, HttpClient.newHttpClient().send(invalid, HttpResponse.BodyHandlers.ofString()).statusCode())
+            }
         } finally {
             server.stop(0)
         }

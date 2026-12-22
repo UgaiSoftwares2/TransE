@@ -6,6 +6,7 @@ import com.fujitsu.labs.transe.LoadQuery
 import com.fujitsu.labs.transe.LoadRDF
 import io.swagger.v3.oas.annotations.Operation
 import jakarta.inject.Singleton
+import jakarta.ws.rs.BadRequestException
 import jakarta.ws.rs.Consumes
 import jakarta.ws.rs.POST
 import jakarta.ws.rs.Path
@@ -76,5 +77,9 @@ class QueryServer {
      * @param query A list of lists, where each inner list represents a triple in the format [subject, predicate, object].
      * @return A list of Triple objects.
      */
-    private fun makeTripleList(query: List<List<String>>): List<Triple<String, String, String>> = query.map { Triple(it[0], it[1], it[2]) }
+    private fun makeTripleList(query: List<List<String>>): List<Triple<String, String, String>> =
+        query.map {
+            if (it.size != 3) throw BadRequestException("Each query row must contain exactly three elements")
+            Triple(it[0], it[1], it[2])
+        }
 }
