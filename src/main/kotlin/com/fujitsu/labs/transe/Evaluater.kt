@@ -53,8 +53,7 @@ class Evaluater {
                 val predict0 = transE.predictHead0(it.third, it.second)
                 val rank = predict0.toList().indexOf(Pair(it.first, predict0[it.first]))
                 logger.debug("Rank = $rank")
-                logger.debug("${predict0.size} : ${predict0.toList()[0]}")
-                logger.debug("${predict0.size} : ${predict0.toList()[1]}")
+                logger.debug { "${predict0.size} : ${predict0.entries.take(2)}" }
                 if (rank == -1) {
                     zero++
                 } else {
