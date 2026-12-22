@@ -233,10 +233,8 @@ open class TransR : Embedding {
                     ids.set(replacement)
                 }
                 updateBatch(pairs)
-                for ((relation, ids) in endpoints) {
-                    seenEndpoints[relation].or(ids)
-                    enforceConstraints(relation, ids)
-                }
+                for ((relation, ids) in endpoints) seenEndpoints[relation].or(ids)
+                enforceConstraints(endpoints)
                 start = end
                 batch++
             }
@@ -244,7 +242,7 @@ open class TransR : Embedding {
         }
         // A later update can change a shared entity or its projection. Recheck every observed positive and negative endpoint.
         // Scaling an entity down cannot violate a constraint already checked with another fixed matrix.
-        for (relation in seenEndpoints.indices) enforceConstraints(relation, seenEndpoints[relation])
+        enforceConstraints(seenEndpoints.indices.associateWith { seenEndpoints[it] })
     }
 
     internal fun updateBatch(pairs: List<TrainingPair>) {
@@ -289,36 +287,47 @@ open class TransR : Embedding {
         updateGradients(gradients)
     }
 
-    private fun enforceConstraints(
-        relation: Int,
-        endpoints: BitSet,
-    ) {
-        norm(relationVec[relation])
-        var entity = endpoints.nextSetBit(0)
-        while (entity >= 0) {
-            val vector = trainingEntities[entity]
-            norm(vector)
-            constrainProjection(vector, a[relation])
-            entity = endpoints.nextSetBit(entity + 1)
+    internal fun enforceConstraints(endpoints: Map<Int, BitSet>) {
+        // Multiple entity IDs can refer to the same parameter row. Group by array identity
+        // so each worker exclusively owns every row it changes.
+        val relationsByVector = LinkedHashMap<DoubleArray, MutableList<Int>>()
+        for ((relation, ids) in endpoints) {
+            norm(relationVec[relation])
+            var entity = ids.nextSetBit(0)
+            while (entity >= 0) {
+                val relations = relationsByVector.getOrPut(trainingEntities[entity]) { mutableListOf() }
+                if (relations.lastOrNull() != relation) relations.add(relation)
+                entity = ids.nextSetBit(entity + 1)
+            }
+        }
+        val rows = relationsByVector.entries.toList()
+        parallelRowRanges(rows.size, threads) { start, end ->
+            // The scratch vector is private to this worker and reused across all projections.
+            val projected = DoubleArray(m)
+            for (index in start until end) {
+                val (vector, relations) = rows[index]
+                norm(vector)
+                var maxSquaredLength = 1.0
+                for (relation in relations) {
+                    val matrix = a[relation]
+                    projected.fill(0.0)
+                    for (row in vector.indices) {
+                        val value = vector[row]
+                        val weights = matrix[row]
+                        for (column in projected.indices) projected[column] += value * weights[column]
+                    }
+                    var squaredLength = 0.0
+                    for (value in projected) squaredLength += value * value
+                    check(squaredLength.isFinite()) { "Non-finite TransR projection" }
+                    maxSquaredLength = maxOf(maxSquaredLength, squaredLength)
+                }
+                // Each relation constraint only reduces the length of the same vector.
+                // Their composition is equivalent to a single scaling by the strictest bound.
+                if (maxSquaredLength > 1.0) {
+                    val length = sqrt(maxSquaredLength)
+                    for (i in vector.indices) vector[i] /= length
+                }
+            }
         }
     }
-
-    // A finite projection onto the radial bound ||e M_r||_2 <= 1, leaving the learned matrix unchanged.
-    private fun constrainProjection(
-        vector: DoubleArray,
-        matrix: Array<DoubleArray>,
-    ) {
-        var squaredLength = 0.0
-        for (column in 0 until m) {
-            var projected = 0.0
-            for (row in 0 until n) projected += vector[row] * matrix[row][column]
-            squaredLength += projected * projected
-        }
-        check(squaredLength.isFinite()) { "Non-finite TransR projection" }
-        if (squaredLength > 1.0) {
-            val length = sqrt(squaredLength)
-            for (i in vector.indices) vector[i] /= length
-        }
-    }
-
 }

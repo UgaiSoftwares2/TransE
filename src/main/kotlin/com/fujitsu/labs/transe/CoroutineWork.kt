@@ -229,15 +229,21 @@ internal fun <T> parallelGradients(pairs: List<T>, threads: Int, accumulate: (T,
 }
 
 internal fun parallelRows(count: Int, threads: Int, action: (Int) -> Unit) {
+    parallelRowRanges(count, threads) { start, end ->
+        for (i in start until end) action(i)
+    }
+}
+
+internal fun parallelRowRanges(count: Int, threads: Int, action: (Int, Int) -> Unit) {
     val workers = minOf(threads, (count / 128).coerceAtLeast(1))
     if (workers == 1) {
-        for (i in 0 until count) action(i)
+        action(0, count)
     } else runBlocking {
         repeat(workers) { worker ->
             launch(Dispatchers.Default) {
                 val start = (worker.toLong() * count / workers).toInt()
                 val end = ((worker + 1L) * count / workers).toInt()
-                for (i in start until end) action(i)
+                action(start, end)
             }
         }
     }
