@@ -10,8 +10,41 @@ import java.util.SplittableRandom
 /** Scores are written to disjoint array slots; ties use candidate order. */
 internal class CandidateScores(private val names: List<String>, private val scores: DoubleArray) {
     fun ranked(include: (Double) -> Boolean = { true }): Map<String, Double> {
-        val order = scores.indices.filter { include(scores[it]) }.sortedBy { scores[it] }
-        return order.associateTo(LinkedHashMap(order.size)) { names[it] to scores[it] }
+        var order = IntArray(scores.size)
+        var count = 0
+        for (i in scores.indices) if (include(scores[i])) order[count++] = i
+        if (count == 0) return emptyMap()
+
+        // Stable merge sort over primitive candidate indices. Equal scores retain candidate order.
+        var scratch = IntArray(count)
+        var width = 1
+        while (width < count) {
+            var start = 0
+            while (start < count) {
+                val middle = start + minOf(width, count - start)
+                val end = middle + minOf(width, count - middle)
+                var left = start
+                var right = middle
+                var destination = start
+                while (left < middle && right < end) {
+                    if (scores[order[left]].compareTo(scores[order[right]]) <= 0) scratch[destination++] = order[left++]
+                    else scratch[destination++] = order[right++]
+                }
+                if (left < middle) order.copyInto(scratch, destination, left, middle)
+                if (right < end) order.copyInto(scratch, destination, right, end)
+                start = end
+            }
+            val previous = order
+            order = scratch
+            scratch = previous
+            width = if (width > count / 2) count else width * 2
+        }
+        val result = LinkedHashMap<String, Double>(count)
+        for (i in 0 until count) {
+            val index = order[i]
+            result[names[index]] = scores[index]
+        }
+        return result
     }
 
     fun rank(target: String): Int? {
@@ -31,16 +64,28 @@ internal class CandidateScores(private val names: List<String>, private val scor
     }
 }
 
-internal fun scoreCandidates(ids: IntArray, names: List<String>, threads: Int, workPerCandidate: Int, score: (Int) -> Double): CandidateScores {
+internal fun scoreCandidates(ids: IntArray, names: List<String>, threads: Int, workPerCandidate: Int, score: (Int) -> Double): CandidateScores =
+    scoreCandidatesWithWorker(ids, names, threads, workPerCandidate) { score }
+
+/** Each scorer owns its temporary storage for the duration of this query. */
+internal fun scoreCandidatesWithWorker(
+    ids: IntArray,
+    names: List<String>,
+    threads: Int,
+    workPerCandidate: Int,
+    createScorer: () -> (Int) -> Double,
+): CandidateScores {
     val scores = DoubleArray(ids.size)
     // Small vectors and short candidate lists are faster in a tight sequential loop.
     val workers = minOf(threads, ids.size, (ids.size.toLong() * workPerCandidate / 100_000).coerceIn(1, threads.toLong()).toInt())
     if (workers <= 1) {
+        val score = createScorer()
         for (i in ids.indices) scores[i] = score(ids[i])
     } else {
         runBlocking {
             repeat(workers) { worker ->
                 launch(Dispatchers.Default) {
+                    val score = createScorer()
                     val start = (worker.toLong() * ids.size / workers).toInt()
                     val end = ((worker + 1L) * ids.size / workers).toInt()
                     for (i in start until end) scores[i] = score(ids[i])

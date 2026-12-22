@@ -143,6 +143,41 @@ class CoroutineWorkTest {
     }
 
     @Test
+    fun primitiveRankingMatchesStableSortingForAllThresholds() {
+        val values = doubleArrayOf(3.0, -0.0, 0.0, Double.NaN, 2.0, 2.0, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY, 1.0)
+        for (count in listOf(0, 1, 2, 127, 128, 129, 1025)) {
+            val names = List(count) { "candidate-$it" }
+            val scores = DoubleArray(count) { values[it % values.size] }
+            val candidates = CandidateScores(names, scores)
+            for (threshold in listOf(Double.NEGATIVE_INFINITY, 0.0, 2.0, Double.POSITIVE_INFINITY, Double.NaN)) {
+                val expected = scores.indices.filter { scores[it] < threshold }.sortedBy { scores[it] }.associate { names[it] to scores[it] }
+                val actual = candidates.ranked { it < threshold }
+                assertEquals(expected, actual)
+                assertEquals(expected.keys.toList(), actual.keys.toList())
+            }
+            val expected = scores.indices.sortedBy { scores[it] }.associate { names[it] to scores[it] }
+            assertEquals(expected.keys.toList(), candidates.ranked().keys.toList())
+            assertEquals(expected, candidates.ranked())
+        }
+    }
+
+    @Test
+    fun parallelPredictionScorersOwnTheirScratchStorage() {
+        val count = 4099
+        val ids = IntArray(count) { it }
+        val names = ids.map { "e$it" }
+        val scores = scoreCandidatesWithWorker(ids, names, 8, 500) {
+            val scratch = DoubleArray(4)
+            val score: (Int) -> Double = { id ->
+                for (i in scratch.indices) scratch[i] = id.toDouble() + i
+                scratch.sum()
+            }
+            score
+        }.ranked()
+        for (id in ids) assertEquals(4.0 * id + 6.0, scores.getValue(names[id]), 0.0)
+    }
+
+    @Test
     fun trainedModelsKeepFiniteScoresAndRoundTripWithParallelUpdates() {
         val config = Files.createTempFile("coroutine-test", ".properties")
         val saved = Files.createTempFile("coroutine-test", ".bin")

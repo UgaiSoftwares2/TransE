@@ -222,7 +222,19 @@ open class TransH : Embedding {
     internal override fun relationScores(head: String, tail: String): CandidateScores {
         val h = entity2id[head] ?: return CandidateScores.fromMap(emptyMap())
         val t = entity2id[tail] ?: return CandidateScores.fromMap(emptyMap())
-        return candidateScores(false, entityVec[h].size) { score(h, t, it) }
+        val difference = arraySub(entityVec[h], entityVec[t])
+        return candidateScores(false, difference.size) { r ->
+            val normal = normals[r]
+            val translation = relationVec[r]
+            var projection = 0.0
+            for (i in difference.indices) projection += difference[i] * normal[i]
+            var result = 0.0
+            for (i in difference.indices) {
+                val value = difference[i] - projection * normal[i] + translation[i]
+                result += if (useL1Distance) abs(value) else value * value
+            }
+            result
+        }
     }
 
     override fun classify(

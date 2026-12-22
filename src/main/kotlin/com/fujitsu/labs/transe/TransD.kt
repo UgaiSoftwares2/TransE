@@ -49,7 +49,23 @@ class TransD : Embedding {
     internal override fun relationScores(head: String, tail: String): CandidateScores {
         val h = entity2id.getValue(head)
         val t = entity2id.getValue(tail)
-        return candidateScores(false, n) { r -> euc.d(arraySub(project(t, r), project(h, r)), relationVec[r]) }
+        val headVector = entityVec[h]
+        val tailVector = entityVec[t]
+        val headDot = projectionDot(h)
+        val tailDot = projectionDot(t)
+        return candidateScoresWithWorker(false, n) {
+            val difference = DoubleArray(m)
+            val scorer: (Int) -> Double = { r ->
+                val direction = relationTransVec[r]
+                for (i in difference.indices) {
+                    val projectedHead = headVector[i] + headDot * direction[i]
+                    val projectedTail = tailVector[i] + tailDot * direction[i]
+                    difference[i] = projectedTail - projectedHead
+                }
+                euc.d(difference, relationVec[r])
+            }
+            scorer
+        }
     }
 
     /**
@@ -92,7 +108,7 @@ class TransD : Embedding {
         return (euc.d(tmp2, arrayAdd(tmp1, relationVec[relation2id[relation]!!])) < score)
     }
 
-    private fun projectionDot(entity: Int, relation: Int): Double {
+    private fun projectionDot(entity: Int): Double {
         val vector = entityVec[entity]
         val direction = entityTransVec[entity]
         var sum = 0.0
@@ -103,14 +119,14 @@ class TransD : Embedding {
     private fun project(entity: Int, relation: Int): DoubleArray {
         val vector = entityVec[entity]
         val projection = relationTransVec[relation]
-        val dot = projectionDot(entity, relation)
+        val dot = projectionDot(entity)
         return DoubleArray(m) { i -> vector[i] + dot * projection[i] }
     }
 
     private fun projectedDistance(query: DoubleArray, entity: Int, relation: Int): Double {
         val vector = entityVec[entity]
         val projection = relationTransVec[relation]
-        val dot = projectionDot(entity, relation)
+        val dot = projectionDot(entity)
         var squared = 0.0
         for (i in query.indices) {
             val delta = query[i] - (vector[i] + dot * projection[i])

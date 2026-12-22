@@ -174,12 +174,22 @@ abstract class Embedding {
     internal open fun headScores(relation: String, tail: String) = CandidateScores.fromMap(predictHead0(relation, tail))
     internal open fun relationScores(head: String, tail: String) = CandidateScores.fromMap(predictRelation0(head, tail))
 
-    internal fun candidateScores(entityCandidates: Boolean, work: Int, excluded: Set<String> = emptySet(), score: (Int) -> Double): CandidateScores {
+    internal fun candidateScores(entityCandidates: Boolean, work: Int, excluded: Set<String> = emptySet(), score: (Int) -> Double): CandidateScores =
+        candidateScoresWithWorker(entityCandidates, work, excluded) { score }
+
+    internal fun candidateScoresWithWorker(entityCandidates: Boolean, work: Int, excluded: Set<String> = emptySet(), createScorer: () -> (Int) -> Double): CandidateScores {
         val namesById = if (entityCandidates) id2entity else id2relation
         val count = if (entityCandidates) entityVec.size else relationVec.size
-        val ids = (0 until count).filter { namesById.getValue(it) !in excluded }.toIntArray()
-        val names = ids.map { namesById.getValue(it) }
-        return scoreCandidates(ids, names, threads, work, score)
+        val ids = IntArray(count)
+        val names = ArrayList<String>(count)
+        for (id in 0 until count) {
+            val name = namesById.getValue(id)
+            if (name in excluded) continue
+            ids[names.size] = id
+            names.add(name)
+        }
+        val candidates = if (names.size == count) ids else ids.copyOf(names.size)
+        return scoreCandidatesWithWorker(candidates, names, threads, work, createScorer)
     }
 
     fun predict(head: String, relation: String, tail: String, location: String, score: Double): Map<String, Double> {
@@ -357,11 +367,15 @@ abstract class Embedding {
 
     protected fun vectorDistance(first: DoubleArray, second: DoubleArray, squaredL2: Boolean = false): Double {
         var sum = 0.0
+        if (l1Flag) {
+            for (i in first.indices) sum += kotlin.math.abs(first[i] - second[i])
+            return sum
+        }
         for (i in first.indices) {
             val difference = first[i] - second[i]
-            sum += if (l1Flag) kotlin.math.abs(difference) else difference * difference
+            sum += difference * difference
         }
-        return if (l1Flag || squaredL2) sum else kotlin.math.sqrt(sum)
+        return if (squaredL2) sum else kotlin.math.sqrt(sum)
     }
 
     // The aligned models use the same serialization layout as TransU. The earlier coroutine

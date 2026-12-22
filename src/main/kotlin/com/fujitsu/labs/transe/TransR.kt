@@ -70,7 +70,7 @@ open class TransR : Embedding {
     internal override fun tailScores(head: String, relation: String): CandidateScores {
         val r = relation2id.getValue(relation)
         val query = arrayAdd(project(entity2id.getValue(head), r), relationVec[r])
-        return candidateScores(true, n * m) { projectedDistance(query, it, r) }
+        return candidateScoresWithWorker(true, n * m) { projectedScorer(query, r) }
     }
 
     /**
@@ -79,9 +79,15 @@ open class TransR : Embedding {
     override fun predictRelation0(head: String, tail: String): Map<String, Double> = relationScores(head, tail).ranked()
 
     internal override fun relationScores(head: String, tail: String): CandidateScores {
-        val h = entity2id.getValue(head)
-        val t = entity2id.getValue(tail)
-        return candidateScores(false, n * m) { r -> vectorDistance(projectDifference(h, t, r), relationVec[r], squaredL2 = true) }
+        val difference = arraySub(entityVec[entity2id.getValue(tail)], entityVec[entity2id.getValue(head)])
+        return candidateScoresWithWorker(false, n * m) {
+            val projected = DoubleArray(m)
+            val scorer: (Int) -> Double = { r ->
+                projectInto(difference, a[r], projected)
+                vectorDistance(projected, relationVec[r], squaredL2 = true)
+            }
+            scorer
+        }
     }
 
     /**
@@ -91,7 +97,7 @@ open class TransR : Embedding {
         val r = relation2id.getValue(relation)
         val query = arrayAdd(project(entity2id.getValue(head), r), relationVec[r])
         val names = candidates.toList()
-        return scoreCandidates(IntArray(names.size) { entity2id.getValue(names[it]) }, names, threads, n * m) { projectedDistance(query, it, r) }
+        return scoreCandidatesWithWorker(IntArray(names.size) { entity2id.getValue(names[it]) }, names, threads, n * m) { projectedScorer(query, r) }
     }
 
     override fun predictHead0(relation: String, tail: String): Map<String, Double> = headScores(relation, tail).ranked()
@@ -99,7 +105,7 @@ open class TransR : Embedding {
     internal override fun headScores(relation: String, tail: String): CandidateScores {
         val r = relation2id.getValue(relation)
         val query = arraySub(project(entity2id.getValue(tail), r), relationVec[r])
-        return candidateScores(true, n * m) { projectedDistance(query, it, r) }
+        return candidateScoresWithWorker(true, n * m) { projectedScorer(query, r) }
     }
 
     /**
@@ -108,35 +114,31 @@ open class TransR : Embedding {
     override fun classify(head: String, relation: String, tail: String, score: Double): Boolean {
         val r = relation2id.getValue(relation)
         val query = arrayAdd(project(entity2id.getValue(head), r), relationVec[r])
-        return projectedDistance(query, entity2id.getValue(tail), r) < score
+        return projectedScorer(query, r)(entity2id.getValue(tail)) < score
     }
 
     fun getRelationMatrixMap(): Map<String, org.nd4j.linalg.api.ndarray.INDArray> =
         id2relation.entries.associate { (id, name) -> name to org.nd4j.linalg.factory.Nd4j.create(a[id]) }
 
-    private fun projectedCoordinate(entity: DoubleArray, matrix: Array<DoubleArray>, coordinate: Int): Double {
-        var sum = 0.0
-        for (i in entity.indices) sum += matrix[i][coordinate] * entity[i]
-        return sum
+    private fun projectInto(vector: DoubleArray, matrix: Array<DoubleArray>, projected: DoubleArray) {
+        projected.fill(0.0)
+        for (row in vector.indices) {
+            val value = vector[row]
+            val weights = matrix[row]
+            for (column in projected.indices) projected[column] += value * weights[column]
+        }
     }
 
     private fun project(entity: Int, relation: Int): DoubleArray =
-        DoubleArray(relationVec[relation].size) { projectedCoordinate(entityVec[entity], a[relation], it) }
+        DoubleArray(relationVec[relation].size).also { projectInto(entityVec[entity], a[relation], it) }
 
-    private fun projectedDistance(query: DoubleArray, entity: Int, relation: Int): Double {
-        val vector = entityVec[entity]
+    private fun projectedScorer(query: DoubleArray, relation: Int): (Int) -> Double {
         val matrix = a[relation]
-        var squared = 0.0
-        for (i in query.indices) {
-            val delta = query[i] - projectedCoordinate(vector, matrix, i)
-            squared += if (l1Flag) abs(delta) else delta * delta
+        val projected = DoubleArray(query.size)
+        return { entity ->
+            projectInto(entityVec[entity], matrix, projected)
+            vectorDistance(query, projected, squaredL2 = true)
         }
-        return squared
-    }
-
-    private fun projectDifference(head: Int, tail: Int, relation: Int): DoubleArray {
-        val difference = arraySub(entityVec[tail], entityVec[head])
-        return DoubleArray(relationVec[relation].size) { projectedCoordinate(difference, a[relation], it) }
     }
 
     override fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransR {
