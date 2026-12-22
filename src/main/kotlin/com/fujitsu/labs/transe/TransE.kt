@@ -189,7 +189,7 @@ open class TransE : Embedding {
                         sum1++
                         sum2 += value
                     }
-                    leftNum.put(i, if (sum1 == 0.0) 1.0 else sum2 / sum1)
+                    leftNum.put(i, if (sum1 == 0.0) 0.0 else sum2 / sum1)
                 }
             }
             launch(Dispatchers.Default) {
@@ -200,7 +200,7 @@ open class TransE : Embedding {
                         sum1++
                         sum2 += value
                     }
-                    rightNum.put(i, if (sum1 == 0.0) 1.0 else sum2 / sum1)
+                    rightNum.put(i, if (sum1 == 0.0) 0.0 else sum2 / sum1)
                 }
             }
         }

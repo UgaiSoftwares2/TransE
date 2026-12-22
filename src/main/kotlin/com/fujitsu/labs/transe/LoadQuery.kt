@@ -64,14 +64,14 @@ class LoadQuery {
             head = variable.first
             relation = fixURI(second)
             tail = fixURI(third)
-            exps.add(Exp(head, second, third, head, "head", variable.second))
+            exps.add(Exp(head, graphIdentifier(second), graphIdentifier(third), head, "head", variable.second))
             queryString = queryString + "?$head $relation $tail .\n"
         } else if (isVar(second)) {
             val variable = parseVar(second)
             relation = variable.first
             head = fixURI(first)
             tail = fixURI(third)
-            exps.add(Exp(first, relation, third, relation, "relation", variable.second))
+            exps.add(Exp(graphIdentifier(first), relation, graphIdentifier(third), relation, "relation", variable.second))
             queryString = queryString + "$head ?$relation $tail .\n"
         } else if (isVar(third)) {
             logger.debug("Third")
@@ -79,7 +79,7 @@ class LoadQuery {
             tail = variable.first
             head = fixURI(first)
             relation = fixURI(second)
-            exps.add(Exp(first, second, tail, tail, "tail", variable.second))
+            exps.add(Exp(graphIdentifier(first), graphIdentifier(second), tail, tail, "tail", variable.second))
             queryString = queryString + "$head $relation ?$tail .\n"
         } else {
             head = fixURI0(first)
@@ -107,21 +107,7 @@ class LoadQuery {
 
     fun getQueryString() = queryString
 
-    private fun fixURI(str: String): String {
-        if (!str.startsWith("http")) {
-            return "ex:" + str
-        } else {
-            return "<$str>"
-        }
-    }
+    private fun fixURI(str: String): String = "<${graphIdentifier(str)}>"
 
-    private fun fixURI0(str: String): String {
-        if (isVar0(str)) {
-            return str
-        } else if (!str.startsWith("http")) {
-            return "ex:" + str
-        } else {
-            return "<$str>"
-        }
-    }
+    private fun fixURI0(str: String): String = if (isVar0(str)) str else fixURI(str)
 }

@@ -266,12 +266,13 @@ abstract class Embedding {
 
     protected fun randMax(x: Int): Int = (srandom.nextDouble() * x).toInt()
 
-    private fun negativeEntity(
+    @JvmOverloads
+    protected fun negativeEntity(
         head: Int,
         tail: Int,
         relation: Int,
         corruptTail: Boolean,
-        candidateCount: Int,
+        candidateCount: Int = entityNum,
     ): Int? {
         if (candidateCount == 0) return null
         repeat(minOf(candidateCount, 32)) {

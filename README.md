@@ -76,6 +76,8 @@ Gradle から直接実行することもできます。
 CSV・TSV の場合は、主語、述語、目的語の順で記述し、
 `-r CSV` または `-r TSV` を指定します。
 
+CSV/TSV identifiers are normalized to absolute IRIs. For vector files trained with older versions using short identifiers, retrain on the original CSV/TSV using the current loader and save with -s before loading with -l. Invalid identifiers (including unescaped whitespace) are rejected.
+
 クエリファイルも同じ順序のヘッダーなし CSV で記述します。
 
 上の RDF の例を `graph.ttl` に保存し、次の内容を `query.csv` に保存すると、
