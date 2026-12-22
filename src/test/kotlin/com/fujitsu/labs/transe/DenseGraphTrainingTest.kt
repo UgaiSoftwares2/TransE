@@ -14,4 +14,11 @@ class DenseGraphTrainingTest {
             assertEquals(setOf("A"), model.predictTail0("A", "r").keys)
         }
     }
+
+    @Test
+    fun oppositeSideOffersNegativeCandidate() {
+        val model = TransE()
+        model.prepare(listOf("A", "B"), listOf("r"), listOf(Triple("A", "A", "r"), Triple("A", "B", "r")))
+        assertEquals(1 to false, model.sampleNegative(0, 0, 0, true))
+    }
 }

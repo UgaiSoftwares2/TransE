@@ -182,13 +182,7 @@ class ComplEx : Embedding {
                 entityTmp = entityVec.clone()
                 for (k in 0 until samplesInBatch(batch)) {
                     val i = randMax(fbH.size)
-                    var corruptTail = randMax(2) == 0
-                    var replacement = negativeEntity(fbH[i], fbL[i], fbR[i], corruptTail)
-                    if (replacement == null) {
-                        corruptTail = !corruptTail
-                        replacement = negativeEntity(fbH[i], fbL[i], fbR[i], corruptTail)
-                    }
-                    val j = replacement ?: continue
+                    val (j, corruptTail) = sampleNegative(fbH[i], fbL[i], fbR[i], randMax(2) == 0) ?: continue
                     if (corruptTail) {
                         trainKb(fbH[i], fbL[i], fbR[i], fbH[i], j, fbR[i])
                     } else {
