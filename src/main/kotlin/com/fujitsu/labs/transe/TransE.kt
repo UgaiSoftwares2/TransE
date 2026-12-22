@@ -16,7 +16,7 @@ import kotlin.system.measureTimeMillis
  * TransEを用いた学習、予測を行うクラス.
  * @author ugai@fujitsu.com
  */
-class TransE : Embedding {
+open class TransE : Embedding {
     private val logger = KotlinLogging.logger {}
 
     private val leftEntity: MutableMap<Int, MutableMap<Int, Int>> = mutableMapOf()
@@ -24,8 +24,8 @@ class TransE : Embedding {
     private val leftNum: MutableMap<Int, Double?> = mutableMapOf()
     private val rightNum: MutableMap<Int, Double?> = mutableMapOf()
 
-    private var relationTmp: Array<DoubleArray> = arrayOf()
-    private var entityTmp: Array<DoubleArray> = arrayOf()
+    protected open val trainingEntityVec: Array<DoubleArray>
+        get() = entityVec
 
     constructor(fileName: String) : super(fileName)
     constructor() : super()
@@ -135,6 +135,18 @@ class TransE : Embedding {
         relations: List<String>,
         triples: List<Triple<String, String, String>>,
     ): TransE {
+        entity2id.clear()
+        relation2id.clear()
+        id2entity.clear()
+        id2relation.clear()
+        leftEntity.clear()
+        rightEntity.clear()
+        leftNum.clear()
+        rightNum.clear()
+        fbH.clear()
+        fbL.clear()
+        fbR.clear()
+        ok.clear()
         runBlocking {
             launch(Dispatchers.Default) {
                 for (i in 0 until entities.size) {
@@ -180,7 +192,7 @@ class TransE : Embedding {
                 for (i in 0 until relationNum) {
                     var sum1 = 0.0
                     var sum2 = 0.0
-                    for (value in leftEntity[i]!!.values) {
+                    for (value in leftEntity[i].orEmpty().values) {
                         sum1++
                         sum2 += value
                     }
@@ -191,7 +203,7 @@ class TransE : Embedding {
                 for (i in 0 until relationNum) {
                     var sum1 = 0.0
                     var sum2 = 0.0
-                    for (value in rightEntity[i]!!.values) {
+                    for (value in rightEntity[i].orEmpty().values) {
                         sum1++
                         sum2 += value
                     }
@@ -206,80 +218,77 @@ class TransE : Embedding {
 
     override fun run() {
         logger.info("Start Initializing")
-        var timeElapsed =
-            measureTimeMillis {
-                relationVec = Array(relationNum) { DoubleArray(n) }
-                entityVec = Array(entityNum) { DoubleArray(n) }
-                runBlocking {
-                    launch(Dispatchers.Default) {
-                        for (i in 0 until relationNum) {
-                            for (ii in 0 until n) {
-                                relationVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
-                            }
-                            norm(relationVec[i])
-                        }
-                    }
-                    launch(Dispatchers.Default) {
-                        for (i in 0 until entityNum) {
-                            for (ii in 0 until n) {
-                                entityVec[i][ii] = randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
-                            }
-                            norm(entityVec[i])
-                        }
-                    }
-                }
-            }
+        val timeElapsed = measureTimeMillis { initializeVectors() }
+        entityNdMap0 = emptyMap()
+        relationNdMap0 = emptyMap()
         logger.info("End Initializing (${timeElapsed}ms)")
-        bfgs()
+        train()
     }
 
-    private fun bfgs() {
-        logger.info("Start BFGS")
-        res = 0.0
-        val batchsize = fbH.size / nbatches
-        logger.info("batchsize: $batchsize")
+    protected fun randomVector(): DoubleArray =
+        DoubleArray(n) {
+            randn(0.0, 1.0 / n, -6.0 / Math.sqrt(n.toDouble()), 6.0 / Math.sqrt(n.toDouble()))
+        }.also { norm(it) }
+
+    protected open fun initializeVectors() {
+        entityVec = Array(entityNum) { randomVector() }
+        relationVec = Array(relationNum) { randomVector() }
+    }
+
+    protected open fun samplesPerEpoch(): Int = (fbH.size / nbatches) * nbatches
+
+    private fun train() {
+        logger.info("Start Learning")
+        val vectors = trainingEntityVec
+        val samplesPerEpoch = samplesPerEpoch()
         for (epoch in 0 until nepoch) {
             res = 0.0
-            for (batch in 0 until nbatches) {
-                relationTmp = relationVec.clone()
-                entityTmp = entityVec.clone()
-                for (k in 0 until batchsize) {
-                    val i = randMax(fbH.size)
-                    var j = randMax(entityNum)
-                    var pr = 500.0
-                    if (method != 0) {
-                        pr = 1000.0 * rightNum[fbR[i]]!! / (rightNum[fbR[i]]!! + leftNum[fbR[i]]!!)
-                    }
-                    if (randMax(1000) < pr) {
-                        while (ok.contains(Triple(fbH[i], fbR[i], j))) {
-                            j = randMax(entityNum)
-                        }
-                        trainKb(fbH[i], fbL[i], fbR[i], fbH[i], j, fbR[i])
-                    } else {
-                        while (ok.contains(Triple(j, fbR[i], fbL[i])))
-                            j = randMax(entityNum)
-                        trainKb(fbH[i], fbL[i], fbR[i], j, fbL[i], fbR[i])
-                    }
-                    runBlocking {
-                        launch(Dispatchers.Default) {
-                            norm(relationTmp[fbR[i]])
-                        }
-                        launch(Dispatchers.Default) {
-                            norm(entityTmp[fbH[i]])
-                        }
-                        launch(Dispatchers.Default) {
-                            norm(entityTmp[fbL[i]])
-                        }
-                        launch(Dispatchers.Default) {
-                            norm(entityTmp[j])
-                        }
-                    }
+            for (k in 0 until samplesPerEpoch) {
+                val i = randMax(fbH.size)
+                val head = fbH[i]
+                val tail = fbL[i]
+                val relation = fbR[i]
+                val probability = if (method == 0) 500.0 else {
+                    1000.0 * rightNum[relation]!! / (rightNum[relation]!! + leftNum[relation]!!)
                 }
-                relationVec = relationTmp
-                entityVec = entityTmp
+                val corruptTail = randMax(1000) < probability
+                var replacement = randMax(vectors.size)
+                // Ordinary rejection sampling, with a bounded fallback for dense graphs.
+                var attempts = 0
+                while (isKnownCorruption(head, tail, relation, replacement, corruptTail) && attempts < vectors.size) {
+                    replacement = randMax(vectors.size)
+                    attempts++
+                }
+                val start = replacement
+                while (isKnownCorruption(head, tail, relation, replacement, corruptTail)) {
+                    replacement = (replacement + 1) % vectors.size
+                    if (replacement == start) break
+                }
+                val negativeHead = if (corruptTail) head else replacement
+                val negativeTail = if (corruptTail) replacement else tail
+                if (ok.contains(Triple(negativeHead, relation, negativeTail))) continue
+
+                trainKb(head, tail, relation, negativeHead, negativeTail, relation)
+                // Shared vectors may occur in several positions of the same triple.
+                norm(relationVec[relation])
+                norm(vectors[head])
+                norm(vectors[tail])
+                norm(vectors[replacement])
             }
             logger.info("epoch:$epoch $res")
         }
+    }
+
+    private fun isKnownCorruption(
+        head: Int,
+        tail: Int,
+        relation: Int,
+        replacement: Int,
+        corruptTail: Boolean,
+    ): Boolean = if (corruptTail) {
+        ok.contains(Triple(head, relation, replacement))
+    } else {
+        ok.contains(Triple(replacement, relation, tail))
     }
 
     private fun calcSum(
@@ -288,12 +297,13 @@ class TransE : Embedding {
         rel: Int,
     ): Double {
         var sum = 0.0
+        val vectors = trainingEntityVec
         if (l1Flag) {
             for (ii in 0 until n)
-                sum += Math.abs(entityVec[e2][ii] - entityVec[e1][ii] - relationVec[rel][ii])
+                sum += Math.abs(vectors[e2][ii] - vectors[e1][ii] - relationVec[rel][ii])
         } else {
             for (ii in 0 until n)
-                sum += Math.pow(entityVec[e2][ii] - entityVec[e1][ii] - relationVec[rel][ii], 2.0)
+                sum += Math.pow(vectors[e2][ii] - vectors[e1][ii] - relationVec[rel][ii], 2.0)
         }
         return sum
     }
@@ -306,29 +316,19 @@ class TransE : Embedding {
         e2B: Int,
         relB: Int,
     ) {
+        val vectors = trainingEntityVec
         for (ii in 0 until n) {
-            var x = 2.0 * (entityVec[e2A][ii] - entityVec[e1A][ii] - relationVec[relA][ii])
-            if (l1Flag) {
-                if (x > 0) {
-                    x = 1.0
-                } else {
-                    x = -1.0
-                }
-            }
-            relationTmp[relA][ii] -= -1.0 * rate * x
-            entityTmp[e1A][ii] -= -1.0 * rate * x
-            entityTmp[e2A][ii] += -1.0 * rate * x
-            x = 2.0 * (entityVec[e2B][ii] - entityVec[e1B][ii] - relationVec[relB][ii])
-            if (l1Flag) {
-                if (x > 0) {
-                    x = 1.0
-                } else {
-                    x = -1.0
-                }
-            }
-            relationTmp[relB][ii] -= rate * x
-            entityTmp[e1B][ii] -= rate * x
-            entityTmp[e2B][ii] += rate * x
+            // Compute both gradients before changing any shared parameter.
+            val positive = vectors[e2A][ii] - vectors[e1A][ii] - relationVec[relA][ii]
+            val negative = vectors[e2B][ii] - vectors[e1B][ii] - relationVec[relB][ii]
+            val positiveStep = rate * if (l1Flag) Math.signum(positive) else 2.0 * positive
+            val negativeStep = rate * if (l1Flag) Math.signum(negative) else 2.0 * negative
+            relationVec[relA][ii] += positiveStep
+            vectors[e1A][ii] += positiveStep
+            vectors[e2A][ii] -= positiveStep
+            relationVec[relB][ii] -= negativeStep
+            vectors[e1B][ii] -= negativeStep
+            vectors[e2B][ii] += negativeStep
         }
     }
 

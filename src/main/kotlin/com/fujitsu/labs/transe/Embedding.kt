@@ -309,5 +309,13 @@ abstract class Embedding {
             is MutableMap<*, *> -> id2relation = x as MutableMap<Int, String>
         }
         oos.close()
+        entity2id.clear()
+        entity2id.putAll(id2entity.entries.associate { it.value to it.key })
+        relation2id.clear()
+        relation2id.putAll(id2relation.entries.associate { it.value to it.key })
+        entityNum = entityVec.size
+        relationNum = relationVec.size
+        entityNdMap0 = emptyMap()
+        relationNdMap0 = emptyMap()
     }
 }
