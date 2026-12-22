@@ -307,28 +307,16 @@ class TransE : Embedding {
         relB: Int,
     ) {
         for (ii in 0 until n) {
-            var x = 2.0 * (entityVec[e2A][ii] - entityVec[e1A][ii] - relationVec[relA][ii])
-            if (l1Flag) {
-                if (x > 0) {
-                    x = 1.0
-                } else {
-                    x = -1.0
-                }
-            }
-            relationTmp[relA][ii] -= -1.0 * rate * x
-            entityTmp[e1A][ii] -= -1.0 * rate * x
-            entityTmp[e2A][ii] += -1.0 * rate * x
-            x = 2.0 * (entityVec[e2B][ii] - entityVec[e1B][ii] - relationVec[relB][ii])
-            if (l1Flag) {
-                if (x > 0) {
-                    x = 1.0
-                } else {
-                    x = -1.0
-                }
-            }
-            relationTmp[relB][ii] -= rate * x
-            entityTmp[e1B][ii] -= rate * x
-            entityTmp[e2B][ii] += rate * x
+            val positive = entityVec[e2A][ii] - entityVec[e1A][ii] - relationVec[relA][ii]
+            val negative = entityVec[e2B][ii] - entityVec[e1B][ii] - relationVec[relB][ii]
+            val positiveStep = rate * if (l1Flag) Math.signum(positive) else 2.0 * positive
+            val negativeStep = rate * if (l1Flag) Math.signum(negative) else 2.0 * negative
+            relationTmp[relA][ii] += positiveStep
+            entityTmp[e1A][ii] += positiveStep
+            entityTmp[e2A][ii] -= positiveStep
+            relationTmp[relB][ii] -= negativeStep
+            entityTmp[e1B][ii] -= negativeStep
+            entityTmp[e2B][ii] += negativeStep
         }
     }
 
