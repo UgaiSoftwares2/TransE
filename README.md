@@ -81,6 +81,47 @@ $\lVert hM_r + r - tM_r\rVert$ です。
 
 通常の ComplEx は `-e ComplEx` で選択できます。
 
+## TransH
+
+Wang, Zhang, Feng, Chen, [Knowledge Graph Embedding by Translating on Hyperplanes](https://doi.org/10.1609/aaai.v28i1.8870) (AAAI 2014) に基づく実装です。
+関係ごとに単位法線ベクトル $w_r$ と平行移動ベクトル $d_r$ を学習します。
+主語と目的語を関係の超平面に射影し、論文と同じ二乗L2スコアを使用します。
+
+$$
+f_r(h,t)=\|(h-(w_r^T h)w_r)+d_r-(t-(w_r^T t)w_r)\|_2^2
+$$
+
+スコアが小さいほど妥当なトリプルです。予測・分類の閾値も二乗L2スコアを指定します。
+マージンランキング損失と論文の式 (4) のソフト制約をミニバッチSGDで最適化し、
+各バッチで出現したパラメータの制約を一度ずつ加え、バッチ平均勾配を使用します。
+更新ごとに法線を単位長に正規化します。既知の正例を負例から除外します。
+
+```bash
+./gradlew run --args="-e TransH graph.ttl query.csv"
+./gradlew run --args="-e TransH -s transh.bin graph.ttl"
+./gradlew run --args="-e TransH -l transh.bin graph.ttl query.csv"
+```
+
+Kotlin API は他のモデルと同様に利用できます。
+
+```kotlin
+val graph = LoadRDF("graph.ttl")
+val model = TransH()
+model.prepare(graph.entities, graph.relations, graph.triples).run()
+val candidates = model.predictTail0("http://ex.com/A", "http://ex.com/r")
+```
+
+学習パラメータは `-p params.properties` で指定できます。
+
+- `n`: ベクトルの次元数（2以上）
+- `rate`, `margin`, `nepoch`: 学習率、マージン、エポック数
+- `nbatches`: 1エポックあたりのバッチ数（全トリプルを処理）
+- `method=0`: 一様負例生成、`method=1`: 論文のBernoulli負例生成（tph/hpt）
+- `transh.constraintWeight=0.25`: ソフト制約の重み $C$
+- `transh.epsilon=0.01`: 直交制約の許容値 $\epsilon$
+
+TransHは論文に合わせて常に二乗L2距離を使用します。保存ファイルには法線も含まれます。
+
 
 ## ビルド
 
