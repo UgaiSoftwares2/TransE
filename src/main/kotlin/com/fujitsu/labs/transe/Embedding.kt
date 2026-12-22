@@ -266,6 +266,28 @@ abstract class Embedding {
 
     protected fun randMax(x: Int): Int = (srandom.nextDouble() * x).toInt()
 
+    protected fun negativeEntity(
+        head: Int,
+        tail: Int,
+        relation: Int,
+        corruptTail: Boolean,
+    ): Int? {
+        if (entityNum == 0) return null
+        repeat(entityNum) {
+            val candidate = randMax(entityNum)
+            val triple = if (corruptTail) Triple(head, relation, candidate) else Triple(candidate, relation, tail)
+            if (triple !in ok) return candidate
+        }
+        val start = randMax(entityNum)
+        var candidate = start
+        do {
+            val triple = if (corruptTail) Triple(head, relation, candidate) else Triple(candidate, relation, tail)
+            if (triple !in ok) return candidate
+            candidate = (candidate + 1) % entityNum
+        } while (candidate != start)
+        return null
+    }
+
     protected fun add(
         e1: Int,
         e2: Int,
