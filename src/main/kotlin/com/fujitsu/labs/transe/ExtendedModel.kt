@@ -20,7 +20,8 @@ class ExtendedModel(private val transE: Embedding, private val model0: Model, pr
     val model: Model
 
     /**
-     * 予測結果のマップ
+     * Per-variable union of candidates across query rows, using the minimum score
+     * for each candidate. SPARQL joins may eliminate candidates from the result set.
      */
     val predictMap: Map<String, Map<String, Double>>
 
