@@ -23,8 +23,6 @@ class TransUComplEx : ComplEx {
         return this
     }
 
-    override fun samplesPerEpoch(): Int = fbH.size
-
     override fun initializeTrainingEntities(): Array<DoubleArray> = shareTrainingVectors(entityVec, relationVec, entity2id, id2relation)
 
     override fun validateLoadedVectors(

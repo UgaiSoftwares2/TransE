@@ -154,7 +154,7 @@ open class ComplEx : Embedding {
 
     protected open fun initializeTrainingEntities(): Array<DoubleArray> = entityVec
 
-    protected open fun samplesPerEpoch(): Int = (fbH.size / nbatches) * nbatches
+    protected open fun samplesPerEpoch(): Int = fbH.size
 
     override fun run() {
         logger.info("Start Initializing")
@@ -183,9 +183,9 @@ open class ComplEx : Embedding {
                 val corruptTail = randMax(2) == 0
                 val replacement = negativeEntity(head, tail, relation, corruptTail)
                 val replaceTail = if (replacement == null) !corruptTail else corruptTail
-                val j = replacement ?: negativeEntity(head, tail, relation, replaceTail) ?: continue
+                val j = replacement ?: negativeEntity(head, tail, relation, replaceTail)
                 updateWithLabel(head, tail, relation, 1)
-                updateWithLabel(if (replaceTail) head else j, if (replaceTail) j else tail, relation, -1)
+                if (j != null) updateWithLabel(if (replaceTail) head else j, if (replaceTail) j else tail, relation, -1)
             }
             logger.info("epoch:$epoch $res")
         }

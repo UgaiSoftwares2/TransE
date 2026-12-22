@@ -130,6 +130,24 @@ class TransUComplExTest {
         assertEquals(-7.0, model.predictTail0("r", "r").getValue("t"), 0.0)
     }
 
+    @Test
+    fun densePositiveIsLearnedWithDefaultBatchCount() {
+        val params = temporaryFolder.newFile("dense.properties")
+        params.writeText("n=1\nrate=0.1\nmethod=0\nmargin=1.0\nl1Flag=false\nnbatches=100\nnepoch=1\ncomplex.regWeight=0.0\n")
+        for (shared in listOf(false, true)) {
+            val model =
+                object : ComplEx(params.path) {
+                    override fun initializeTrainingEntities(): Array<DoubleArray> {
+                        entityVec[0] = doubleArrayOf(1.0, 2.0)
+                        relationVec[0] = doubleArrayOf(1.0, 2.0)
+                        return if (shared) shareTrainingVectors(entityVec, relationVec, entity2id, id2relation) else entityVec
+                    }
+                }
+            model.prepare(listOf("r"), listOf("r"), listOf(Triple("r", "r", "r"))).run()
+            assertTrue(model.predictTail0("r", "r").getValue("r") < -5.0)
+        }
+    }
+
     private fun assertSharedRows(
         file: File,
         model: TransUComplEx,
