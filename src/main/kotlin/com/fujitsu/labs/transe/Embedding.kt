@@ -266,24 +266,6 @@ abstract class Embedding {
 
     protected fun randMax(x: Int): Int = (srandom.nextDouble() * x).toInt()
 
-    protected fun clearPredictionCaches() {
-        entityNdMap0 = emptyMap()
-        relationNdMap0 = emptyMap()
-    }
-
-    protected fun resetTrainingData() {
-        id2entity.clear()
-        id2relation.clear()
-        entity2id.clear()
-        relation2id.clear()
-        entity2num.clear()
-        ok.clear()
-        fbH.clear()
-        fbL.clear()
-        fbR.clear()
-        clearPredictionCaches()
-    }
-
     @JvmOverloads
     protected fun negativeEntity(
         head: Int,
@@ -318,9 +300,28 @@ abstract class Embedding {
         tail: Int,
         relation: Int,
         corruptTail: Boolean,
+        candidateCount: Int = entityNum,
     ): Pair<Int, Boolean>? {
-        negativeEntity(head, tail, relation, corruptTail)?.let { return it to corruptTail }
-        return negativeEntity(head, tail, relation, !corruptTail)?.let { it to !corruptTail }
+        negativeEntity(head, tail, relation, corruptTail, candidateCount)?.let { return it to corruptTail }
+        return negativeEntity(head, tail, relation, !corruptTail, candidateCount)?.let { it to !corruptTail }
+    }
+
+    protected fun clearPredictionCaches() {
+        entityNdMap0 = emptyMap()
+        relationNdMap0 = emptyMap()
+    }
+
+    protected fun resetTrainingData() {
+        id2entity.clear()
+        id2relation.clear()
+        entity2id.clear()
+        relation2id.clear()
+        entity2num.clear()
+        ok.clear()
+        fbH.clear()
+        fbL.clear()
+        fbR.clear()
+        clearPredictionCaches()
     }
 
     protected fun add(
@@ -350,6 +351,15 @@ abstract class Embedding {
 
     protected open fun writeModelData(output: ObjectOutputStream) {
         // The original vector-only format requires no additional data.
+    }
+
+    protected open fun validateLoadedVectors(
+        entities: Array<DoubleArray>,
+        relations: Array<DoubleArray>,
+        entityIds: Map<Int, String>,
+        relationIds: Map<Int, String>,
+    ) {
+        // Vector-only models do not require shared rows.
     }
 
     protected open fun readModelData(
@@ -414,6 +424,7 @@ abstract class Embedding {
             val relationIds = readIdentifiers(input, relations.size, "relation")
             val entityNames = entityIds.entries.associate { it.value to it.key }
             val relationNames = relationIds.entries.associate { it.value to it.key }
+            validateLoadedVectors(entities, relations, entityIds, relationIds)
             readModelData(input, entities, relations)
 
             entityVec = entities

@@ -1,44 +1,49 @@
-# TransE (TransU実装ブランチ)
+# TransE / TransU
 
-グラフの埋め込みを利用したグラフ予測プログラム(headとrelationからtailを予測する)
+RDF ナレッジグラフをベクトル空間に埋め込み、主語（head）、述語（relation）、
+目的語（tail）のうち未知の要素を予測する Kotlin のプログラムです。
 
-利用方法
+## 対応モデル
 
-     git clone http://gitlab.forum.ac2.flab.fujitsu.co.jp/publicsoftware/transe.git
-     cd transe
-     java -jar build/libs/transe-all.jar graph.ttl query.csv
+| モデル | 特徴 | CLI の指定 |
+| --- | --- | --- |
+| TransE | 平行移動によるリンク予測 | `-e TransE`（デフォルト） |
+| TransU | エンティティとリレーションの埋め込みを共有する TransE | `-e TransU` |
+| TransR | リレーションごとの空間への射影 | `-e TransR` |
+| ComplEx | 複素数ベクトルによるリンク予測 | Kotlin API から利用 |
 
-graph.ttlは turtle形式の RDF
+## TransU
 
-query.csvは
+[Embedding Method for Knowledge Graph with Densely Defined Ontology](https://arxiv.org/abs/2504.02889)
+（Takanori Ugai, 2025）で提案した TransU の TransE ベースの実装です。
 
-     head,relation,tail
+主語・目的語の集合を $E$、述語の集合を $R$ とすると、学習時には
+和集合 $E \cup R$ の各識別子 $x$ に対して一つのベクトル $v_x \in \mathbb{R}^n$ を割り当てます。
 
-の列。予測する変数は ??で始め、（）でスコアをつける。例えば
+TransE と同じく、正例 $(h,r,t)$ に対して次の関係が成立するように学習します。
 
-    C,r2,??TAIL(-1.1)
-    ?TAIL,r3,?D
-    ??D(-1.1),r2,A
+$$
+v_h + v_r \approx v_t
+$$
 
-でC,r2につながるテールを予測し、さらにそこからr3を通して, r2,AにつながるDを予測する. 予測する変数は必ず()でスコアをつける。スコアはユークリッド距離
+RDF では述語自体が主語や目的語になることがあります。例えば、次のように
+`ex:birthplace` と `ex:placeOfBirth` の間にオントロジー上の関係を定義できます。
 
-    java -jar transe-all.jar graph.csv query.csv
-    SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
-    SLF4J: Defaulting to no-operation (NOP) logger implementation
-    SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
-    ---------------
-    | TAIL | D    |
-    ===============
-    | ex:B | ex:D |
-    ---------------
-    Score of TAIL = {D=0.774406373500824, B=0.06217465549707413, C=-0.016086755320429802, A=-0.39560461044311523}
-    Score of D = {A=0.6479932069778442, C=0.35318630933761597, B=-0.15827222168445587, D=-0.6884335279464722}
+```turtle
+@prefix ex: <http://example.org/> .
 
-その他スイッチは
-    java -jar build/libs/transe-all.jar -h
-で確認してください
+ex:Alice ex:birthplace ex:Spain .
+ex:Bob ex:placeOfBirth ex:Spain .
+ex:birthplace ex:translation ex:placeOfBirth .
+```
 
-動作環境：Windows10とLinuxで確認済み (JDK8) MacOSでも動くはず
+TransU では各述語がエンティティとして現れた場合にも同一のベクトルを参照するため、
+述語間の関係も埋め込みの学習に反映されます。
+
+- 正例の各要素は識別子に対応する共有ベクトルを使用します。
+- 負例の生成では $E \cup R$ から主語または目的語を置き換えます。
+- 主語・目的語の予測候補は $E$、述語の予測候補は $R$ とし、入力グラフでの役割に従って評価します。
+- 学習済みベクトルの保存・読み込みに対応しています。
 
 ## TransH
 
@@ -81,23 +86,149 @@ val candidates = model.predictTail0("http://ex.com/A", "http://ex.com/r")
 
 TransHは論文に合わせて常に二乗L2距離を使用します。保存ファイルには法線も含まれます。
 
-params.properties の追加パラメータ（ComplEx）
 
-    complex.regWeight = 0.001
-    complex.epsilon = 1.0E-8
+## ビルド
 
-- 現在 master, coroutine, fastTransE の3つのブランチがあります。
-- master : ベタな実装で　ほぼ　https://github.com/thunlp/KB2E/blob/master/TransE/Train_TransE.cpp　のパクリです。初期化の部分などでthreadを使って高速化しています。
-- coroutine: threadを使って、高速化を図っています。乱数発生器を高速なものに入れ替えるなどの工夫も行っています。アルゴリズム的にはmasterと同じです
-- fastTransE: threadを使って、高速化を図っています。https://github.com/thunlp/Fast-TransX/blob/master/transE/transE.cpp のアルゴリズムを採用しています
+JDK 21 と、同梱の Gradle Wrapper を使用します。
 
-手元での学習に関する性能比較では master をベースにして, fastTransEが 3倍くらい速いという結果を得ています
+```bash
+./gradlew shadowJar
+```
 
-- FB15Kの学習時間  (n=50 CPU CORE(thread)=4 CPU=Intel Xeon 3.0GHz) : データをロードする時間を含む。うーん、CPUが欲しい
-  - master : 202秒
-  - coroutine : 148秒
-  - fastTransE : 63秒  
+リポジトリのディレクトリ名が `TransE` の場合、実行可能な JAR が
+`build/libs/TransE-all.jar` に生成されます。
 
-https://github.com/thunlp/Fast-TransXで2桁速いと言っていますが、どこの部分を測ったのかわからないです。
+## コマンドラインでの利用
 
+RDF グラフの学習とクエリによる予測を一度に実行する場合
+
+```bash
+java -jar build/libs/TransE-all.jar -e TransU graph.ttl query.csv
+```
+
+Gradle から直接実行することもできます。
+
+```bash
+./gradlew run --args="-e TransU graph.ttl query.csv"
+```
+
+### 入力ファイル
+
+グラフファイルのデフォルト形式は Turtle です。
+CSV・TSV の場合は、主語、述語、目的語の順で記述し、
+`-r CSV` または `-r TSV` を指定します。
+
+RDF vector files created before typed node identifiers were introduced must be retrained on the source RDF. Blank-node IDs are assigned in parse order, so the same RDF source must be used for saving and loading; retrain if its blank-node structure or order changes.
 CSV/TSV identifiers are normalized to absolute IRIs. For vector files trained with older versions using short identifiers, retrain on the original CSV/TSV using the current loader and save with -s before loading with -l. Invalid identifiers (including unescaped whitespace) are rejected.
+
+クエリファイルも同じ順序のヘッダーなし CSV で記述します。
+
+上の RDF の例を `graph.ttl` に保存し、次の内容を `query.csv` に保存すると、
+Bob の出生地の候補を予測できます。
+
+```csv
+http://example.org/Bob,http://example.org/birthplace,??PLACE(0.5)
+```
+
+- `??PLACE(0.5)` は埋め込みによる予測変数です。主語、述語、目的語のどの位置にも指定できます。
+- `?PLACE` は SPARQL の通常の変数として使用できます。
+- TransE と TransU では予測スコアにユークリッド距離を用い、指定した閾値より小さい候補を採用します。
+
+プログラムは予測したトリプルを元の RDF グラフに追加し、CSV から生成した SPARQL を実行して、
+クエリの結果と予測スコアを出力します。
+
+### 学習済みベクトルの保存と読み込み
+
+```bash
+java -jar build/libs/TransE-all.jar -e TransU -s transu.bin graph.ttl
+java -jar build/libs/TransE-all.jar -e TransU -l transu.bin graph.ttl query.csv
+```
+
+保存時と読み込み時には同じモデルを指定してください。
+
+### オプション
+
+| オプション | 説明 |
+| --- | --- |
+| `-e` | モデル（TransE、TransU、TransR） |
+| `-r` | 入力形式（TURTLE、N-TRIPLES、N3、RDF/XML、CSV、TSV） |
+| `-p` | 学習パラメータファイル |
+| `-s` | 学習済みベクトルの保存先 |
+| `-l` | 学習済みベクトルの読み込み元 |
+| `-h` | ヘルプ |
+
+## Kotlin API
+
+```kotlin
+import com.fujitsu.labs.transe.LoadRDF
+import com.fujitsu.labs.transe.TransU
+
+val graph = LoadRDF("graph.ttl")
+val model = TransU()
+model.prepare(graph.entities, graph.relations, graph.triples).run()
+
+val tails = model.predictTail0("http://example.org/Bob", "http://example.org/birthplace")
+val heads = model.predictHead0("http://example.org/birthplace", "http://example.org/Spain")
+val relations = model.predictRelation0("http://example.org/Bob", "http://example.org/Spain")
+
+model.saveVectors("transu.bin")
+val restored = TransU()
+restored.loadVectors("transu.bin")
+```
+
+`predictTail0`、`predictHead0`、`predictRelation0` の戻り値は、
+候補の識別子と距離のマップで、距離の昇順に並びます。
+
+## 学習パラメータ
+
+デフォルトの設定は [params.properties](src/main/resources/params.properties) にあります。
+独自の設定ファイルを用意して、CLI の `-p params.properties` または
+Kotlin の `TransU("params.properties")` で指定できます。
+
+| パラメータ | デフォルト | 説明（TransE / TransU） |
+| --- | --- | --- |
+| `n` | 200 | 埋め込みベクトルの次元数 |
+| `rate` | 0.001 | 学習率 |
+| `margin` | 1.0 | 正例と負例のマージン |
+| `l1Flag` | true | 学習時の距離関数（true は L1、false は二乗 L2） |
+| `method` | 0 | 負例生成（0 は一様、1 はリレーションごとの統計に基づくサンプリング） |
+| `nbatches` | 100 | バッチ数 |
+| `nepoch` | 1000 | エポック数 |
+
+TransU ではトリプル数がバッチ数より少ないグラフでも学習を実行します。
+
+ComplEx の追加パラメータは次のとおりです。
+
+```properties
+complex.regWeight = 0.001
+complex.epsilon = 1.0E-8
+```
+
+## テスト
+
+TransU のベクトル共有、予測候補の制限、保存・読み込みを検証するには、
+次のコマンドを実行します。
+
+```bash
+./gradlew test --tests '*TransUTest'
+```
+
+全テストは `./gradlew test` で実行できます。
+
+サーバとしての利用方法は [Server.md](Server.md) を参照してください。
+
+## 過去の実装と性能比較
+
+TransE の実装は master、coroutine、fastTransE の各ブランチで開発されてきました。
+
+- master は [KB2E の TransE 実装](https://github.com/thunlp/KB2E/blob/master/TransE/Train_TransE.cpp) を参考に実装。
+- coroutine は並列化と乱数生成の高速化を実施。
+- fastTransE は [Fast-TransX](https://github.com/thunlp/Fast-TransX) のアルゴリズムを採用。
+
+過去に FB15K で計測した学習時間（データ読み込みを含む、50 次元、Intel Xeon 3.0 GHz、4 スレッド）は次のとおりです。
+
+| ブランチ | 学習時間 |
+| --- | --- |
+| master | 202 秒 |
+| coroutine | 148 秒 |
+| fastTransE | 63 秒 |
