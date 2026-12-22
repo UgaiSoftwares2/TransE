@@ -33,7 +33,7 @@ class ExtendedModelTest {
 
         val qexec = QueryExecutionFactory.create(query, extendedModel.model)
         val resultSet = qexec.execSelect()
-        val bindings = mutableSetOf<Pair<String, String>>()
+        val bindings = mutableListOf<Pair<String, String>>()
         while (resultSet.hasNext()) {
             val row = resultSet.next()
             bindings.add(row.get("TAIL").toString() to row.get("D").toString())
