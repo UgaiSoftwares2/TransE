@@ -26,4 +26,28 @@ class CsvIdentifierIntegrationTest {
             }
         }
     }
+
+    @Test
+    fun oldCsvModelRequiresRetraining() {
+        val file = kotlin.io.path.createTempFile().toFile()
+        val vectors = kotlin.io.path.createTempFile().toFile()
+        file.deleteOnExit()
+        vectors.deleteOnExit()
+        file.writeText("A,r,B")
+        val old = TransE()
+        old.prepare(listOf("A", "B"), listOf("r"), listOf(Triple("A", "B", "r"))).run()
+        old.saveVectors(vectors.path)
+        val restored = TransE()
+        restored.loadVectors(vectors.path)
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { validateCsvModel(restored, LoadCSV(file.path)) }
+    }
+
+    @Test
+    fun invalidIdentifierIsRejected() {
+        val file = kotlin.io.path.createTempFile().toFile()
+        file.deleteOnExit()
+        file.writeText("A B,r,C")
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { LoadCSV(file.path) }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { LoadQuery(listOf(Triple("A B", "r", "??X"))) }
+    }
 }
