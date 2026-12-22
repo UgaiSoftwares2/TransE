@@ -174,13 +174,14 @@ class ComplEx : Embedding {
     private fun sgd() {
         res = 0.0
         val batchSize = fbH.size / nbatches
+        val remainder = fbH.size % nbatches
         logger.info("batchsize: $batchSize")
         for (epoch in 0 until nepoch) {
             res = 0.0
             for (batch in 0 until nbatches) {
                 relationTmp = relationVec.clone()
                 entityTmp = entityVec.clone()
-                for (k in 0 until batchSize) {
+                for (k in 0 until batchSize + if (batch < remainder) 1 else 0) {
                     val i = randMax(fbH.size)
                     if (randMax(2) == 0) {
                         var j = randMax(entityNum)
