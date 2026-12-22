@@ -306,16 +306,55 @@ abstract class Embedding {
         }
     }
 
+    @Suppress("UNCHECKED_CAST")
+    private fun readVectors(
+        input: ObjectInputStream,
+        label: String,
+    ): Array<DoubleArray> {
+        val vectors =
+            input.readObject() as? Array<DoubleArray?>
+                ?: throw IOException("Invalid $label vectors")
+        if (vectors.any { it == null }) {
+            throw IOException("Invalid $label vectors: null row")
+        }
+        return vectors as Array<DoubleArray>
+    }
+
+    private fun readIdentifiers(
+        input: ObjectInputStream,
+        vectorCount: Int,
+        label: String,
+    ): MutableMap<Int, String> {
+        val ids =
+            input.readObject() as? Map<*, *>
+                ?: throw IOException("Invalid $label identifiers")
+        if (ids.size != vectorCount) {
+            throw IOException("Invalid $label identifier count")
+        }
+        val validated = mutableMapOf<Int, String>()
+        for ((id, name) in ids) {
+            if (id !is Int || id !in 0 until vectorCount || name !is String) {
+                throw IOException("Invalid $label identifier")
+            }
+            validated[id] = name
+        }
+        if (validated.values.toSet().size != vectorCount) {
+            throw IOException("Duplicate $label identifier names")
+        }
+        return validated
+    }
+
     /**
      * 学習済みベクトルを読み込む.
      */
-    @Suppress("UNCHECKED_CAST")
     fun loadVectors(fileName: String) {
         ObjectInputStream(FileInputStream(fileName)).use { input ->
-            val entities = input.readObject() as Array<DoubleArray>
-            val relations = input.readObject() as Array<DoubleArray>
-            val entityIds = input.readObject() as MutableMap<Int, String>
-            val relationIds = input.readObject() as MutableMap<Int, String>
+            val entities = readVectors(input, "entity")
+            val relations = readVectors(input, "relation")
+            val entityIds = readIdentifiers(input, entities.size, "entity")
+            val relationIds = readIdentifiers(input, relations.size, "relation")
+            val entityNames = entityIds.entries.associate { it.value to it.key }
+            val relationNames = relationIds.entries.associate { it.value to it.key }
             readModelData(input, entities, relations)
 
             entityVec = entities
@@ -323,9 +362,9 @@ abstract class Embedding {
             id2entity = entityIds
             id2relation = relationIds
             entity2id.clear()
-            entity2id.putAll(id2entity.entries.associate { it.value to it.key })
+            entity2id.putAll(entityNames)
             relation2id.clear()
-            relation2id.putAll(id2relation.entries.associate { it.value to it.key })
+            relation2id.putAll(relationNames)
             entityNum = entityVec.size
             relationNum = relationVec.size
             entityNdMap0 = emptyMap()

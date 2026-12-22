@@ -62,7 +62,7 @@ class TransR : Embedding {
                 if (format != VECTOR_FORMAT) {
                     throw IOException("Unsupported TransR vector format: $format")
                 }
-                input.readObject() as? Array<Array<DoubleArray>>
+                input.readObject() as? Array<Array<DoubleArray?>?>
                     ?: throw IOException("Invalid TransR projection matrices")
             } catch (e: EOFException) {
                 throw IOException("TransR projection matrices are missing. Retrain and save the model again.", e)
@@ -74,13 +74,13 @@ class TransR : Embedding {
             relations.any { it.size != relationDimension } ||
             matrices.size != relations.size ||
             matrices.any { matrix ->
-                matrix.size != entityDimension || matrix.any { it.size != relationDimension }
+                matrix == null || matrix.size != entityDimension || matrix.any { it == null || it.size != relationDimension }
             }
         ) {
             throw IOException("TransR projection matrix dimensions do not match the saved vectors")
         }
 
-        a = matrices
+        a = matrices as Array<Array<DoubleArray>>
         relationMatrixMap = emptyMap()
     }
 
