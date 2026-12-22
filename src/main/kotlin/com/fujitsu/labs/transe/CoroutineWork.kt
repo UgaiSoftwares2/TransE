@@ -131,6 +131,41 @@ internal class CoroutineTraining(
         return index.entityAt(sample, random.nextInt(available)) to corruptTail
     }
 
+    /** Sample disjoint ranges of the shuffled positives, then concatenate in their original order. */
+    fun <T : Any> sampleBatch(
+        order: List<Int>,
+        start: Int,
+        end: Int,
+        threads: Int,
+        random: SplittableRandom,
+        createPair: (Int, Int, Int, Int, Int) -> T,
+    ): List<T> {
+        val count = end - start
+        val workers = minOf(threads, (count / 128).coerceAtLeast(1))
+        fun sampleRange(from: Int, to: Int, workerRandom: SplittableRandom): List<T> {
+            val pairs = ArrayList<T>(to - from)
+            for (position in from until to) {
+                val sample = order[position]
+                val (replacement, replaceTail) = negativeFor(sample, workerRandom) ?: continue
+                val head = heads[sample]
+                val tail = tails[sample]
+                pairs.add(createPair(head, tail, relations[sample], if (replaceTail) head else replacement, if (replaceTail) replacement else tail))
+            }
+            return pairs
+        }
+        if (workers == 1) return sampleRange(start, end, random)
+        return runBlocking {
+            // Split the parent RNG before dispatch. Only the owning worker uses its child RNG.
+            val parts = List(workers) { worker ->
+                val workerRandom = random.split()
+                val from = start + (worker.toLong() * count / workers).toInt()
+                val to = start + ((worker + 1L) * count / workers).toInt()
+                async(Dispatchers.Default) { sampleRange(from, to, workerRandom) }
+            }.awaitAll()
+            parts.flatten()
+        }
+    }
+
     fun run(epochs: Int, batches: Int, threads: Int, scratchWidth: Int, update: (Int, Int, Int, Int, Boolean, Array<DoubleArray>) -> Double, onEpoch: (Int, Double) -> Unit) {
         require(epochs >= 0 && batches > 0 && threads > 0)
         if (heads.isEmpty()) return

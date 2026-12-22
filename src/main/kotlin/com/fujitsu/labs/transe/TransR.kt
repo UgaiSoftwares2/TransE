@@ -216,21 +216,14 @@ open class TransR : Embedding {
             while (start < samples) {
                 val count = minOf(batchSize ?: samplesInBatch(batch), samples - start)
                 val end = start + count
-                val pairs = ArrayList<TrainingPair>(count)
+                val pairs = sampler.sampleBatch(order, start, end, threads, random, ::TrainingPair)
                 val endpoints = mutableMapOf<Int, BitSet>()
-                for (position in start until end) {
-                    val i = order[position]
-                    val head = fbH[i]
-                    val tail = fbL[i]
-                    val relation = fbR[i]
-                    val (replacement, replaceTail) = sampler.negativeFor(i, random) ?: continue
-                    pairs.add(
-                        TrainingPair(head, tail, relation, if (replaceTail) head else replacement, if (replaceTail) replacement else tail),
-                    )
+                for ((head, tail, relation, negativeHead, negativeTail) in pairs) {
                     val ids = endpoints.getOrPut(relation) { BitSet(trainingEntities.size) }
                     ids.set(head)
                     ids.set(tail)
-                    ids.set(replacement)
+                    ids.set(negativeHead)
+                    ids.set(negativeTail)
                 }
                 updateBatch(pairs)
                 for ((relation, ids) in endpoints) seenEndpoints[relation].or(ids)

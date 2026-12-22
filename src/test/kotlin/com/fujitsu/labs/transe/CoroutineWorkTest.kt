@@ -44,6 +44,51 @@ class CoroutineWorkTest {
     }
 
     @Test
+    fun parallelNegativeSamplingPreservesOrderAndExcludesAllPositiveTriples() {
+        val entityCount = 8
+        val positives = buildList {
+            // Relation 0 is fully dense. Neither endpoint can be corrupted.
+            for (h in 0 until entityCount) for (t in 0 until entityCount) add(Triple(h, 0, t))
+            // Relation 1 has a dense tail group; relation 2 has a dense head group.
+            for (entity in 0 until entityCount) {
+                add(Triple(0, 1, entity))
+                add(Triple(entity, 2, 0))
+            }
+            repeat(4099) { add(Triple(it % entityCount, 3, (it + 1) % entityCount)) }
+        }
+        val known = positives.toSet()
+        val training = CoroutineTraining(
+            positives.map { it.first }.toIntArray(),
+            positives.map { it.second }.toIntArray(),
+            positives.map { it.third }.toIntArray(),
+            entityCount, 4, true,
+        )
+        val order = positives.indices.shuffled(kotlin.random.Random(42))
+        data class Pair(val positive: Triple<Int, Int, Int>, val negative: Triple<Int, Int, Int>)
+        fun generate(threads: Int): List<Pair> {
+            val random = java.util.SplittableRandom(42)
+            return training.sampleBatch(order, 7, order.size - 3, threads, random) { h, t, r, nh, nt ->
+                Pair(Triple(h, r, t), Triple(nh, r, nt))
+            }
+        }
+        for (threads in listOf(1, 8)) {
+            val pairs = generate(threads)
+            assertEquals(order.subList(7, order.size - 3).map { positives[it] }.filter { it.second != 0 }, pairs.map { it.positive })
+            assertEquals(pairs, generate(threads))
+            for ((positive, negative) in pairs) {
+                assertFalse(negative in known)
+                assertTrue(negative.first in 0 until entityCount && negative.third in 0 until entityCount)
+                assertEquals(positive.second, negative.second)
+                assertTrue((positive.first == negative.first) xor (positive.third == negative.third))
+                if (positive.second == 1) assertEquals(positive.third, negative.third)
+                if (positive.second == 2) assertEquals(positive.first, negative.first)
+            }
+        }
+        val empty = training.sampleBatch(order, 0, 0, 8, java.util.SplittableRandom(42)) { _, _, _, _, _ -> 1 }
+        assertTrue(empty.isEmpty())
+    }
+
+    @Test
     fun chunkedScoresAndDirectRanksAgreeWithSortedScores() {
         val size = 5000
         val ids = IntArray(size) { it }

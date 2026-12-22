@@ -171,17 +171,7 @@ open class TransE : Embedding {
             var start = 0
             for (batch in 0 until minOf(nbatches, order.size)) {
                 val end = start + samplesInBatch(batch)
-                val pairs = ArrayList<TrainingPair>(end - start)
-                for (position in start until end) {
-                    val i = order[position]
-                    val head = fbH[i]
-                    val tail = fbL[i]
-                    val relation = fbR[i]
-                    val (replacement, replaceTail) = sampler.negativeFor(i, random) ?: continue
-                    pairs.add(
-                        TrainingPair(head, tail, relation, if (replaceTail) head else replacement, if (replaceTail) replacement else tail),
-                    )
-                }
+                val pairs = sampler.sampleBatch(order, start, end, threads, random, ::TrainingPair)
                 val changed = updateBatch(pairs).filter { it in entityRows }
                 // Every entity was normalized initially. Unchanged rows already satisfy the constraint.
                 parallelRows(changed.size, threads) { normalizeUnit(changed[it]) }

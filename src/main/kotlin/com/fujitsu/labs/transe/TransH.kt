@@ -91,15 +91,7 @@ open class TransH : Embedding {
             var batch = 0
             while (start < order.size) {
                 val end = start + minOf(order.size - start, batchSize + if (batch < remainder) 1 else 0)
-                val indices = order.subList(start, end)
-                val pairs =
-                    indices.mapNotNull { index ->
-                        val head = fbH[index]
-                        val tail = fbL[index]
-                        val relation = fbR[index]
-                        val (replacement, replaceTail) = sampler.negativeFor(index, random) ?: return@mapNotNull null
-                        TrainingPair(head, tail, relation, if (replaceTail) head else replacement, if (replaceTail) replacement else tail)
-                    }
+                val pairs = sampler.sampleBatch(order, start, end, threads, random, ::TrainingPair)
                 updateBatch(pairs)
                 start = end
                 batch++
