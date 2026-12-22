@@ -16,13 +16,38 @@ class LoadCSVTest {
         println("Relations : ${csv.relations}")
         assertThat(csv.triples.size).isEqualTo(6)
         println("Triples : ${csv.triples}")
-        assertTrue(
-            csv.model.contains(
-                csv.model.createResource("http://ex.com/C"),
-                csv.model.createProperty("http://ex.com/r2"),
-                csv.model.createResource("http://ex.com/D"),
-            ),
+        val expected = org.apache.jena.rdf.model.ModelFactory.createDefaultModel()
+        expected.add(
+            expected.createResource("http://ex.com/A"),
+            expected.createProperty("http://ex.com/r1"),
+            expected.createResource("http://ex.com/B"),
         )
+        expected.add(
+            expected.createResource("http://ex.com/A"),
+            expected.createProperty("http://ex.com/r1"),
+            expected.createResource("http://ex.com/C"),
+        )
+        expected.add(
+            expected.createResource("http://ex.com/C"),
+            expected.createProperty("http://ex.com/r2"),
+            expected.createResource("http://ex.com/D"),
+        )
+        expected.add(
+            expected.createResource("http://ex.com/B"),
+            expected.createProperty("http://ex.com/r3"),
+            expected.createResource("http://ex.com/D"),
+        )
+        expected.add(
+            expected.createResource("http://aaa.com/B"),
+            expected.createProperty("http://ex.com/r3"),
+            expected.createResource("http://aaa.com/D"),
+        )
+        expected.add(
+            expected.createResource("http://ex.com/D"),
+            expected.createProperty("http://ex.com/r2"),
+            expected.createResource("http://ex.com/A"),
+        )
+        assertTrue(csv.model.isIsomorphicWith(expected))
     }
 
     @org.junit.Test
@@ -37,12 +62,32 @@ class LoadCSVTest {
         println("Relations : ${csv.relations}")
         assertThat(csv.triples.size).isEqualTo(5)
         println("Triples : ${csv.triples}")
-        assertTrue(
-            csv.model.contains(
-                csv.model.createResource("http://aaa.com/B"),
-                csv.model.createProperty("http://ex.com/r3"),
-                csv.model.createResource("http://aaa.com/D"),
-            ),
+        val expected = org.apache.jena.rdf.model.ModelFactory.createDefaultModel()
+        expected.add(
+            expected.createResource("http://ex.com/A"),
+            expected.createProperty("http://ex.com/r1"),
+            expected.createResource("http://ex.com/B"),
         )
+        expected.add(
+            expected.createResource("http://ex.com/A"),
+            expected.createProperty("http://ex.com/r1"),
+            expected.createResource("http://ex.com/C"),
+        )
+        expected.add(
+            expected.createResource("http://ex.com/C"),
+            expected.createProperty("http://ex.com/r2"),
+            expected.createResource("http://ex.com/D"),
+        )
+        expected.add(
+            expected.createResource("http://ex.com/B"),
+            expected.createProperty("http://ex.com/r3"),
+            expected.createResource("http://ex.com/D"),
+        )
+        expected.add(
+            expected.createResource("http://aaa.com/B"),
+            expected.createProperty("http://ex.com/r3"),
+            expected.createResource("http://aaa.com/D"),
+        )
+        assertTrue(csv.model.isIsomorphicWith(expected))
     }
 }
