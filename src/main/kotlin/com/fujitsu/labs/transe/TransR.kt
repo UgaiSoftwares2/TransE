@@ -195,14 +195,12 @@ open class TransR : Embedding {
 
     override fun run() {
         adam?.reset()
-        clearPredictionCaches()
         initializeFromTransE()
         a = Array(relationNum) { Array(n) { row -> DoubleArray(m) { column -> if (row == column) 1.0 else 0.0 } } }
         trainingEntities = initializeTrainingEntities()
         trainingEntities.forEach { norm(it) }
         relationVec.forEach { norm(it) }
         train()
-        clearPredictionCaches()
     }
 
     private fun initializeFromTransE() {

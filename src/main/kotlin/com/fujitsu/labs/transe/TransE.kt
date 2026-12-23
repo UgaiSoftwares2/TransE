@@ -118,12 +118,10 @@ open class TransE : Embedding {
                 )
             }
         adam?.reset()
-        clearPredictionCaches()
         logger.info("Start Initializing")
         val timeElapsed = measureTimeMillis { initializeVectors() }
         logger.info("End Initializing (${timeElapsed}ms)")
         train(validation, patience, epochs)
-        clearPredictionCaches()
     }
 
     protected fun randomVector(): DoubleArray {

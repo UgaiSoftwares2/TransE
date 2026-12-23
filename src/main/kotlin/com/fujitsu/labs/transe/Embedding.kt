@@ -2,9 +2,7 @@ package com.fujitsu.labs.transe
 
 import mu.KotlinLogging
 import smile.clustering.CentroidClustering
-import smile.clustering.KMeans
 import smile.math.distance.EuclideanDistance
-import smile.neighbor.KDTree
 import smile.neighbor.Neighbor
 import java.io.FileInputStream
 import java.io.InputStream
@@ -64,29 +62,20 @@ abstract class Embedding {
     protected val euc = EuclideanDistance()
     protected val initbatch = 10000
 
-    protected var relationTree0: KDTree<String>? = null
+    fun getRelationSearch(): ParallelLinearSearch = ParallelLinearSearch(relationVec, id2relation)
 
-    open fun getRelationTree(): KDTree<String> {
-        if (relationTree0 == null) {
-            relationTree0 = KDTree(relationVec, relations?.toTypedArray())
-        }
-        return relationTree0!!
-    }
+    fun getEntitySearch(): ParallelLinearSearch = ParallelLinearSearch(entityVec, id2entity)
 
-    fun getCluster(n: Int = 5): CentroidClustering<DoubleArray, DoubleArray> {
-        return KMeans.fit(entityVec, n, 100)
-    }
+    // Retain the original entry points for callers that use search() directly.
+    open fun getRelationTree(): ParallelLinearSearch = getRelationSearch()
+
+    fun getEntityTree(): ParallelLinearSearch = getEntitySearch()
+
+    fun getCluster(n: Int = 5): CentroidClustering<DoubleArray, DoubleArray> = sampledKMeans(entityVec, n)
 
     fun getNearestNeighbour(predictVec: DoubleArray, topn: Int = 5): Array<Neighbor<DoubleArray, String>> {
-        return getEntityTree().search(predictVec, topn).reversedArray()
-    }
-
-    private var entityTree0: KDTree<String>? = null
-    fun getEntityTree(): KDTree<String> {
-        if (entityTree0 == null) {
-            entityTree0 = KDTree(entityVec, entities?.toTypedArray())
-        }
-        return entityTree0!!
+        if (topn <= 0 || entityVec.isEmpty()) return emptyArray()
+        return getEntitySearch().search(predictVec, topn).reversedArray()
     }
 
     fun arrayAdd(d1: DoubleArray, d2: DoubleArray): DoubleArray {
@@ -299,7 +288,6 @@ abstract class Embedding {
         entityNum = entityNames.size
         relationNum = relationNames.size
         trainingSampler = null
-        clearPredictionCaches()
     }
 
     /** TransR pretraining uses exactly the same graph and corruption distribution as its TransE model. */
@@ -316,12 +304,6 @@ abstract class Embedding {
         fbL = source.fbL
         fbR = source.fbR
         trainingSampler = if (method == source.method) source.batchSampler() else null
-        clearPredictionCaches()
-    }
-
-    protected fun clearPredictionCaches() {
-        entityTree0 = null
-        relationTree0 = null
     }
 
     protected fun restoreGraphMetadata() {
@@ -333,11 +315,9 @@ abstract class Embedding {
         fbL = IntArray(0)
         fbR = IntArray(0)
         trainingSampler = null
-        clearPredictionCaches()
     }
 
     protected fun trainInParallel(scratchWidth: Int, update: (Int, Int, Int, Int, Boolean, Array<DoubleArray>) -> Double) {
-        clearPredictionCaches()
         batchSampler().run(nepoch, nbatches, threads, scratchWidth, update) { epoch, loss ->
                 res = loss
                 logger.info { "epoch:$epoch $loss" }

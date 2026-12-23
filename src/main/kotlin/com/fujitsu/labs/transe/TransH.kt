@@ -70,7 +70,6 @@ open class TransH : Embedding {
             norm(translation)
         }
         useL1Distance = false
-        clearPredictionCaches()
         res = 0.0
         val order = fbH.indices.toMutableList()
         val sampler = batchSampler()
