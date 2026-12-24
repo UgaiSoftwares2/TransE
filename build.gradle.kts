@@ -16,7 +16,7 @@ dependencies {
     testImplementation("jakarta.servlet:jakarta.servlet-api:6.1.0")
     testImplementation("org.glassfish.jersey.containers:jersey-container-jdk-http:4.0.3")
     implementation("org.glassfish.jersey.containers:jersey-container-servlet:4.0.3")
-    implementation("tools.jackson.core:jackson-databind:3.3.0")
+    implementation("tools.jackson.core:jackson-databind:3.3.1")
     implementation("tools.jackson.jakarta.rs:jackson-jakarta-rs-json-provider:3.3.0")
     implementation("org.glassfish.jersey.inject:jersey-hk2:4.0.3")
     implementation("org.glassfish.jersey.media:jersey-media-multipart:4.0.3")
