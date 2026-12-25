@@ -21,7 +21,7 @@ fun main(args: Array<String>) {
         addOption("w", true, "candidates")
         addOption("s", true, "save vectors to file")
         addOption("l", true, "load vectors from file")
-        addOption("e", true, "embedding algorithm (default:TransE) TransE, TransR, TransH, TransD, TransE2 or TransU")
+        addOption("e", true, "embedding algorithm (default:TransE) TransE, TransR, TransH, TransD or ComplEx")
         addOption("r", true, "format of RDF (default: TURTLE) TURTLE, N-TRIPLES, N3, RDF/XML, CSV or TSV")
         addOption("p", true, "property file")
     }
@@ -48,6 +48,7 @@ fun main(args: Array<String>) {
     val transE: Embedding =
         if (cmd.hasOption("e")) {
             when (cmd.getOptionValue("e")) {
+                "ComplEx" -> cmd.getOptionValue("p")?.let(::ComplEx) ?: ComplEx()
                 "TransR" ->
                     if (cmd.hasOption("p")) {
                         TransR(cmd.getOptionValue("p"))

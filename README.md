@@ -54,6 +54,26 @@ query.csvは
 
 https://github.com/thunlp/Fast-TransXで2桁速いと言っていますが、どこの部分を測ったのかわからないです。
 
+## ComplEx
+
+CLIで `-e ComplEx` を指定して学習・予測できます。
+
+```bash
+./gradlew run --args="-e ComplEx -s complex.bin graph.ttl"
+./gradlew run --args="-e ComplEx -l complex.bin graph.ttl query.csv"
+```
+
+複素埋め込みの次元数は `n` です。各ベクトルは実部と虚部を順に格納します。学習では正例を復元抽出し、既知の正例を除外してヘッドかテールを一様に置換します。各コルーチンの勾配をミニバッチ内で合算し、L2正則化付きロジスティック損失をAdaGradで最小化します。予測APIは論文のスコアの符号を反転した値を返し、小さい値を優先します。[Trouillon et al., ICML 2016](https://proceedings.mlr.press/v48/trouillon16.html) [補足資料のAlgorithm 1](https://proceedings.mlr.press/v48/trouillon16-supp.pdf)
+
+| プロパティ | 既定値 | 意味 |
+| --- | ---: | --- |
+| `complex.regWeight` | 0.001 | L2正則化係数 |
+| `complex.negativeRatio` | 1 | 正例ごとに生成する負例数 |
+| `complex.epsilon` | 1e-8 | AdaGradの安定化項 |
+| `complex.validationInterval` | 50 | 検証セットを評価するエポック間隔 |
+
+Kotlin APIの `run(validationTriples, additionalKnownTriples)` に検証セットを渡すと、ヘッドとテールのfiltered MRRが低下した時点で学習を終了し、最良のベクトルを復元します。入力トリプルの順序は `(head, tail, relation)` です。
+
 ## 以前のcoroutine版の並列学習と予測（365464fまで）
 
 TransE・TransD・TransH・TransRの学習で、バッチをコルーチンに分割してSGDを実行します。学習時の `threads` はプロパティで指定できます（省略時はJVMから参照可能なCPU数）。実行環境はJDK 21です。
