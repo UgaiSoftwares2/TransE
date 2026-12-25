@@ -54,6 +54,19 @@ query.csvは
 
 https://github.com/thunlp/Fast-TransXで2桁速いと言っていますが、どこの部分を測ったのかわからないです。
 
+## DistMult
+
+CLIで `-e DistMult` を指定して学習・予測できます。
+
+```bash
+./gradlew run --args="-e DistMult -s distmult.bin graph.ttl"
+./gradlew run --args="-e DistMult -l distmult.bin graph.ttl query.csv"
+```
+
+エンティティと関係はそれぞれ `n` 次元の実ベクトルです。関係ベクトルを対角行列の対角成分とし、スコアを `sum(h[i] * r[i] * t[i])` で計算します。同じ関係ではヘッドとテールを入れ替えてもスコアは同じです。既存の予測APIではスコアの符号を反転し、小さい値を優先します。[Yang et al., ICLR 2015](https://scottyih.org/files/ICLR2015_updated.pdf)
+
+学習では正例ごとにヘッド置換とテール置換を各1件サンプリングし、既知の正例を除外します。候補が尽きた側はスキップします。マージンランキング損失の勾配をコルーチンで計算し、ミニバッチごとにAdaGradで更新します。更新したエンティティは単位長に戻し、関係にはL2正則化を適用します。既存の `margin`（既定値1）、`rate`、`nepoch`、`nbatches`、`threads` に加え、`distmult.regWeight`（既定値0.0001）と `distmult.epsilon`（既定値1e-8）を指定できます。
+
 ## 以前のcoroutine版の並列学習と予測（365464fまで）
 
 TransE・TransD・TransH・TransRの学習で、バッチをコルーチンに分割してSGDを実行します。学習時の `threads` はプロパティで指定できます（省略時はJVMから参照可能なCPU数）。実行環境はJDK 21です。
