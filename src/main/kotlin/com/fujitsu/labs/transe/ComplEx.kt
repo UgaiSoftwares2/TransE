@@ -72,20 +72,9 @@ class ComplEx private constructor(properties: Properties) : Embedding(properties
         for (epoch in 1..nepoch) {
             res = 0.0
             for (batch in 0 until minOf(nbatches, fbH.size)) {
-                val samples = buildList {
-                    repeat(samplesInBatch(batch)) {
-                        val sample = random.nextInt(fbH.size)
-                        val head = fbH[sample]
-                        val tail = fbL[sample]
-                        val relation = fbR[sample]
-                        add(LabeledTriple(head, tail, relation, 1))
-                        for (negative in 0 until negativeRatio) {
-                            val (replacement, replaceTail) = sampler.negativeFor(sample, random) ?: break
-                            add(if (replaceTail) LabeledTriple(head, replacement, relation, -1)
-                                else LabeledTriple(replacement, tail, relation, -1))
-                        }
-                    }
-                }
+                val samples = sampler.sampleLabeledBatch(
+                    samplesInBatch(batch), negativeRatio, threads, random, ::LabeledTriple,
+                )
                 val gradients = parallelGradients(samples, threads) { sample, result ->
                     accumulateWithLabel(sample.head, sample.tail, sample.relation, sample.label, result)
                 }
@@ -167,8 +156,9 @@ class ComplEx private constructor(properties: Properties) : Embedding(properties
         known: Set<Triple<Int, Int, Int>>,
     ): Double {
         require(validation.isNotEmpty())
-        var reciprocalRanks = 0.0
-        for ((head, relation, tail) in validation) {
+        val reciprocalRanks = DoubleArray(validation.size)
+        parallelRows(validation.size, threads) { index ->
+            val (head, relation, tail) = validation[index]
             val target = scoreTriple(head, tail, relation)
             var headRank = 1
             var tailRank = 1
@@ -184,9 +174,9 @@ class ComplEx private constructor(properties: Properties) : Embedding(properties
                     tailRank++
                 }
             }
-            reciprocalRanks += 1.0 / headRank + 1.0 / tailRank
+            reciprocalRanks[index] = 1.0 / headRank + 1.0 / tailRank
         }
-        return reciprocalRanks / (2.0 * validation.size)
+        return reciprocalRanks.sum() / (2.0 * validation.size)
     }
 
     private fun accumulateWithLabel(

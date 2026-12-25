@@ -233,20 +233,52 @@ internal class CoroutineTraining @JvmOverloads constructor(
         threads: Int,
         random: SplittableRandom,
         createPair: (Int, Int, Int, Int, Int) -> T,
+    ): List<T> = sampleRanges(start, end, threads, random) { from, to, workerRandom ->
+        val pairs = ArrayList<T>(to - from)
+        for (position in from until to) {
+            val sample = order[position]
+            val (replacement, replaceTail) = negativeFor(sample, workerRandom) ?: continue
+            val head = heads[sample]
+            val tail = tails[sample]
+            pairs.add(createPair(head, tail, relations[sample], if (replaceTail) head else replacement, if (replaceTail) replacement else tail))
+        }
+        pairs
+    }
+
+    /** Draw positives with replacement and keep each one even if no corruption is available. */
+    fun <T : Any> sampleLabeledBatch(
+        count: Int,
+        negativeRatio: Int,
+        threads: Int,
+        random: SplittableRandom,
+        createSample: (Int, Int, Int, Int) -> T,
+    ): List<T> = sampleRanges(0, count, threads, random) { from, to, workerRandom ->
+        buildList {
+            repeat(to - from) {
+                val sample = workerRandom.nextInt(heads.size)
+                val head = heads[sample]
+                val tail = tails[sample]
+                val relation = relations[sample]
+                add(createSample(head, tail, relation, 1))
+                for (negative in 0 until negativeRatio) {
+                    val (replacement, replaceTail) = negativeFor(sample, workerRandom) ?: break
+                    val negativeHead = if (replaceTail) head else replacement
+                    val negativeTail = if (replaceTail) replacement else tail
+                    add(createSample(negativeHead, negativeTail, relation, -1))
+                }
+            }
+        }
+    }
+
+    private fun <T> sampleRanges(
+        start: Int,
+        end: Int,
+        threads: Int,
+        random: SplittableRandom,
+        sampleRange: (Int, Int, SplittableRandom) -> List<T>,
     ): List<T> {
         val count = end - start
         val workers = minOf(threads, (count / 128).coerceAtLeast(1))
-        fun sampleRange(from: Int, to: Int, workerRandom: SplittableRandom): List<T> {
-            val pairs = ArrayList<T>(to - from)
-            for (position in from until to) {
-                val sample = order[position]
-                val (replacement, replaceTail) = negativeFor(sample, workerRandom) ?: continue
-                val head = heads[sample]
-                val tail = tails[sample]
-                pairs.add(createPair(head, tail, relations[sample], if (replaceTail) head else replacement, if (replaceTail) replacement else tail))
-            }
-            return pairs
-        }
         if (workers == 1) return sampleRange(start, end, random)
         return runBlocking {
             // Split the parent RNG before dispatch. Only the owning worker uses its child RNG.
