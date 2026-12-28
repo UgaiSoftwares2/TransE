@@ -33,15 +33,15 @@ class ApplicationRegistrationTest {
         val server = JdkHttpServerFactory.createHttpServer(URI("http://127.0.0.1:0/"), MyApplication())
         try {
             val request =
-                HttpRequest.newBuilder(URI("http://127.0.0.1:${server.address.port}/webapi/query"))
+                HttpRequest
+                    .newBuilder(URI("http://127.0.0.1:${server.address.port}/webapi/query"))
                     .timeout(Duration.ofSeconds(30))
                     .header("Content-Type", "application/json")
                     .POST(
                         HttpRequest.BodyPublishers.ofString(
                             """[["http://ex.com/0","http://purl.org/net/ns/doas#shortdesc","?description"]]""",
                         ),
-                    )
-                    .build()
+                    ).build()
             val response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString())
             assertEquals(response.body(), 200, response.statusCode())
             assertTrue(response.body().contains("general script to edit RDF/XML graph"))

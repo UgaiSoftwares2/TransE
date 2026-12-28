@@ -17,25 +17,31 @@ class VectorSearchTest {
         val random = Random(17)
         val vectors = Array(3000) { DoubleArray(200) { random.nextDouble() - 0.5 } }
         val names = vectors.indices.associateWith { "e$it" }
-        val model = TransE().apply { entityVec = vectors; id2entity = names.toMutableMap() }
+        val model =
+            TransE().apply {
+                entityVec = vectors
+                id2entity = names.toMutableMap()
+            }
         val index = model.getEntitySearch()
         val distance = EuclideanDistance()
         val queries = Array(8) { DoubleArray(200) { random.nextDouble() - 0.5 } }
-        val expected = queries.map { query ->
-            vectors.indices.sortedWith(compareBy<Int> { distance.d(query, vectors[it]) }.thenBy { it })
-        }
+        val expected =
+            queries.map { query ->
+                vectors.indices.sortedWith(compareBy<Int> { distance.d(query, vectors[it]) }.thenBy { it })
+            }
         runBlocking {
-            val jobs = queries.mapIndexed { i, query ->
-                async(Dispatchers.Default) {
-                    for (k in listOf(5, 100, vectors.size + 1)) {
-                        val actual = index.search(query, k).reversedArray()
-                        assertEquals(expected[i].take(k), actual.map { it.index })
-                        actual.forEach { neighbor ->
-                            assertEquals(distance.d(query, vectors[neighbor.index]), neighbor.distance, 1e-10)
+            val jobs =
+                queries.mapIndexed { i, query ->
+                    async(Dispatchers.Default) {
+                        for (k in listOf(5, 100, vectors.size + 1)) {
+                            val actual = index.search(query, k).reversedArray()
+                            assertEquals(expected[i].take(k), actual.map { it.index })
+                            actual.forEach { neighbor ->
+                                assertEquals(distance.d(query, vectors[neighbor.index]), neighbor.distance, 1e-10)
+                            }
                         }
                     }
                 }
-            }
             jobs.forEach { it.await() }
         }
     }
@@ -78,12 +84,13 @@ class VectorSearchTest {
 
     @Test
     fun modelSearchUsesCurrentEntityAndRelationVectors() {
-        val model = TransE().apply {
-            entityVec = arrayOf(doubleArrayOf(0.0), doubleArrayOf(2.0))
-            id2entity = mutableMapOf(0 to "a", 1 to "b")
-            relationVec = arrayOf(doubleArrayOf(1.0), doubleArrayOf(3.0))
-            id2relation = mutableMapOf(0 to "r", 1 to "s")
-        }
+        val model =
+            TransE().apply {
+                entityVec = arrayOf(doubleArrayOf(0.0), doubleArrayOf(2.0))
+                id2entity = mutableMapOf(0 to "a", 1 to "b")
+                relationVec = arrayOf(doubleArrayOf(1.0), doubleArrayOf(3.0))
+                id2relation = mutableMapOf(0 to "r", 1 to "s")
+            }
         val query = doubleArrayOf(0.1)
         assertEquals("a", model.getNearestNeighbour(query, 1).single().value)
         assertEquals("r", model.getRelationTree().nearest(query).value)

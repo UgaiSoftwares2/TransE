@@ -34,10 +34,17 @@ class ComplExTest {
     @Test
     fun parallelSamplerPreservesEveryDrawAndExcludesKnownPositives() {
         val sampler = CoroutineTraining(intArrayOf(0, 1), intArrayOf(0, 0), intArrayOf(1, 2), 3, 1, false)
-        data class Sample(val head: Int, val tail: Int, val relation: Int, val label: Int)
+
+        data class Sample(
+            val head: Int,
+            val tail: Int,
+            val relation: Int,
+            val label: Int,
+        )
         val random = SplittableRandom(42)
-        val expected = sampler.sampleLabeledBatch(128, 2, 1, random.split(), ::Sample) +
-            sampler.sampleLabeledBatch(129, 2, 1, random.split(), ::Sample)
+        val expected =
+            sampler.sampleLabeledBatch(128, 2, 1, random.split(), ::Sample) +
+                sampler.sampleLabeledBatch(129, 2, 1, random.split(), ::Sample)
         val actual = sampler.sampleLabeledBatch(257, 2, 2, SplittableRandom(42), ::Sample)
 
         assertEquals(expected, actual)
@@ -72,9 +79,10 @@ class ComplExTest {
             """.trimIndent(),
         )
         val entities = List(257) { "entity-$it" }
-        val triples = entities.mapIndexed { index, head ->
-            Triple(head, entities[(index + 1) % entities.size], "r")
-        }
+        val triples =
+            entities.mapIndexed { index, head ->
+                Triple(head, entities[(index + 1) % entities.size], "r")
+            }
         val model = ComplEx(params.path).prepare(entities, listOf("r"), triples)
         model.run(triples)
 

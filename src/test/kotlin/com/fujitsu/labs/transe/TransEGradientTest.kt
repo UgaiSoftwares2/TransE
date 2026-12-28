@@ -11,7 +11,10 @@ class TransEGradientTest {
         dimension: Int = 2,
         rate: Double = 0.001,
     ): TransE {
-        val params = kotlin.io.path.createTempFile().toFile()
+        val params =
+            kotlin.io.path
+                .createTempFile()
+                .toFile()
         params.deleteOnExit()
         params.writeText("n=$dimension\nrate=$rate\nmethod=0\nmargin=10.0\nl1Flag=$l1\nnbatches=1\nnepoch=1\n")
         return TransE(params.path)
@@ -21,7 +24,10 @@ class TransEGradientTest {
         model: TransE,
         relation: DoubleArray,
     ) {
-        Embedding::class.java.getDeclaredField("relationVec").apply { isAccessible = true }.set(model, arrayOf(relation))
+        Embedding::class.java
+            .getDeclaredField("relationVec")
+            .apply { isAccessible = true }
+            .set(model, arrayOf(relation))
     }
 
     @Test

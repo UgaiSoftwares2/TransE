@@ -15,32 +15,72 @@ class EvaluaterParallelTest {
             val entities = List(32) { "e$it" }
             val relations = List(4) { "r$it" }
             val training = List(128) { Triple(entities[it % 32], entities[(it * 3 + 1) % 32], relations[it % 4]) }
-            val evaluation = training + entities.map { Triple("e0", it, "r0") } + listOf(
-                Triple("e0", "e1", "r0"), Triple("e0", "e1", "r0"), Triple("e0", "e0", "r0"),
-                Triple("unknown", "e1", "r0"), Triple("e0", "unknown", "r0"), Triple("e0", "e1", "unknown"),
-            )
+            val evaluation =
+                training + entities.map { Triple("e0", it, "r0") } +
+                    listOf(
+                        Triple("e0", "e1", "r0"),
+                        Triple("e0", "e1", "r0"),
+                        Triple("e0", "e0", "r0"),
+                        Triple("unknown", "e1", "r0"),
+                        Triple("e0", "unknown", "r0"),
+                        Triple("e0", "e1", "unknown"),
+                    )
             val candidates = entities.filterIndexed { i, _ -> i % 2 == 0 }.toSet()
             val evaluator = Evaluater()
             val factories: List<(String) -> Embedding> = listOf(::TransE, ::TransD, ::TransH, ::TransR)
             for (factory in factories) {
                 val model = factory(params.toString())
                 model.prepare(entities, relations, training).run()
-                fun expected(predict: (Triple<String, String, String>) -> Map<String, Double>, target: (Triple<String, String, String>) -> String): Double {
-                    val ranks = evaluation.mapNotNull { triple ->
-                        if (triple.first !in model.entity2id || triple.second !in model.entity2id || triple.third !in model.relation2id) null
-                        else predict(triple).keys.indexOf(target(triple)).takeIf { it >= 0 }?.plus(1)
-                    }
+
+                fun expected(
+                    predict: (Triple<String, String, String>) -> Map<String, Double>,
+                    target: (Triple<String, String, String>) -> String,
+                ): Double {
+                    val ranks =
+                        evaluation.mapNotNull { triple ->
+                            if (triple.first !in model.entity2id || triple.second !in model.entity2id ||
+                                triple.third !in model.relation2id
+                            ) {
+                                null
+                            } else {
+                                predict(triple)
+                                    .keys
+                                    .indexOf(target(triple))
+                                    .takeIf { it >= 0 }
+                                    ?.plus(1)
+                            }
+                        }
                     return ranks.average()
                 }
-                assertEquals(expected({ model.predictTail0(it.first, it.third) }, { it.second }), evaluator.evalTail(evaluation, model), 0.0)
-                assertEquals(expected({ model.predictHead0(it.third, it.second) }, { it.first }), evaluator.evalHead(evaluation, model), 0.0)
-                assertEquals(expected({ model.predictRelation0(it.first, it.second) }, { it.third }), evaluator.evalRelation(evaluation, model), 0.0)
-                assertEquals(expected({ model.predictTail00(it.first, it.third, candidates) }, { it.second }), evaluator.evalTail0(evaluation, candidates, model), 0.0)
+                assertEquals(
+                    expected({ model.predictTail0(it.first, it.third) }, { it.second }),
+                    evaluator.evalTail(evaluation, model),
+                    0.0,
+                )
+                assertEquals(
+                    expected({ model.predictHead0(it.third, it.second) }, { it.first }),
+                    evaluator.evalHead(evaluation, model),
+                    0.0,
+                )
+                assertEquals(
+                    expected({ model.predictRelation0(it.first, it.second) }, { it.third }),
+                    evaluator.evalRelation(evaluation, model),
+                    0.0,
+                )
+                assertEquals(
+                    expected({ model.predictTail00(it.first, it.third, candidates) }, { it.second }),
+                    evaluator.evalTail0(evaluation, candidates, model),
+                    0.0,
+                )
                 assertTrue(evaluator.evalTail(emptyList(), model).isNaN())
                 assertTrue(evaluator.evalTail0(evaluation, emptySet(), model).isNaN())
                 // Evaluation-scoped projection reuse must never outlive the evaluated parameters.
                 model.entityVec[0][0] += 0.5
-                assertEquals(expected({ model.predictTail0(it.first, it.third) }, { it.second }), evaluator.evalTail(evaluation, model), 0.0)
+                assertEquals(
+                    expected({ model.predictTail0(it.first, it.third) }, { it.second }),
+                    evaluator.evalTail(evaluation, model),
+                    0.0,
+                )
             }
         } finally {
             Files.deleteIfExists(params)
@@ -50,12 +90,17 @@ class EvaluaterParallelTest {
     @Test
     fun repeatedQueriesAreEvaluatedOnceAndTiedRanksKeepCandidateOrder() {
         val calls = AtomicInteger()
-        val model = object : TransE() {
-            override fun tailScores(head: String, relation: String, parallelism: Int): CandidateScores {
-                calls.incrementAndGet()
-                return super.tailScores(head, relation, parallelism)
+        val model =
+            object : TransE() {
+                override fun tailScores(
+                    head: String,
+                    relation: String,
+                    parallelism: Int,
+                ): CandidateScores {
+                    calls.incrementAndGet()
+                    return super.tailScores(head, relation, parallelism)
+                }
             }
-        }
         val entities = List(32) { "e$it" }
         model.prepare(entities, listOf("r"), emptyList())
         model.entityVec = Array(entities.size) { doubleArrayOf(0.0) }

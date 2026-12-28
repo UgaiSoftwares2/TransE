@@ -1,6 +1,11 @@
 package com.fujitsu.labs.transe
 
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.file.Files
 
@@ -46,25 +51,34 @@ class CoroutineWorkTest {
     @Test
     fun parallelNegativeSamplingPreservesOrderAndExcludesAllPositiveTriples() {
         val entityCount = 8
-        val positives = buildList {
-            // Relation 0 is fully dense. Neither endpoint can be corrupted.
-            for (h in 0 until entityCount) for (t in 0 until entityCount) add(Triple(h, 0, t))
-            // Relation 1 has a dense tail group; relation 2 has a dense head group.
-            for (entity in 0 until entityCount) {
-                add(Triple(0, 1, entity))
-                add(Triple(entity, 2, 0))
+        val positives =
+            buildList {
+                // Relation 0 is fully dense. Neither endpoint can be corrupted.
+                for (h in 0 until entityCount) for (t in 0 until entityCount) add(Triple(h, 0, t))
+                // Relation 1 has a dense tail group; relation 2 has a dense head group.
+                for (entity in 0 until entityCount) {
+                    add(Triple(0, 1, entity))
+                    add(Triple(entity, 2, 0))
+                }
+                repeat(4099) { add(Triple(it % entityCount, 3, (it + 1) % entityCount)) }
             }
-            repeat(4099) { add(Triple(it % entityCount, 3, (it + 1) % entityCount)) }
-        }
         val known = positives.toSet()
-        val training = CoroutineTraining(
-            positives.map { it.first }.toIntArray(),
-            positives.map { it.second }.toIntArray(),
-            positives.map { it.third }.toIntArray(),
-            entityCount, 4, true,
-        )
+        val training =
+            CoroutineTraining(
+                positives.map { it.first }.toIntArray(),
+                positives.map { it.second }.toIntArray(),
+                positives.map { it.third }.toIntArray(),
+                entityCount,
+                4,
+                true,
+            )
         val order = positives.indices.shuffled(kotlin.random.Random(42))
-        data class Pair(val positive: Triple<Int, Int, Int>, val negative: Triple<Int, Int, Int>)
+
+        data class Pair(
+            val positive: Triple<Int, Int, Int>,
+            val negative: Triple<Int, Int, Int>,
+        )
+
         fun generate(threads: Int): List<Pair> {
             val random = java.util.SplittableRandom(42)
             return training.sampleBatch(order, 7, order.size - 3, threads, random) { h, t, r, nh, nt ->
@@ -101,12 +115,16 @@ class CoroutineWorkTest {
             model.prepare(entities, relations, triples)
             val sampler = model.batchSampler()
             assertSame(sampler, model.batchSampler())
-            val sequential = CoroutineTraining(
-                triples.map { model.entity2id.getValue(it.first) }.toIntArray(),
-                triples.map { model.relation2id.getValue(it.third) }.toIntArray(),
-                triples.map { model.entity2id.getValue(it.second) }.toIntArray(),
-                entities.size, relations.size, true, 1,
-            )
+            val sequential =
+                CoroutineTraining(
+                    triples.map { model.entity2id.getValue(it.first) }.toIntArray(),
+                    triples.map { model.relation2id.getValue(it.third) }.toIntArray(),
+                    triples.map { model.entity2id.getValue(it.second) }.toIntArray(),
+                    entities.size,
+                    relations.size,
+                    true,
+                    1,
+                )
             val expectedRandom = java.util.SplittableRandom(42)
             val actualRandom = java.util.SplittableRandom(42)
             for (i in triples.indices) assertEquals(sequential.negativeFor(i, expectedRandom), sampler.negativeFor(i, actualRandom))
@@ -150,7 +168,11 @@ class CoroutineWorkTest {
             val scores = DoubleArray(count) { values[it % values.size] }
             val candidates = CandidateScores(names, scores)
             for (threshold in listOf(Double.NEGATIVE_INFINITY, 0.0, 2.0, Double.POSITIVE_INFINITY, Double.NaN)) {
-                val expected = scores.indices.filter { scores[it] < threshold }.sortedBy { scores[it] }.associate { names[it] to scores[it] }
+                val expected =
+                    scores.indices
+                        .filter { scores[it] < threshold }
+                        .sortedBy { scores[it] }
+                        .associate { names[it] to scores[it] }
                 val actual = candidates.ranked { it < threshold }
                 assertEquals(expected, actual)
                 assertEquals(expected.keys.toList(), actual.keys.toList())
@@ -166,14 +188,15 @@ class CoroutineWorkTest {
         val count = 4099
         val ids = IntArray(count) { it }
         val names = ids.map { "e$it" }
-        val scores = scoreCandidatesWithWorker(ids, names, 8, 500) {
-            val scratch = DoubleArray(4)
-            val score: (Int) -> Double = { id ->
-                for (i in scratch.indices) scratch[i] = id.toDouble() + i
-                scratch.sum()
-            }
-            score
-        }.ranked()
+        val scores =
+            scoreCandidatesWithWorker(ids, names, 8, 500) {
+                val scratch = DoubleArray(4)
+                val score: (Int) -> Double = { id ->
+                    for (i in scratch.indices) scratch[i] = id.toDouble() + i
+                    scratch.sum()
+                }
+                score
+            }.ranked()
         for (id in ids) assertEquals(4.0 * id + 6.0, scores.getValue(names[id]), 0.0)
     }
 
@@ -209,5 +232,4 @@ class CoroutineWorkTest {
             Files.deleteIfExists(saved)
         }
     }
-
 }

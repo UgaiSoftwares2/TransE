@@ -52,7 +52,11 @@ class LoadQuery {
         csvReader.close()
     }
 
-    private fun addTriple(first: String, second: String, third: String) {
+    private fun addTriple(
+        first: String,
+        second: String,
+        third: String,
+    ) {
         val head: String
         val relation: String
         val tail: String

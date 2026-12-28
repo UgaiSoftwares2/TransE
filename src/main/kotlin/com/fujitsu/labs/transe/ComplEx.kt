@@ -9,10 +9,14 @@ import java.util.concurrent.ThreadLocalRandom
 import kotlin.math.sqrt
 
 /** ComplEx as described by Trouillon et al. (ICML 2016), equations 10–12 and Algorithm 1. */
-class ComplEx private constructor(properties: Properties) : Embedding(properties) {
-    constructor() : this(Properties().apply {
-        ComplEx::class.java.getResourceAsStream("/params.properties")!!.use { load(it) }
-    })
+class ComplEx private constructor(
+    properties: Properties,
+) : Embedding(properties) {
+    constructor() : this(
+        Properties().apply {
+            ComplEx::class.java.getResourceAsStream("/params.properties")!!.use { load(it) }
+        },
+    )
 
     constructor(fileName: String) : this(Properties().apply { File(fileName).inputStream().use { load(it) } })
 
@@ -52,11 +56,16 @@ class ComplEx private constructor(properties: Properties) : Embedding(properties
             return Triple(entity2id.getValue(head), relation2id.getValue(relation), entity2id.getValue(tail))
         }
         val validation = validationTriples.map(::ids).distinct()
-        val known = if (validation.isEmpty()) emptySet() else buildSet {
-            for (i in fbH.indices) add(Triple(fbH[i], fbR[i], fbL[i]))
-            addAll(validation)
-            additionalKnownTriples.mapTo(this, ::ids)
-        }
+        val known =
+            if (validation.isEmpty()) {
+                emptySet()
+            } else {
+                buildSet {
+                    for (i in fbH.indices) add(Triple(fbH[i], fbR[i], fbL[i]))
+                    addAll(validation)
+                    additionalKnownTriples.mapTo(this, ::ids)
+                }
+            }
 
         entityVec = initializeRows(entityNum) { DoubleArray(n * 2) { ThreadLocalRandom.current().nextGaussian() } }
         relationVec = initializeRows(relationNum) { DoubleArray(n * 2) { ThreadLocalRandom.current().nextGaussian() } }
@@ -72,12 +81,18 @@ class ComplEx private constructor(properties: Properties) : Embedding(properties
         for (epoch in 1..nepoch) {
             res = 0.0
             for (batch in 0 until minOf(nbatches, fbH.size)) {
-                val samples = sampler.sampleLabeledBatch(
-                    samplesInBatch(batch), negativeRatio, threads, random, ::LabeledTriple,
-                )
-                val gradients = parallelGradients(samples, threads) { sample, result ->
-                    accumulateWithLabel(sample.head, sample.tail, sample.relation, sample.label, result)
-                }
+                val samples =
+                    sampler.sampleLabeledBatch(
+                        samplesInBatch(batch),
+                        negativeRatio,
+                        threads,
+                        random,
+                        ::LabeledTriple,
+                    )
+                val gradients =
+                    parallelGradients(samples, threads) { sample, result ->
+                        accumulateWithLabel(sample.head, sample.tail, sample.relation, sample.label, result)
+                    }
                 res += gradients.loss
                 for ((row, gradient) in gradients.rows) {
                     val accumulated = squares.getValue(row)
@@ -99,33 +114,64 @@ class ComplEx private constructor(properties: Properties) : Embedding(properties
         bestVectors?.forEachIndexed { i, row -> row.copyInto(parameters[i]) }
     }
 
-    private data class LabeledTriple(val head: Int, val tail: Int, val relation: Int, val label: Int)
+    private data class LabeledTriple(
+        val head: Int,
+        val tail: Int,
+        val relation: Int,
+        val label: Int,
+    )
 
-    override fun predictHead0(relation: String, tail: String) = headScores(relation, tail).ranked()
+    override fun predictHead0(
+        relation: String,
+        tail: String,
+    ) = headScores(relation, tail).ranked()
 
-    override fun predictTail0(head: String, relation: String) = tailScores(head, relation).ranked()
+    override fun predictTail0(
+        head: String,
+        relation: String,
+    ) = tailScores(head, relation).ranked()
 
-    override fun predictRelation0(head: String, tail: String) = relationScores(head, tail).ranked()
+    override fun predictRelation0(
+        head: String,
+        tail: String,
+    ) = relationScores(head, tail).ranked()
 
-    override fun headScores(relation: String, tail: String, parallelism: Int): CandidateScores {
+    override fun headScores(
+        relation: String,
+        tail: String,
+        parallelism: Int,
+    ): CandidateScores {
         val r = relation2id[relation] ?: return CandidateScores.fromMap(emptyMap())
         val t = entity2id[tail] ?: return CandidateScores.fromMap(emptyMap())
         return candidateScores(true, relationVec[r].size, parallelism = parallelism) { -scoreTriple(it, t, r) }
     }
 
-    override fun tailScores(head: String, relation: String, parallelism: Int): CandidateScores {
+    override fun tailScores(
+        head: String,
+        relation: String,
+        parallelism: Int,
+    ): CandidateScores {
         val h = entity2id[head] ?: return CandidateScores.fromMap(emptyMap())
         val r = relation2id[relation] ?: return CandidateScores.fromMap(emptyMap())
         return candidateScores(true, relationVec[r].size, parallelism = parallelism) { -scoreTriple(h, it, r) }
     }
 
-    override fun relationScores(head: String, tail: String, parallelism: Int): CandidateScores {
+    override fun relationScores(
+        head: String,
+        tail: String,
+        parallelism: Int,
+    ): CandidateScores {
         val h = entity2id[head] ?: return CandidateScores.fromMap(emptyMap())
         val t = entity2id[tail] ?: return CandidateScores.fromMap(emptyMap())
         return candidateScores(false, entityVec[h].size, parallelism = parallelism) { -scoreTriple(h, t, it) }
     }
 
-    override fun restrictedTailScores(head: String, relation: String, candidates: Set<String>, parallelism: Int): CandidateScores {
+    override fun restrictedTailScores(
+        head: String,
+        relation: String,
+        candidates: Set<String>,
+        parallelism: Int,
+    ): CandidateScores {
         val h = entity2id[head] ?: return CandidateScores.fromMap(emptyMap())
         val r = relation2id[relation] ?: return CandidateScores.fromMap(emptyMap())
         val names = candidates.filter { it in entity2id }
@@ -133,7 +179,12 @@ class ComplEx private constructor(properties: Properties) : Embedding(properties
         return scoreCandidates(ids, names, parallelism, relationVec[r].size) { -scoreTriple(h, it, r) }
     }
 
-    override fun classify(head: String, relation: String, tail: String, score: Double): Boolean {
+    override fun classify(
+        head: String,
+        relation: String,
+        tail: String,
+        score: Double,
+    ): Boolean {
         val h = entity2id[head] ?: return false
         val r = relation2id[relation] ?: return false
         val t = entity2id[tail] ?: return false
@@ -142,14 +193,15 @@ class ComplEx private constructor(properties: Properties) : Embedding(properties
 
     override fun saveVectors(fileName: String) = saveAlignedVectors(fileName)
 
-    override fun loadVectors(fileName: String) = loadAlignedVectors(fileName) { marker, _, entities, relations ->
-        val width = entities.firstOrNull()?.size ?: relations.firstOrNull()?.size ?: n * 2
-        if (marker != null || width == 0 || width % 2 != 0 ||
-            entities.any { it.size != width } || relations.any { it.size != width }
-        ) {
-            throw IOException("Invalid ComplEx vectors")
+    override fun loadVectors(fileName: String) =
+        loadAlignedVectors(fileName) { marker, _, entities, relations ->
+            val width = entities.firstOrNull()?.size ?: relations.firstOrNull()?.size ?: n * 2
+            if (marker != null || width == 0 || width % 2 != 0 ||
+                entities.any { it.size != width } || relations.any { it.size != width }
+            ) {
+                throw IOException("Invalid ComplEx vectors")
+            }
         }
-    }
 
     internal fun filteredMrr(
         validation: List<Triple<Int, Int, Int>>,
@@ -247,14 +299,12 @@ class ComplEx private constructor(properties: Properties) : Embedding(properties
         return sum
     }
 
-    private fun sigmoid(x: Double): Double {
-        return if (x >= 0) {
+    private fun sigmoid(x: Double): Double =
+        if (x >= 0) {
             val z = Math.exp(-x)
             1.0 / (1.0 + z)
         } else {
             val z = Math.exp(x)
             z / (1.0 + z)
         }
-    }
-
 }

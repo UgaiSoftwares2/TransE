@@ -30,11 +30,12 @@ class TransRPersistenceTest {
             """.trimIndent(),
         )
         val model = TransR(params.path)
-        model.prepare(
-            listOf("A", "B", "C"),
-            listOf("r", "s"),
-            listOf(Triple("A", "B", "r"), Triple("B", "C", "s")),
-        ).run()
+        model
+            .prepare(
+                listOf("A", "B", "C"),
+                listOf("r", "s"),
+                listOf(Triple("A", "B", "r"), Triple("B", "C", "s")),
+            ).run()
         val file = temporaryFolder.newFile("transr.bin")
         model.saveVectors(file.path)
 

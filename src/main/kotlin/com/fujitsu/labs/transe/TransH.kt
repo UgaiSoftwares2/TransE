@@ -23,7 +23,10 @@ open class TransH : Embedding {
 
     constructor(fileName: String) : super(fileName) {
         val properties = Properties()
-        java.io.File(fileName).inputStream().use { properties.load(it) }
+        java.io
+            .File(fileName)
+            .inputStream()
+            .use { properties.load(it) }
         loadParameters(properties)
     }
 
@@ -44,7 +47,11 @@ open class TransH : Embedding {
         require(orthogonalityTolerance in 0.0..1.0)
     }
 
-    override fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransH {
+    override fun prepare(
+        entities: List<String>,
+        relations: List<String>,
+        triples: List<Triple<String, String, String>>,
+    ): TransH {
         prepareGraph(entities.distinct(), relations.distinct(), triples.distinct())
         entityVec = emptyArray()
         relationVec = emptyArray()
@@ -101,44 +108,51 @@ open class TransH : Embedding {
 
     protected open fun initializeTrainingEntities(): Array<DoubleArray> = entityVec
 
-    internal data class TrainingPair(val head: Int, val tail: Int, val relation: Int, val negativeHead: Int, val negativeTail: Int)
+    internal data class TrainingPair(
+        val head: Int,
+        val tail: Int,
+        val relation: Int,
+        val negativeHead: Int,
+        val negativeTail: Int,
+    )
 
     internal fun updateBatch(pairs: List<TrainingPair>) {
-        val gradients = parallelGradients(pairs, threads) { (h, t, r, nh, nt), local ->
-            val head = trainingEntities[h]
-            val tail = trainingEntities[t]
-            val negativeHead = trainingEntities[nh]
-            val negativeTail = trainingEntities[nt]
-            val translation = relationVec[r]
-            val normal = normals[r]
-            val positive = residual(head, tail, translation, normal)
-            val negative = residual(negativeHead, negativeTail, translation, normal)
-            val loss = margin + dot(positive, positive) - dot(negative, negative)
-            if (loss <= 0.0) return@parallelGradients
-            local.loss += loss
-            accumulateScoreGradient(
-                head,
-                tail,
-                normal,
-                positive,
-                1.0,
-                local.gradient(head),
-                local.gradient(tail),
-                local.gradient(translation),
-                local.gradient(normal),
-            )
-            accumulateScoreGradient(
-                negativeHead,
-                negativeTail,
-                normal,
-                negative,
-                -1.0,
-                local.gradient(negativeHead),
-                local.gradient(negativeTail),
-                local.gradient(translation),
-                local.gradient(normal),
-            )
-        }
+        val gradients =
+            parallelGradients(pairs, threads) { (h, t, r, nh, nt), local ->
+                val head = trainingEntities[h]
+                val tail = trainingEntities[t]
+                val negativeHead = trainingEntities[nh]
+                val negativeTail = trainingEntities[nt]
+                val translation = relationVec[r]
+                val normal = normals[r]
+                val positive = residual(head, tail, translation, normal)
+                val negative = residual(negativeHead, negativeTail, translation, normal)
+                val loss = margin + dot(positive, positive) - dot(negative, negative)
+                if (loss <= 0.0) return@parallelGradients
+                local.loss += loss
+                accumulateScoreGradient(
+                    head,
+                    tail,
+                    normal,
+                    positive,
+                    1.0,
+                    local.gradient(head),
+                    local.gradient(tail),
+                    local.gradient(translation),
+                    local.gradient(normal),
+                )
+                accumulateScoreGradient(
+                    negativeHead,
+                    negativeTail,
+                    normal,
+                    negative,
+                    -1.0,
+                    local.gradient(negativeHead),
+                    local.gradient(negativeTail),
+                    local.gradient(translation),
+                    local.gradient(normal),
+                )
+            }
 
         // Equation (4): include every entity and relation in the soft constraints.
         if (constraintWeight > 0.0) {
@@ -196,29 +210,60 @@ open class TransH : Embedding {
         return result
     }
 
-    override fun predictTail0(head: String, relation: String) = tailScores(head, relation).ranked()
-    internal override fun tailScores(head: String, relation: String, parallelism: Int): CandidateScores {
+    override fun predictTail0(
+        head: String,
+        relation: String,
+    ) = tailScores(head, relation).ranked()
+
+    internal override fun tailScores(
+        head: String,
+        relation: String,
+        parallelism: Int,
+    ): CandidateScores {
         val h = entity2id[head] ?: return CandidateScores.fromMap(emptyMap())
         val r = relation2id[relation] ?: return CandidateScores.fromMap(emptyMap())
         return candidateScores(true, entityVec[h].size, parallelism = parallelism) { score(h, it, r) }
     }
 
-    internal override fun restrictedTailScores(head: String, relation: String, candidates: Set<String>, parallelism: Int): CandidateScores {
+    internal override fun restrictedTailScores(
+        head: String,
+        relation: String,
+        candidates: Set<String>,
+        parallelism: Int,
+    ): CandidateScores {
         val h = entity2id.getValue(head)
         val r = relation2id.getValue(relation)
         val names = candidates.toList()
-        return scoreCandidates(IntArray(names.size) { entity2id.getValue(names[it]) }, names, parallelism, entityVec[h].size) { score(h, it, r) }
+        return scoreCandidates(IntArray(names.size) { entity2id.getValue(names[it]) }, names, parallelism, entityVec[h].size) {
+            score(h, it, r)
+        }
     }
 
-    override fun predictHead0(relation: String, tail: String) = headScores(relation, tail).ranked()
-    internal override fun headScores(relation: String, tail: String, parallelism: Int): CandidateScores {
+    override fun predictHead0(
+        relation: String,
+        tail: String,
+    ) = headScores(relation, tail).ranked()
+
+    internal override fun headScores(
+        relation: String,
+        tail: String,
+        parallelism: Int,
+    ): CandidateScores {
         val r = relation2id[relation] ?: return CandidateScores.fromMap(emptyMap())
         val t = entity2id[tail] ?: return CandidateScores.fromMap(emptyMap())
         return candidateScores(true, entityVec[t].size, parallelism = parallelism) { score(it, t, r) }
     }
 
-    override fun predictRelation0(head: String, tail: String) = relationScores(head, tail).ranked()
-    internal override fun relationScores(head: String, tail: String, parallelism: Int): CandidateScores {
+    override fun predictRelation0(
+        head: String,
+        tail: String,
+    ) = relationScores(head, tail).ranked()
+
+    internal override fun relationScores(
+        head: String,
+        tail: String,
+        parallelism: Int,
+    ): CandidateScores {
         val h = entity2id[head] ?: return CandidateScores.fromMap(emptyMap())
         val t = entity2id[tail] ?: return CandidateScores.fromMap(emptyMap())
         val difference = arraySub(entityVec[h], entityVec[t])
@@ -248,24 +293,28 @@ open class TransH : Embedding {
         return score(h, t, r) < score
     }
 
-    override fun saveVectors(fileName: String) = saveAlignedVectors(fileName) { output ->
-        output.writeObject(vectorFormat)
-        output.writeObject(normals)
-    }
+    override fun saveVectors(fileName: String) =
+        saveAlignedVectors(fileName) { output ->
+            output.writeObject(vectorFormat)
+            output.writeObject(normals)
+        }
 
     @Suppress("UNCHECKED_CAST")
-    override fun loadVectors(fileName: String) = loadAlignedVectors(fileName) { marker, input, entities, relations ->
-        val data = if (marker == vectorFormat) input.readObject() else marker
-        val loaded = data as? Array<DoubleArray?> ?: throw IOException("Invalid TransH normals")
-        val dimension = entities.firstOrNull()?.size ?: relations.firstOrNull()?.size ?: n
-        if (dimension < 2 || (entities.asSequence() + relations.asSequence()).any { it.size != dimension } ||
-            loaded.size != relations.size || loaded.any { it == null || it.size != dimension || it.any { v -> !v.isFinite() } || abs(vecLen(it) - 1.0) > 1e-6 }) {
-            throw IOException("Invalid TransH vector dimensions or hyperplane normals")
+    override fun loadVectors(fileName: String) =
+        loadAlignedVectors(fileName) { marker, input, entities, relations ->
+            val data = if (marker == vectorFormat) input.readObject() else marker
+            val loaded = data as? Array<DoubleArray?> ?: throw IOException("Invalid TransH normals")
+            val dimension = entities.firstOrNull()?.size ?: relations.firstOrNull()?.size ?: n
+            if (dimension < 2 || (entities.asSequence() + relations.asSequence()).any { it.size != dimension } ||
+                loaded.size != relations.size ||
+                loaded.any { it == null || it.size != dimension || it.any { v -> !v.isFinite() } || abs(vecLen(it) - 1.0) > 1e-6 }
+            ) {
+                throw IOException("Invalid TransH vector dimensions or hyperplane normals")
+            }
+            normals = loaded as Array<DoubleArray>
+            trainingEntities = emptyArray()
+            useL1Distance = false
         }
-        normals = loaded as Array<DoubleArray>
-        trainingEntities = emptyArray()
-        useL1Distance = false
-    }
 
     companion object {
         private fun dot(

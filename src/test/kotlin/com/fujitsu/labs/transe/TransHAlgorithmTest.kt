@@ -104,7 +104,11 @@ class TransHAlgorithmTest {
         params.writeText("n=3\nrate=0.01\nmethod=1\nmargin=10.0\nl1Flag=true\nnbatches=100\nnepoch=3\n")
         val model = TransH(params.path)
         model.prepare(listOf("A", "B", "C"), listOf("r", "unused"), listOf(Triple("A", "B", "r"))).run()
-        val loss = Embedding::class.java.getDeclaredField("res").apply { isAccessible = true }.getDouble(model)
+        val loss =
+            Embedding::class.java
+                .getDeclaredField("res")
+                .apply { isAccessible = true }
+                .getDouble(model)
         assertTrue(loss > 0.0)
         assertEquals(setOf("A", "B", "C"), model.predictTail0("A", "r").keys)
         assertTrue(model.predictRelation0("A", "B").values.all { it.isFinite() })

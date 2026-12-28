@@ -3,30 +3,51 @@ package com.fujitsu.labs.transe
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.nio.file.Files
 import java.io.ObjectOutputStream
+import java.nio.file.Files
 
 class ParallelBatchAlignmentTest {
-    private fun configuration(threads: Int, l1: Boolean, optimizer: String): String {
+    private fun configuration(
+        threads: Int,
+        l1: Boolean,
+        optimizer: String,
+    ): String {
         val file = Files.createTempFile("aligned-batch", ".properties").toFile()
         file.deleteOnExit()
-        file.writeText("n=3\nrate=0.001\nmargin=10\nmethod=0\nl1Flag=$l1\nnbatches=1\nnepoch=0\nthreads=$threads\noptimizer=$optimizer\ntransr.relationDimension=2\ntransr.pretrainEpochs=0\n")
+        file
+            .writeText(
+                "n=3\nrate=0.001\nmargin=10\nmethod=0\nl1Flag=$l1\nnbatches=1\nnepoch=0\nthreads=$threads\noptimizer=$optimizer\ntransr.relationDimension=2\ntransr.pretrainEpochs=0\n",
+            )
         return file.path
     }
 
-    private fun setField(model: Embedding, name: String, value: Any) {
-        model.javaClass.getDeclaredField(name).apply { isAccessible = true }.set(model, value)
+    private fun setField(
+        model: Embedding,
+        name: String,
+        value: Any,
+    ) {
+        model.javaClass
+            .getDeclaredField(name)
+            .apply { isAccessible = true }
+            .set(model, value)
     }
 
     private fun matrixRows(model: TransR): Array<DoubleArray> {
         @Suppress("UNCHECKED_CAST")
-        val matrices = model.javaClass.getDeclaredField("a").apply { isAccessible = true }.get(model) as Array<Array<DoubleArray>>
+        val matrices =
+            model.javaClass
+                .getDeclaredField("a")
+                .apply { isAccessible = true }
+                .get(model) as Array<Array<DoubleArray>>
         return matrices.flatMap { it.toList() }.toTypedArray()
     }
 
     private fun normals(model: TransH): Array<DoubleArray> {
         @Suppress("UNCHECKED_CAST")
-        return model.javaClass.getDeclaredField("normals").apply { isAccessible = true }.get(model) as Array<DoubleArray>
+        return model.javaClass
+            .getDeclaredField("normals")
+            .apply { isAccessible = true }
+            .get(model) as Array<DoubleArray>
     }
 
     private fun initialize(model: Embedding) {
@@ -37,6 +58,7 @@ class ParallelBatchAlignmentTest {
                 setField(model, "trainingEntities", model.entityVec)
                 setField(model, "normals", arrayOf(doubleArrayOf(0.6, 0.8, 0.0)))
             }
+
             is TransR -> {
                 setField(model, "trainingEntities", model.entityVec)
                 setField(model, "a", arrayOf(arrayOf(doubleArrayOf(1.0, 0.0), doubleArrayOf(0.0, 1.0), doubleArrayOf(0.1, 0.2))))
@@ -44,7 +66,10 @@ class ParallelBatchAlignmentTest {
         }
     }
 
-    private fun compareRows(first: Array<DoubleArray>, second: Array<DoubleArray>) {
+    private fun compareRows(
+        first: Array<DoubleArray>,
+        second: Array<DoubleArray>,
+    ) {
         assertEquals(first.size, second.size)
         for (i in first.indices) assertArrayEquals(first[i], second[i], 1e-10)
     }
@@ -52,26 +77,89 @@ class ParallelBatchAlignmentTest {
     @Test
     fun parallelBatchesMatchSequentialIncludingSharedRowsAndAdam() {
         val factories: List<(String) -> Embedding> = listOf(::TransE, ::TransH, ::TransR)
-        for (optimizer in listOf("default", "adam")) for (l1 in listOf(true, false)) for (factory in factories) {
-            val sequential = factory(configuration(1, l1, optimizer))
-            val parallel = factory(configuration(8, l1, optimizer))
-            initialize(sequential)
-            initialize(parallel)
-            for (model in listOf(sequential, parallel)) {
-                repeat(2) {
-                    when (model) {
-                        is TransE -> model.updateBatch(List(257) { TransE.TrainingPair(0, 1, 0, if (it % 2 == 0) 0 else 2, if (it % 2 == 0) 2 else 1) })
-                        is TransH -> model.updateBatch(List(257) { TransH.TrainingPair(0, 1, 0, if (it % 2 == 0) 0 else 2, if (it % 2 == 0) 2 else 1) })
-                        is TransR -> model.updateBatch(List(257) { TransR.TrainingPair(0, 1, 0, if (it % 2 == 0) 0 else 2, if (it % 2 == 0) 2 else 1) })
+        for (optimizer in listOf("default", "adam")) {
+            for (l1 in listOf(true, false)) {
+                for (factory in factories) {
+                    val sequential = factory(configuration(1, l1, optimizer))
+                    val parallel = factory(configuration(8, l1, optimizer))
+                    initialize(sequential)
+                    initialize(parallel)
+                    for (model in listOf(sequential, parallel)) {
+                        repeat(2) {
+                            when (model) {
+                                is TransE -> {
+                                    model
+                                        .updateBatch(
+                                            List(257) {
+                                                TransE.TrainingPair(
+                                                    0,
+                                                    1,
+                                                    0,
+                                                    if (it % 2 ==
+                                                        0
+                                                    ) {
+                                                        0
+                                                    } else {
+                                                        2
+                                                    },
+                                                    if (it % 2 == 0) 2 else 1,
+                                                )
+                                            },
+                                        )
+                                }
+
+                                is TransH -> {
+                                    model
+                                        .updateBatch(
+                                            List(257) {
+                                                TransH.TrainingPair(
+                                                    0,
+                                                    1,
+                                                    0,
+                                                    if (it % 2 ==
+                                                        0
+                                                    ) {
+                                                        0
+                                                    } else {
+                                                        2
+                                                    },
+                                                    if (it % 2 == 0) 2 else 1,
+                                                )
+                                            },
+                                        )
+                                }
+
+                                is TransR -> {
+                                    model
+                                        .updateBatch(
+                                            List(257) {
+                                                TransR.TrainingPair(
+                                                    0,
+                                                    1,
+                                                    0,
+                                                    if (it % 2 ==
+                                                        0
+                                                    ) {
+                                                        0
+                                                    } else {
+                                                        2
+                                                    },
+                                                    if (it % 2 == 0) 2 else 1,
+                                                )
+                                            },
+                                        )
+                                }
+                            }
+                        }
                     }
+                    compareRows(sequential.entityVec, parallel.entityVec)
+                    compareRows(sequential.relationVec, parallel.relationVec)
+                    if (sequential is TransH && parallel is TransH) compareRows(normals(sequential), normals(parallel))
+                    if (sequential is TransR && parallel is TransR) compareRows(matrixRows(sequential), matrixRows(parallel))
+                    val loss = Embedding::class.java.getDeclaredField("res").apply { isAccessible = true }
+                    assertEquals(loss.getDouble(sequential), loss.getDouble(parallel), 1e-9)
                 }
             }
-            compareRows(sequential.entityVec, parallel.entityVec)
-            compareRows(sequential.relationVec, parallel.relationVec)
-            if (sequential is TransH && parallel is TransH) compareRows(normals(sequential), normals(parallel))
-            if (sequential is TransR && parallel is TransR) compareRows(matrixRows(sequential), matrixRows(parallel))
-            val loss = Embedding::class.java.getDeclaredField("res").apply { isAccessible = true }
-            assertEquals(loss.getDouble(sequential), loss.getDouble(parallel), 1e-9)
         }
     }
 
@@ -107,5 +195,4 @@ class ParallelBatchAlignmentTest {
             Files.deleteIfExists(saved)
         }
     }
-
 }

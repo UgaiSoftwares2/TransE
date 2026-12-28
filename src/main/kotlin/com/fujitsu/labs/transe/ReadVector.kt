@@ -13,21 +13,27 @@ import java.io.FileReader
  * CSVのファイル名を入力として、予測モジュールの入力を作成する
  * @param fileName ファイル名.
  */
-class ReadVector(private val entityVector: String, private val relationVector: String, private val separator: Char = ',') {
+class ReadVector(
+    private val entityVector: String,
+    private val relationVector: String,
+    private val separator: Char = ',',
+) {
     private val logger = KotlinLogging.logger {}
 
     init {
 
         logger.info { "--- Read line by line ---" }
 
-        val parser = CSVParserBuilder()
-            .withSeparator(separator)
-            .withIgnoreQuotations(true)
-            .build()
+        val parser =
+            CSVParserBuilder()
+                .withSeparator(separator)
+                .withIgnoreQuotations(true)
+                .build()
         var fileReader = BufferedReader(FileReader(entityVector))
-        var csvReader = CSVReaderBuilder(fileReader)
-            .withCSVParser(parser)
-            .build()
+        var csvReader =
+            CSVReaderBuilder(fileReader)
+                .withCSVParser(parser)
+                .build()
 
         var record: Array<String>? = csvReader.readNext()
         while (true) {
@@ -44,9 +50,10 @@ class ReadVector(private val entityVector: String, private val relationVector: S
         csvReader.close()
 
         fileReader = BufferedReader(FileReader(relationVector))
-        csvReader = CSVReaderBuilder(fileReader)
-            .withCSVParser(parser)
-            .build()
+        csvReader =
+            CSVReaderBuilder(fileReader)
+                .withCSVParser(parser)
+                .build()
         record = csvReader.readNext()
         while (true) {
             val current = record ?: break

@@ -22,7 +22,6 @@ import kotlin.system.measureTimeMillis
 open class TransE : Embedding {
     private val logger = KotlinLogging.logger {}
 
-
     protected open val trainingEntityVec: Array<DoubleArray>
         get() = entityVec
 
@@ -30,32 +29,74 @@ open class TransE : Embedding {
     constructor() : super()
     internal constructor(properties: Properties) : super(properties)
 
-    override fun predictTail0(head: String, relation: String) = tailScores(head, relation).ranked()
-    internal override fun tailScores(head: String, relation: String, parallelism: Int): CandidateScores {
+    override fun predictTail0(
+        head: String,
+        relation: String,
+    ) = tailScores(head, relation).ranked()
+
+    internal override fun tailScores(
+        head: String,
+        relation: String,
+        parallelism: Int,
+    ): CandidateScores {
         val query = arrayAdd(entityVec[entity2id.getValue(head)], relationVec[relation2id.getValue(relation)])
         return candidateScores(true, query.size, parallelism = parallelism) { vectorDistance(query, entityVec[it]) }
     }
 
-    internal override fun restrictedTailScores(head: String, relation: String, candidates: Set<String>, parallelism: Int): CandidateScores {
+    internal override fun restrictedTailScores(
+        head: String,
+        relation: String,
+        candidates: Set<String>,
+        parallelism: Int,
+    ): CandidateScores {
         val query = arrayAdd(entityVec[entity2id.getValue(head)], relationVec[relation2id.getValue(relation)])
         val names = candidates.toList()
-        return scoreCandidates(IntArray(names.size) { entity2id.getValue(names[it]) }, names, parallelism, query.size) { vectorDistance(query, entityVec[it]) }
+        return scoreCandidates(
+            IntArray(names.size) {
+                entity2id.getValue(names[it])
+            },
+            names,
+            parallelism,
+            query.size,
+        ) { vectorDistance(query, entityVec[it]) }
     }
 
-    override fun predictHead0(relation: String, tail: String) = headScores(relation, tail).ranked()
-    internal override fun headScores(relation: String, tail: String, parallelism: Int): CandidateScores {
+    override fun predictHead0(
+        relation: String,
+        tail: String,
+    ) = headScores(relation, tail).ranked()
+
+    internal override fun headScores(
+        relation: String,
+        tail: String,
+        parallelism: Int,
+    ): CandidateScores {
         val query = arraySub(entityVec[entity2id.getValue(tail)], relationVec[relation2id.getValue(relation)])
         return candidateScores(true, query.size, parallelism = parallelism) { vectorDistance(query, entityVec[it]) }
     }
 
-    override fun predictRelation0(head: String, tail: String) = relationScores(head, tail).ranked()
-    internal override fun relationScores(head: String, tail: String, parallelism: Int): CandidateScores {
+    override fun predictRelation0(
+        head: String,
+        tail: String,
+    ) = relationScores(head, tail).ranked()
+
+    internal override fun relationScores(
+        head: String,
+        tail: String,
+        parallelism: Int,
+    ): CandidateScores {
         val query = arraySub(entityVec[entity2id.getValue(tail)], entityVec[entity2id.getValue(head)])
         return candidateScores(false, query.size, parallelism = parallelism) { vectorDistance(query, relationVec[it]) }
     }
 
-    override fun classify(head: String, relation: String, tail: String, score: Double): Boolean =
-        this.score(entityVec[entity2id.getValue(head)], relationVec[relation2id.getValue(relation)], entityVec[entity2id.getValue(tail)]) < score
+    override fun classify(
+        head: String,
+        relation: String,
+        tail: String,
+        score: Double,
+    ): Boolean =
+        this.score(entityVec[entity2id.getValue(head)], relationVec[relation2id.getValue(relation)], entityVec[entity2id.getValue(tail)]) <
+            score
 
     fun constructKG(score: Double): List<Triple<String, String, String>> {
         val workers = minOf(threads, entityVec.size)
@@ -67,10 +108,14 @@ open class TransE : Embedding {
                     val start = worker * entityVec.size / workers
                     val end = (worker + 1) * entityVec.size / workers
                     val local = results[worker]
-                    for (h in start until end) for (r in relationVec.indices) {
-                        val query = arrayAdd(entityVec[h], relationVec[r])
-                        for (t in entityVec.indices) if (vectorDistance(entityVec[t], query) < score) {
-                            local.add(Triple(id2entity.getValue(h), id2relation.getValue(r), id2entity.getValue(t)))
+                    for (h in start until end) {
+                        for (r in relationVec.indices) {
+                            val query = arrayAdd(entityVec[h], relationVec[r])
+                            for (t in entityVec.indices) {
+                                if (vectorDistance(entityVec[t], query) < score) {
+                                    local.add(Triple(id2entity.getValue(h), id2relation.getValue(r), id2entity.getValue(t)))
+                                }
+                            }
                         }
                     }
                 }
@@ -79,12 +124,17 @@ open class TransE : Embedding {
         return results.flatMap { it }
     }
 
-    override fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransE {
+    override fun prepare(
+        entities: List<String>,
+        relations: List<String>,
+        triples: List<Triple<String, String, String>>,
+    ): TransE {
         prepareGraph(entities, relations, triples)
         return this
     }
 
     override fun saveVectors(fileName: String) = saveAlignedVectors(fileName)
+
     override fun loadVectors(fileName: String) = loadAlignedVectors(fileName)
 
     override fun run() = run(emptyList())
@@ -193,37 +243,44 @@ open class TransE : Embedding {
         bestVectors?.forEachIndexed { index, vector -> vector.copyInto(parameters[index]) }
     }
 
-    internal data class TrainingPair(val head: Int, val tail: Int, val relation: Int, val negativeHead: Int, val negativeTail: Int)
+    internal data class TrainingPair(
+        val head: Int,
+        val tail: Int,
+        val relation: Int,
+        val negativeHead: Int,
+        val negativeTail: Int,
+    )
 
     // Array keys use reference identity, so shared entity/predicate rows are updated once per batch.
     internal fun updateBatch(pairs: List<TrainingPair>): Set<DoubleArray> {
         val vectors = trainingEntityVec
-        val gradients = parallelGradients(pairs, threads) { (headId, tailId, relationId, negativeHeadId, negativeTailId), local ->
-            val head = vectors[headId]
-            val tail = vectors[tailId]
-            val relation = relationVec[relationId]
-            val negativeHead = vectors[negativeHeadId]
-            val negativeTail = vectors[negativeTailId]
-            val positive = score(head, relation, tail)
-            val negative = score(negativeHead, relation, negativeTail)
-            val loss = margin + positive - negative
-            if (loss <= 0.0) return@parallelGradients
-            local.loss += loss
-            val headGradient = local.gradient(head)
-            val tailGradient = local.gradient(tail)
-            val relationGradient = local.gradient(relation)
-            val negativeHeadGradient = local.gradient(negativeHead)
-            val negativeTailGradient = local.gradient(negativeTail)
-            for (i in 0 until n) {
-                val p = distanceGradient(head[i] + relation[i] - tail[i], positive)
-                val q = distanceGradient(negativeHead[i] + relation[i] - negativeTail[i], negative)
-                headGradient[i] += p
-                relationGradient[i] += p - q
-                tailGradient[i] -= p
-                negativeHeadGradient[i] -= q
-                negativeTailGradient[i] += q
+        val gradients =
+            parallelGradients(pairs, threads) { (headId, tailId, relationId, negativeHeadId, negativeTailId), local ->
+                val head = vectors[headId]
+                val tail = vectors[tailId]
+                val relation = relationVec[relationId]
+                val negativeHead = vectors[negativeHeadId]
+                val negativeTail = vectors[negativeTailId]
+                val positive = score(head, relation, tail)
+                val negative = score(negativeHead, relation, negativeTail)
+                val loss = margin + positive - negative
+                if (loss <= 0.0) return@parallelGradients
+                local.loss += loss
+                val headGradient = local.gradient(head)
+                val tailGradient = local.gradient(tail)
+                val relationGradient = local.gradient(relation)
+                val negativeHeadGradient = local.gradient(negativeHead)
+                val negativeTailGradient = local.gradient(negativeTail)
+                for (i in 0 until n) {
+                    val p = distanceGradient(head[i] + relation[i] - tail[i], positive)
+                    val q = distanceGradient(negativeHead[i] + relation[i] - negativeTail[i], negative)
+                    headGradient[i] += p
+                    relationGradient[i] += p - q
+                    tailGradient[i] -= p
+                    negativeHeadGradient[i] -= q
+                    negativeTailGradient[i] += q
+                }
             }
-        }
         updateGradients(gradients)
         return gradients.rows.keys
     }

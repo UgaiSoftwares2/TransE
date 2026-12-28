@@ -13,7 +13,6 @@ import java.io.ObjectOutputStream
  * @author ugai@fujitsu.com
  */
 class TransD : Embedding {
-
     private var entityTransVec: Array<DoubleArray> = arrayOf()
     private var relationTransVec: Array<DoubleArray> = arrayOf()
 
@@ -33,9 +32,16 @@ class TransD : Embedding {
     /**
      * ヘッドとリレーションからテールを予測するメソッド.
      */
-    override fun predictTail0(head: String, relation: String): Map<String, Double> = tailScores(head, relation).ranked()
+    override fun predictTail0(
+        head: String,
+        relation: String,
+    ): Map<String, Double> = tailScores(head, relation).ranked()
 
-    internal override fun tailScores(head: String, relation: String, parallelism: Int): CandidateScores {
+    internal override fun tailScores(
+        head: String,
+        relation: String,
+        parallelism: Int,
+    ): CandidateScores {
         val r = relation2id.getValue(relation)
         val query = arrayAdd(project(entity2id.getValue(head), r), relationVec[r])
         return candidateScores(true, n, setOf(head, relation), parallelism = parallelism) { projectedDistance(query, it, r) }
@@ -44,9 +50,16 @@ class TransD : Embedding {
     /**
      * ヘッドとテールからリレーションを予測するメソッド.
      */
-    override fun predictRelation0(head: String, tail: String): Map<String, Double> = relationScores(head, tail).ranked()
+    override fun predictRelation0(
+        head: String,
+        tail: String,
+    ): Map<String, Double> = relationScores(head, tail).ranked()
 
-    internal override fun relationScores(head: String, tail: String, parallelism: Int): CandidateScores {
+    internal override fun relationScores(
+        head: String,
+        tail: String,
+        parallelism: Int,
+    ): CandidateScores {
         val h = entity2id.getValue(head)
         val t = entity2id.getValue(tail)
         val headVector = entityVec[h]
@@ -71,9 +84,16 @@ class TransD : Embedding {
     /**
      * リレーションとテールからヘッドを予測するメソッド.
      */
-    override fun predictHead0(relation: String, tail: String): Map<String, Double> = headScores(relation, tail).ranked()
+    override fun predictHead0(
+        relation: String,
+        tail: String,
+    ): Map<String, Double> = headScores(relation, tail).ranked()
 
-    internal override fun headScores(relation: String, tail: String, parallelism: Int): CandidateScores {
+    internal override fun headScores(
+        relation: String,
+        tail: String,
+        parallelism: Int,
+    ): CandidateScores {
         val r = relation2id.getValue(relation)
         val query = arraySub(project(entity2id.getValue(tail), r), relationVec[r])
         return candidateScores(true, n, setOf(tail, relation), parallelism = parallelism) { projectedDistance(query, it, r) }
@@ -82,7 +102,12 @@ class TransD : Embedding {
     /**
      * 3つ組がナレッジグラフに含まれていそうかどうか予測する
      */
-    override fun classify(head: String, relation: String, tail: String, score: Double): Boolean {
+    override fun classify(
+        head: String,
+        relation: String,
+        tail: String,
+        score: Double,
+    ): Boolean {
         val relationId = relation2id[relation]!!
         val relTransVec = relationTransVec[relationId]
         val headVec = entityVec[entity2id[head]!!]
@@ -116,14 +141,21 @@ class TransD : Embedding {
         return sum
     }
 
-    private fun project(entity: Int, relation: Int): DoubleArray {
+    private fun project(
+        entity: Int,
+        relation: Int,
+    ): DoubleArray {
         val vector = entityVec[entity]
         val projection = relationTransVec[relation]
         val dot = projectionDot(entity)
         return DoubleArray(m) { i -> vector[i] + dot * projection[i] }
     }
 
-    private fun projectedDistance(query: DoubleArray, entity: Int, relation: Int): Double {
+    private fun projectedDistance(
+        query: DoubleArray,
+        entity: Int,
+        relation: Int,
+    ): Double {
         val vector = entityVec[entity]
         val projection = relationTransVec[relation]
         val dot = projectionDot(entity)
@@ -135,12 +167,22 @@ class TransD : Embedding {
         return kotlin.math.sqrt(squared)
     }
 
-    override fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): TransD {
+    override fun prepare(
+        entities: List<String>,
+        relations: List<String>,
+        triples: List<Triple<String, String, String>>,
+    ): TransD {
         prepareGraph(entities, relations, triples)
         return this
     }
 
-    private fun calcSum(e1: Int, e2: Int, rel: Int, tmp1: DoubleArray, tmp2: DoubleArray): Triple<Double, Double, Double> {
+    private fun calcSum(
+        e1: Int,
+        e2: Int,
+        rel: Int,
+        tmp1: DoubleArray,
+        tmp2: DoubleArray,
+    ): Triple<Double, Double, Double> {
         var sum = 0.0
         var ee1 = 0.0
         var ee2 = 0.0
@@ -160,26 +202,38 @@ class TransD : Embedding {
         return Triple(sum, ee1, ee2)
     }
 
-    private fun norm(con: DoubleArray, dimension: Int) {
+    private fun norm(
+        con: DoubleArray,
+        dimension: Int,
+    ) {
         var x = 0.0
-        for (ii in 0 until dimension)
+        for (ii in 0 until dimension) {
             x += con[ii] * con[ii]
+        }
         x = Math.sqrt(x)
-        if (x > 1)
-            for (ii in 0 until dimension)
+        if (x > 1) {
+            for (ii in 0 until dimension) {
                 con[ii] /= x
+            }
+        }
     }
 
-    private fun norm(con: DoubleArray, conTrans: DoubleArray, relTrans: DoubleArray) {
+    private fun norm(
+        con: DoubleArray,
+        conTrans: DoubleArray,
+        relTrans: DoubleArray,
+    ) {
         var x = 0.0
         var ee = 0.0
         var tmp1 = 0.0
-        for (i in 0 until n)
+        for (i in 0 until n) {
             ee += con[i] * conTrans[i]
+        }
         for (i in 0 until m) {
             var tmp = ee * relTrans[i]
-            if (i < n)
+            if (i < n) {
                 tmp = tmp + con[i]
+            }
             x += tmp * tmp
             tmp1 += tmp * 2 * relTrans[i]
         }
@@ -187,12 +241,14 @@ class TransD : Embedding {
             var lambda = 1.0
             for (i in 0 until m) {
                 var tmp = ee * relTrans[i]
-                if (i < n)
+                if (i < n) {
                     tmp = tmp + con[i]
+                }
                 tmp = tmp + tmp
                 relTrans[i] -= rate * lambda * tmp * ee
-                if (i < n)
+                if (i < n) {
                     con[i] -= rate * lambda * tmp
+                }
             }
             for (i in 0 until n) {
                 con[i] -= rate * lambda * tmp1 * conTrans[i]
@@ -201,7 +257,12 @@ class TransD : Embedding {
         }
     }
 
-    fun norm(h: Int, t: Int, r: Int, j: Int) {
+    fun norm(
+        h: Int,
+        t: Int,
+        r: Int,
+        j: Int,
+    ) {
         norm(relationVec[r], m)
         norm(entityVec[h], n)
         norm(entityVec[t], n)
@@ -257,7 +318,17 @@ class TransD : Embedding {
         }
     }
 
-    private fun gradient(e1A: Int, e2A: Int, relA: Int, belta: Int, same: Int, tmp1: DoubleArray, tmp2: DoubleArray, e1: Double, e2: Double) {
+    private fun gradient(
+        e1A: Int,
+        e2A: Int,
+        relA: Int,
+        belta: Int,
+        same: Int,
+        tmp1: DoubleArray,
+        tmp2: DoubleArray,
+        e1: Double,
+        e2: Double,
+    ) {
         var s = 0.0
         for (ii in 0 until m) {
             var x = tmp2[ii] - tmp1[ii] - relationVec[relA][ii]
@@ -280,7 +351,15 @@ class TransD : Embedding {
         }
     }
 
-    private fun trainKb(e1_a: Int, e2_a: Int, rel_a: Int, e1_b: Int, e2_b: Int, rel_b: Int, tmp: Array<DoubleArray>): Double {
+    private fun trainKb(
+        e1_a: Int,
+        e2_a: Int,
+        rel_a: Int,
+        e1_b: Int,
+        e2_b: Int,
+        rel_b: Int,
+        tmp: Array<DoubleArray>,
+    ): Double {
         val sum1 = calcSum(e1_a, e2_a, rel_a, tmp[0], tmp[1])
         val sum2 = calcSum(e1_b, e2_b, rel_b, tmp[2], tmp[3])
         if (sum1.first + margin > sum2.first) {
