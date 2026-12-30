@@ -74,6 +74,19 @@ CLIで `-e ComplEx` を指定して学習・予測できます。
 
 Kotlin APIの `run(validationTriples, additionalKnownTriples)` に検証セットを渡すと、検証トリプルを分割してヘッドとテールのfiltered MRRを計算します。MRRが低下した時点で学習を終了し、最良のベクトルを復元します。入力トリプルの順序は `(head, tail, relation)` です。
 
+## DistMult
+
+CLIで `-e DistMult` を指定して学習・予測できます。
+
+```bash
+./gradlew run --args="-e DistMult -s distmult.bin graph.ttl"
+./gradlew run --args="-e DistMult -l distmult.bin graph.ttl query.csv"
+```
+
+エンティティと関係はそれぞれ `n` 次元の実ベクトルです。関係ベクトルを対角行列の対角成分とし、スコアを `sum(h[i] * r[i] * t[i])` で計算します。同じ関係ではヘッドとテールを入れ替えてもスコアは同じです。既存の予測APIではスコアの符号を反転し、小さい値を優先します。[Yang et al., ICLR 2015](https://scottyih.org/files/ICLR2015_updated.pdf)
+
+学習では正例ごとにヘッド置換とテール置換を各1件サンプリングし、既知の正例を除外します。候補が尽きた側はスキップします。マージンランキング損失の勾配をコルーチンで計算し、ミニバッチごとにAdaGradで更新します。更新したエンティティは単位長に戻し、関係にはL2正則化を適用します。既存の `margin`（既定値1）、`rate`、`nepoch`、`nbatches`、`threads` に加え、`distmult.regWeight`（既定値0.0001）と `distmult.epsilon`（既定値1e-8）を指定できます。
+
 ## クラスタリングと近傍検索
 
 `getCluster(n)` はサンプリングKMeansを使用します。固定seedで通常1,500件（クラスタ数が多い場合は `max(1500, n * 10)` 件）を重複なく抽出して重心を学習し、全ベクトルを最も近い重心へ並列で割り当てます。データ件数がサンプル数以下の場合やサンプルの異なるベクトルがクラスタ数に満たない場合は全件KMeansを使用します。

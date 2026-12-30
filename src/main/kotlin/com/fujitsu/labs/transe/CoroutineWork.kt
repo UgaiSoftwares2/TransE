@@ -246,16 +246,21 @@ internal class CoroutineTraining
             sample: Int,
             random: SplittableRandom,
         ): Pair<Int, Boolean>? {
-            var corruptTail = random.nextDouble() < tailProbability[relations[sample]]
-            var index = if (corruptTail) blockedTails else blockedHeads
-            var available = index.available(sample, entityCount)
-            if (available == 0) {
-                corruptTail = !corruptTail
-                index = if (corruptTail) blockedTails else blockedHeads
-                available = index.available(sample, entityCount)
-                if (available == 0) return null
-            }
-            return index.entityAt(sample, random.nextInt(available)) to corruptTail
+            val corruptTail = random.nextDouble() < tailProbability[relations[sample]]
+            val replacement = negativeEntityFor(sample, corruptTail, random)
+            if (replacement != null) return replacement to corruptTail
+            return negativeEntityFor(sample, !corruptTail, random)?.let { it to !corruptTail }
+        }
+
+        /** Return a replacement for the requested position, or null if all candidates are known positives. */
+        fun negativeEntityFor(
+            sample: Int,
+            corruptTail: Boolean,
+            random: java.util.random.RandomGenerator,
+        ): Int? {
+            val index = if (corruptTail) blockedTails else blockedHeads
+            val available = index.available(sample, entityCount)
+            return if (available == 0) null else index.entityAt(sample, random.nextInt(available))
         }
 
         /** Sample disjoint ranges of the shuffled positives, then concatenate in their original order. */
