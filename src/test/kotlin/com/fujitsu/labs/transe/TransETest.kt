@@ -9,7 +9,6 @@ import smile.math.distance.EuclideanDistance
 import java.io.File
 
 class TransETest {
-
     @org.junit.Test
     fun test0() {
         val transE = TransE()
@@ -51,13 +50,18 @@ class TransETest {
         val transE = TransE(ClassLoader.getSystemResource("params0.properties").path)
         val entities = listOf("A", "B", "C", "D", "E", "F", "T")
         val relations = listOf("r1", "r2", "r3")
-        val triples = listOf(
-            Triple("A", "B", "r2"),
-            Triple("A", "C", "r2"), Triple("C", "T", "r3"),
-            Triple("A", "D", "r2"), Triple("D", "T", "r3"),
-            Triple("A", "E", "r2"), Triple("E", "T", "r3"),
-            Triple("A", "F", "r1"), Triple("F", "T", "r3")
-        )
+        val triples =
+            listOf(
+                Triple("A", "B", "r2"),
+                Triple("A", "C", "r2"),
+                Triple("C", "T", "r3"),
+                Triple("A", "D", "r2"),
+                Triple("D", "T", "r3"),
+                Triple("A", "E", "r2"),
+                Triple("E", "T", "r3"),
+                Triple("A", "F", "r1"),
+                Triple("F", "T", "r3"),
+            )
         transE.prepare(entities, relations, triples).run()
         val predict = transE.predictTail0("B", "r3")
         println("transE.predictTail0(\"A\", \"r2\") : $predict")
@@ -74,9 +78,14 @@ class TransETest {
         assertEquals(3, triples.size)
         transE.prepare(entities, relations, triples).run()
         val graph = transE.constructKG(0.1)
-        val expected = entities.flatMap { h -> relations.flatMap { r -> entities.mapNotNull { t ->
-            if (transE.classify(h, r, t, 0.1)) Triple(h, r, t) else null
-        } } }
+        val expected =
+            entities.flatMap { h ->
+                relations.flatMap { r ->
+                    entities.mapNotNull { t ->
+                        if (transE.classify(h, r, t, 0.1)) Triple(h, r, t) else null
+                    }
+                }
+            }
         assertEquals(expected.toSet(), graph.toSet())
     }
 
@@ -288,14 +297,23 @@ class TransETest {
         val transE = TransE(ClassLoader.getSystemResource("params0.properties").path)
         transE.prepare(csv.entities, csv.relations, csv.triples)
         transE.run()
-        assertEquals(transE.predictTail0("http://aaa.com/B", "http://ex.com/r1").getValue("http://ex.com/C") < 10.0, transE.classify("http://aaa.com/B", "http://ex.com/r1", "http://ex.com/C", 10.0))
-        assertEquals(transE.predictTail0("http://ex.com/A", "http://ex.com/r1").getValue("http://ex.com/B") < 0.1, transE.classify("http://ex.com/A", "http://ex.com/r1", "http://ex.com/B", 0.1))
+        assertEquals(
+            transE.predictTail0("http://aaa.com/B", "http://ex.com/r1").getValue("http://ex.com/C") < 10.0,
+            transE.classify("http://aaa.com/B", "http://ex.com/r1", "http://ex.com/C", 10.0),
+        )
+        assertEquals(
+            transE.predictTail0("http://ex.com/A", "http://ex.com/r1").getValue("http://ex.com/B") < 0.1,
+            transE.classify("http://ex.com/A", "http://ex.com/r1", "http://ex.com/B", 0.1),
+        )
     }
 
     @org.junit.Test
     fun scoresAndClassificationUseConfiguredDistance() {
         for (l1 in listOf(true, false)) {
-            val params = kotlin.io.path.createTempFile().toFile()
+            val params =
+                kotlin.io.path
+                    .createTempFile()
+                    .toFile()
             params.deleteOnExit()
             params.writeText("n=2\nrate=0.01\nmethod=0\nmargin=1.0\nl1Flag=$l1\nnbatches=1\nnepoch=0\n")
             val model = TransE(params.path)
@@ -312,5 +330,4 @@ class TransETest {
             assertTrue(model.classify("A", "s", "B", 0.1))
         }
     }
-
 }

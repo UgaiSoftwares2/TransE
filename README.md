@@ -54,6 +54,26 @@ query.csvは
 
 https://github.com/thunlp/Fast-TransXで2桁速いと言っていますが、どこの部分を測ったのかわからないです。
 
+## ComplEx
+
+CLIで `-e ComplEx` を指定して学習・予測できます。
+
+```bash
+./gradlew run --args="-e ComplEx -s complex.bin graph.ttl"
+./gradlew run --args="-e ComplEx -l complex.bin graph.ttl query.csv"
+```
+
+複素埋め込みの次元数は `n` です。各ベクトルは実部と虚部を順に格納します。学習では正例を復元抽出し、既知の正例を除外してヘッドかテールを一様に置換します。正例の抽出と負例生成、勾配計算をミニバッチ内でコルーチンに分割します。勾配を合算し、L2正則化付きロジスティック損失をAdaGradで最小化します。予測APIは論文のスコアの符号を反転した値を返し、小さい値を優先します。[Trouillon et al., ICML 2016](https://proceedings.mlr.press/v48/trouillon16.html) [補足資料のAlgorithm 1](https://proceedings.mlr.press/v48/trouillon16-supp.pdf)
+
+| プロパティ | 既定値 | 意味 |
+| --- | ---: | --- |
+| `complex.regWeight` | 0.001 | L2正則化係数 |
+| `complex.negativeRatio` | 1 | 正例ごとに生成する負例数 |
+| `complex.epsilon` | 1e-8 | AdaGradの安定化項 |
+| `complex.validationInterval` | 50 | 検証セットを評価するエポック間隔 |
+
+Kotlin APIの `run(validationTriples, additionalKnownTriples)` に検証セットを渡すと、検証トリプルを分割してヘッドとテールのfiltered MRRを計算します。MRRが低下した時点で学習を終了し、最良のベクトルを復元します。入力トリプルの順序は `(head, tail, relation)` です。
+
 ## DistMult
 
 CLIで `-e DistMult` を指定して学習・予測できます。
@@ -66,6 +86,21 @@ CLIで `-e DistMult` を指定して学習・予測できます。
 エンティティと関係はそれぞれ `n` 次元の実ベクトルです。関係ベクトルを対角行列の対角成分とし、スコアを `sum(h[i] * r[i] * t[i])` で計算します。同じ関係ではヘッドとテールを入れ替えてもスコアは同じです。既存の予測APIではスコアの符号を反転し、小さい値を優先します。[Yang et al., ICLR 2015](https://scottyih.org/files/ICLR2015_updated.pdf)
 
 学習では正例ごとにヘッド置換とテール置換を各1件サンプリングし、既知の正例を除外します。候補が尽きた側はスキップします。マージンランキング損失の勾配をコルーチンで計算し、ミニバッチごとにAdaGradで更新します。更新したエンティティは単位長に戻し、関係にはL2正則化を適用します。既存の `margin`（既定値1）、`rate`、`nepoch`、`nbatches`、`threads` に加え、`distmult.regWeight`（既定値0.0001）と `distmult.epsilon`（既定値1e-8）を指定できます。
+
+## クラスタリングと近傍検索
+
+`getCluster(n)` はサンプリングKMeansを使用します。固定seedで通常1,500件（クラスタ数が多い場合は `max(1500, n * 10)` 件）を重複なく抽出して重心を学習し、全ベクトルを最も近い重心へ並列で割り当てます。データ件数がサンプル数以下の場合やサンプルの異なるベクトルがクラスタ数に満たない場合は全件KMeansを使用します。
+
+`getNearestNeighbour`、`getEntitySearch()`、`getRelationSearch()` はユークリッド距離の厳密な並列線形探索を使用します。各ワーカーが候補範囲を独立して計算し、結果を距離順（同点はID順）に統合します。KDTreeの構築は不要です。従来の `getEntityTree()`、`getRelationTree()` も使用でき、返却型は `ParallelLinearSearch` です。検索中は学習済みベクトルを読み取り専用として扱います。各モデルの予測処理は従来からの並列候補スコア計算を使用します。
+
+15,000件・200次元の合成ベクトル、3クラスタ、4論理CPUで、3回のウォームアップ後9回の中央値を測定しました。5近傍検索は32クエリの1クエリあたりの時間です（KDTree構築時間を含まない）。
+
+| 処理 | 従来 | 新実装 | 高速化 |
+| --- | ---: | ---: | ---: |
+| クラスタリング | 211.079 ms | 24.998 ms | 8.44倍 |
+| 5近傍検索 | 3.732 ms | 1.904 ms | 1.96倍 |
+
+平均二乗距離（歪み）は4.495329から4.503100へ約0.17%増加しました。全32クエリで従来のKDTreeと同じ順序のベクトルIDが得られました。
 
 ## 以前のcoroutine版の並列学習と予測（365464fまで）
 

@@ -4,8 +4,12 @@ import kotlin.math.pow
 import kotlin.math.sqrt
 
 /** Adam over embedding rows, with one step per participating parameter. */
-internal class SparseAdam(private val rate: Double) {
-    private class State(size: Int) {
+internal class SparseAdam(
+    private val rate: Double,
+) {
+    private class State(
+        size: Int,
+    ) {
         val first = DoubleArray(size)
         val second = DoubleArray(size)
         var step = 0

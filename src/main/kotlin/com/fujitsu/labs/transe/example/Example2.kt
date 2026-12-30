@@ -18,11 +18,12 @@ import kotlin.system.exitProcess
 private val logger = KotlinLogging.logger {}
 
 fun main(args: Array<String>) {
-    val options = Options().apply {
-        addOption("h", false, "display this help")
-        addOption("l", true, "load vectors from file")
-        addOption("r", true, "format of RDF (default: TURTLE) TURTLE, N-TRIPLES, N3, RDF/XML, CSV or TSV")
-    }
+    val options =
+        Options().apply {
+            addOption("h", false, "display this help")
+            addOption("l", true, "load vectors from file")
+            addOption("r", true, "format of RDF (default: TURTLE) TURTLE, N-TRIPLES, N3, RDF/XML, CSV or TSV")
+        }
     val cmd = DefaultParser().parse(options, args)
     if (cmd.hasOption("h")) {
         val formatter = HelpFormatter()

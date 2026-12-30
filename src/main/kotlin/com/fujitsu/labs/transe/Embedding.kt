@@ -2,22 +2,19 @@ package com.fujitsu.labs.transe
 
 import mu.KotlinLogging
 import smile.clustering.CentroidClustering
-import smile.clustering.KMeans
 import smile.math.distance.EuclideanDistance
-import smile.neighbor.KDTree
 import smile.neighbor.Neighbor
+import java.io.EOFException
 import java.io.FileInputStream
-import java.io.InputStream
 import java.io.FileOutputStream
+import java.io.IOException
+import java.io.InputStream
 import java.io.ObjectInputStream
 import java.io.ObjectOutputStream
-import java.io.EOFException
-import java.io.IOException
 import java.util.Properties
 import java.util.concurrent.ThreadLocalRandom
 
 abstract class Embedding {
-
     private val logger = KotlinLogging.logger {}
     protected val l1Flag: Boolean
 
@@ -64,32 +61,29 @@ abstract class Embedding {
     protected val euc = EuclideanDistance()
     protected val initbatch = 10000
 
-    protected var relationTree0: KDTree<String>? = null
+    fun getRelationSearch(): ParallelLinearSearch = ParallelLinearSearch(relationVec, id2relation)
 
-    open fun getRelationTree(): KDTree<String> {
-        if (relationTree0 == null) {
-            relationTree0 = KDTree(relationVec, relations?.toTypedArray())
-        }
-        return relationTree0!!
+    fun getEntitySearch(): ParallelLinearSearch = ParallelLinearSearch(entityVec, id2entity)
+
+    // Retain the original entry points for callers that use search() directly.
+    open fun getRelationTree(): ParallelLinearSearch = getRelationSearch()
+
+    fun getEntityTree(): ParallelLinearSearch = getEntitySearch()
+
+    fun getCluster(n: Int = 5): CentroidClustering<DoubleArray, DoubleArray> = sampledKMeans(entityVec, n)
+
+    fun getNearestNeighbour(
+        predictVec: DoubleArray,
+        topn: Int = 5,
+    ): Array<Neighbor<DoubleArray, String>> {
+        if (topn <= 0 || entityVec.isEmpty()) return emptyArray()
+        return getEntitySearch().search(predictVec, topn).reversedArray()
     }
 
-    fun getCluster(n: Int = 5): CentroidClustering<DoubleArray, DoubleArray> {
-        return KMeans.fit(entityVec, n, 100)
-    }
-
-    fun getNearestNeighbour(predictVec: DoubleArray, topn: Int = 5): Array<Neighbor<DoubleArray, String>> {
-        return getEntityTree().search(predictVec, topn).reversedArray()
-    }
-
-    private var entityTree0: KDTree<String>? = null
-    fun getEntityTree(): KDTree<String> {
-        if (entityTree0 == null) {
-            entityTree0 = KDTree(entityVec, entities?.toTypedArray())
-        }
-        return entityTree0!!
-    }
-
-    fun arrayAdd(d1: DoubleArray, d2: DoubleArray): DoubleArray {
+    fun arrayAdd(
+        d1: DoubleArray,
+        d2: DoubleArray,
+    ): DoubleArray {
         val ret = DoubleArray(d1.size)
         for (i in 0 until d1.size) {
             ret[i] = d1[i] + d2[i]
@@ -97,7 +91,10 @@ abstract class Embedding {
         return ret
     }
 
-    fun arraySub(d1: DoubleArray, d2: DoubleArray): DoubleArray {
+    fun arraySub(
+        d1: DoubleArray,
+        d2: DoubleArray,
+    ): DoubleArray {
         val ret = DoubleArray(d1.size)
         for (i in 0 until d1.size) {
             ret[i] = d1[i] - d2[i]
@@ -131,54 +128,107 @@ abstract class Embedding {
         nepoch = property.getProperty("nepoch").toInt()
         threads = property.getProperty("threads")?.toInt() ?: Runtime.getRuntime().availableProcessors()
         require(threads > 0 && n > 0 && nbatches > 0 && nepoch >= 0)
-        adam = when (property.getProperty("optimizer", "default").trim().lowercase()) {
-            "default" -> null
-            "adam" -> SparseAdam(rate)
-            else -> throw IllegalArgumentException("optimizer must be default or adam")
-        }
+        adam =
+            when (property.getProperty("optimizer", "default").trim().lowercase()) {
+                "default" -> null
+                "adam" -> SparseAdam(rate)
+                else -> throw IllegalArgumentException("optimizer must be default or adam")
+            }
     }
 
     abstract fun run()
-    abstract fun prepare(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>): Embedding
+
+    abstract fun prepare(
+        entities: List<String>,
+        relations: List<String>,
+        triples: List<Triple<String, String, String>>,
+    ): Embedding
 
     /**
      * ヘッドとテールからリレーションを予測するメソッド.
      */
-    abstract fun predictRelation0(head: String, tail: String): Map<String, Double>
+    abstract fun predictRelation0(
+        head: String,
+        tail: String,
+    ): Map<String, Double>
 
     /**
      * リレーションとテールからヘッドを予測するメソッド.
      */
-    abstract fun predictHead0(relation: String, tail: String): Map<String, Double>
+    abstract fun predictHead0(
+        relation: String,
+        tail: String,
+    ): Map<String, Double>
 
     /**
      * ヘッドとリレーションからテールを予測するメソッド.
      */
-    abstract fun predictTail0(head: String, relation: String): Map<String, Double>
+    abstract fun predictTail0(
+        head: String,
+        relation: String,
+    ): Map<String, Double>
 
     /**
      *　3つ組がナレッジグラフに含まれていそうかどうか予測するメソッド.
      */
-    abstract fun classify(head: String, relation: String, tail: String, score: Double): Boolean
+    abstract fun classify(
+        head: String,
+        relation: String,
+        tail: String,
+        score: Double,
+    ): Boolean
 
-    fun predictTail00(head: String, relation: String, entities: Set<String>): Map<String, Double> =
-        restrictedTailScores(head, relation, entities).ranked()
+    fun predictTail00(
+        head: String,
+        relation: String,
+        entities: Set<String>,
+    ): Map<String, Double> = restrictedTailScores(head, relation, entities).ranked()
 
-    internal open fun restrictedTailScores(head: String, relation: String, candidates: Set<String>, parallelism: Int = threads): CandidateScores {
+    internal open fun restrictedTailScores(
+        head: String,
+        relation: String,
+        candidates: Set<String>,
+        parallelism: Int = threads,
+    ): CandidateScores {
         val query = arrayAdd(entityVec[entity2id.getValue(head)], relationVec[relation2id.getValue(relation)])
         val names = candidates.toList()
         val ids = IntArray(names.size) { entity2id.getValue(names[it]) }
         return scoreCandidates(ids, names, parallelism, query.size) { euc.d(query, entityVec[it]) }
     }
 
-    internal open fun tailScores(head: String, relation: String, parallelism: Int = threads) = CandidateScores.fromMap(predictTail0(head, relation))
-    internal open fun headScores(relation: String, tail: String, parallelism: Int = threads) = CandidateScores.fromMap(predictHead0(relation, tail))
-    internal open fun relationScores(head: String, tail: String, parallelism: Int = threads) = CandidateScores.fromMap(predictRelation0(head, tail))
+    internal open fun tailScores(
+        head: String,
+        relation: String,
+        parallelism: Int = threads,
+    ) = CandidateScores.fromMap(predictTail0(head, relation))
 
-    internal fun candidateScores(entityCandidates: Boolean, work: Int, excluded: Set<String> = emptySet(), parallelism: Int = threads, score: (Int) -> Double): CandidateScores =
-        candidateScoresWithWorker(entityCandidates, work, excluded, parallelism) { score }
+    internal open fun headScores(
+        relation: String,
+        tail: String,
+        parallelism: Int = threads,
+    ) = CandidateScores.fromMap(predictHead0(relation, tail))
 
-    internal fun candidateScoresWithWorker(entityCandidates: Boolean, work: Int, excluded: Set<String> = emptySet(), parallelism: Int = threads, createScorer: () -> (Int) -> Double): CandidateScores {
+    internal open fun relationScores(
+        head: String,
+        tail: String,
+        parallelism: Int = threads,
+    ) = CandidateScores.fromMap(predictRelation0(head, tail))
+
+    internal fun candidateScores(
+        entityCandidates: Boolean,
+        work: Int,
+        excluded: Set<String> = emptySet(),
+        parallelism: Int = threads,
+        score: (Int) -> Double,
+    ): CandidateScores = candidateScoresWithWorker(entityCandidates, work, excluded, parallelism) { score }
+
+    internal fun candidateScoresWithWorker(
+        entityCandidates: Boolean,
+        work: Int,
+        excluded: Set<String> = emptySet(),
+        parallelism: Int = threads,
+        createScorer: () -> (Int) -> Double,
+    ): CandidateScores {
         val namesById = if (entityCandidates) id2entity else id2relation
         val count = if (entityCandidates) entityVec.size else relationVec.size
         val ids = IntArray(count)
@@ -193,7 +243,13 @@ abstract class Embedding {
         return scoreCandidatesWithWorker(candidates, names, parallelism, work, createScorer)
     }
 
-    fun predict(head: String, relation: String, tail: String, location: String, score: Double): Map<String, Double> {
+    fun predict(
+        head: String,
+        relation: String,
+        tail: String,
+        location: String,
+        score: Double,
+    ): Map<String, Double> {
         if (location.equals("tail")) {
             return predictTail(head, relation, score)
         } else if (location.equals("relation")) {
@@ -208,7 +264,10 @@ abstract class Embedding {
     /**
      * 類似エンティティの検索
      */
-    fun getNeighbours(node: String, score: Double): Map<String, Double> {
+    fun getNeighbours(
+        node: String,
+        score: Double,
+    ): Map<String, Double> {
         val query = entityVec[entity2id.getValue(node)]
         return candidateScores(true, query.size) { euc.d(query, entityVec[it]) }.ranked { it > score }
     }
@@ -217,24 +276,38 @@ abstract class Embedding {
      * ヘッドとリレーションからテールを予測するメソッド.
      * @param score コサイン類似度がminScoreより大きい場合に出力
      */
-    open fun predictTail(head: String, relation: String, score: Double): Map<String, Double> =
-        tailScores(head, relation).ranked { it < score }
+    open fun predictTail(
+        head: String,
+        relation: String,
+        score: Double,
+    ): Map<String, Double> = tailScores(head, relation).ranked { it < score }
 
     /**
      * ヘッドとテールからリレーションを予測するメソッド.
      * @param score コサイン類似度がminScoreより大きい場合に出力
      */
-    open fun predictRelation(head: String, tail: String, score: Double): Map<String, Double> =
-        relationScores(head, tail).ranked { it < score }
+    open fun predictRelation(
+        head: String,
+        tail: String,
+        score: Double,
+    ): Map<String, Double> = relationScores(head, tail).ranked { it < score }
 
     /**
      * ヘッドとリレーションからテールを予測するメソッド.
      * @param score コサイン類似度がminScoreより大きい場合に出力
      */
-    open fun predictHead(relation: String, tail: String, score: Double): Map<String, Double> =
-        headScores(relation, tail).ranked { it < score }
+    open fun predictHead(
+        relation: String,
+        tail: String,
+        score: Double,
+    ): Map<String, Double> = headScores(relation, tail).ranked { it < score }
 
-    protected fun randn(miu: Double, sigma: Double, min: Double, max: Double): Double {
+    protected fun randn(
+        miu: Double,
+        sigma: Double,
+        min: Double,
+        max: Double,
+    ): Double {
         val random = ThreadLocalRandom.current()
         var value: Double
         do {
@@ -253,12 +326,18 @@ abstract class Embedding {
 
     protected open fun norm(a: DoubleArray) {
         val x = vecLen(a)
-        if (x > 1)
-            for (ii in a.indices)
+        if (x > 1) {
+            for (ii in a.indices) {
                 a[ii] /= x
+            }
+        }
     }
 
-    protected fun prepareGraph(entities: List<String>, relations: List<String>, triples: List<Triple<String, String, String>>) {
+    protected fun prepareGraph(
+        entities: List<String>,
+        relations: List<String>,
+        triples: List<Triple<String, String, String>>,
+    ) {
         val entityNames = entities.toList()
         val relationNames = relations.toList()
         val entityIds = LinkedHashMap<String, Int>(entityNames.size)
@@ -299,7 +378,6 @@ abstract class Embedding {
         entityNum = entityNames.size
         relationNum = relationNames.size
         trainingSampler = null
-        clearPredictionCaches()
     }
 
     /** TransR pretraining uses exactly the same graph and corruption distribution as its TransE model. */
@@ -316,12 +394,6 @@ abstract class Embedding {
         fbL = source.fbL
         fbR = source.fbR
         trainingSampler = if (method == source.method) source.batchSampler() else null
-        clearPredictionCaches()
-    }
-
-    protected fun clearPredictionCaches() {
-        entityTree0 = null
-        relationTree0 = null
     }
 
     protected fun restoreGraphMetadata() {
@@ -333,40 +405,61 @@ abstract class Embedding {
         fbL = IntArray(0)
         fbR = IntArray(0)
         trainingSampler = null
-        clearPredictionCaches()
     }
 
-    protected fun trainInParallel(scratchWidth: Int, update: (Int, Int, Int, Int, Boolean, Array<DoubleArray>) -> Double) {
-        clearPredictionCaches()
+    protected fun trainInParallel(
+        scratchWidth: Int,
+        update: (Int, Int, Int, Int, Boolean, Array<DoubleArray>) -> Double,
+    ) {
         batchSampler().run(nepoch, nbatches, threads, scratchWidth, update) { epoch, loss ->
-                res = loss
-                logger.info { "epoch:$epoch $loss" }
-            }
+            res = loss
+            logger.info { "epoch:$epoch $loss" }
+        }
     }
 
-    protected fun rand(min: Double, max: Double): Double = min + (max - min) * ThreadLocalRandom.current().nextDouble()
+    protected fun rand(
+        min: Double,
+        max: Double,
+    ): Double = min + (max - min) * ThreadLocalRandom.current().nextDouble()
 
-    internal fun batchSampler(): CoroutineTraining = trainingSampler ?: CoroutineTraining(
-        fbH, fbR, fbL, entityNum, relationNum, method != 0, threads,
-    ).also { trainingSampler = it }
+    internal fun batchSampler(): CoroutineTraining =
+        trainingSampler ?: CoroutineTraining(
+            fbH,
+            fbR,
+            fbL,
+            entityNum,
+            relationNum,
+            method != 0,
+            threads,
+        ).also { trainingSampler = it }
 
     internal fun samplesInBatch(batch: Int): Int = fbH.size / nbatches + if (batch < fbH.size % nbatches) 1 else 0
 
     internal fun updateGradients(gradients: BatchGradients) {
         res += gradients.loss
         for ((parameter, gradient) in gradients.rows) {
-            if (adam != null) adam.update(parameter, gradient)
-            else for (i in parameter.indices) parameter[i] -= rate * gradient[i]
+            if (adam != null) {
+                adam.update(parameter, gradient)
+            } else {
+                for (i in parameter.indices) parameter[i] -= rate * gradient[i]
+            }
         }
     }
 
-    protected fun initializeRows(count: Int, initialize: () -> DoubleArray): Array<DoubleArray> {
+    protected fun initializeRows(
+        count: Int,
+        initialize: () -> DoubleArray,
+    ): Array<DoubleArray> {
         val rows = Array(count) { DoubleArray(0) }
         parallelRows(count, threads) { rows[it] = initialize() }
         return rows
     }
 
-    protected fun vectorDistance(first: DoubleArray, second: DoubleArray, squaredL2: Boolean = false): Double {
+    protected fun vectorDistance(
+        first: DoubleArray,
+        second: DoubleArray,
+        squaredL2: Boolean = false,
+    ): Double {
         var sum = 0.0
         if (l1Flag) {
             for (i in first.indices) sum += kotlin.math.abs(first[i] - second[i])
@@ -381,7 +474,10 @@ abstract class Embedding {
 
     // The aligned models use the same serialization layout as TransU. The earlier coroutine
     // layout also includes the two inverse identifier maps; accept those on load.
-    protected fun saveAlignedVectors(fileName: String, extra: (ObjectOutputStream) -> Unit = {}) {
+    protected fun saveAlignedVectors(
+        fileName: String,
+        extra: (ObjectOutputStream) -> Unit = {},
+    ) {
         ObjectOutputStream(FileOutputStream(fileName)).use { output ->
             output.writeObject(entityVec)
             output.writeObject(relationVec)
@@ -392,9 +488,12 @@ abstract class Embedding {
     }
 
     @Suppress("UNCHECKED_CAST")
-    protected fun loadAlignedVectors(fileName: String, extra: (Any?, ObjectInputStream, Array<DoubleArray>, Array<DoubleArray>) -> Unit = { marker, _, _, _ ->
-        if (marker != null) throw IOException("Unexpected model data: $marker")
-    }) {
+    protected fun loadAlignedVectors(
+        fileName: String,
+        extra: (Any?, ObjectInputStream, Array<DoubleArray>, Array<DoubleArray>) -> Unit = { marker, _, _, _ ->
+            if (marker != null) throw IOException("Unexpected model data: $marker")
+        },
+    ) {
         ObjectInputStream(FileInputStream(fileName)).use { input ->
             fun vectors(label: String): Array<DoubleArray> {
                 val rows = input.readObject() as? Array<DoubleArray?> ?: throw IOException("Invalid $label vectors")
@@ -403,12 +502,23 @@ abstract class Embedding {
                 if (rows.any { it!!.size != width }) throw IOException("Invalid $label dimensions")
                 return rows as Array<DoubleArray>
             }
+
             fun identifiers(count: Int): MutableMap<Int, String> {
                 val map = input.readObject() as? Map<*, *> ?: throw IOException("Invalid identifiers")
-                if (map.size != count || map.keys.any { it !is Int || it !in 0 until count } || map.values.any { it !is String } || map.values.toSet().size != count) throw IOException("Invalid identifiers")
+                if (map.size != count || map.keys.any { it !is Int || it !in 0 until count } || map.values.any { it !is String } ||
+                    map.values.toSet().size != count
+                ) {
+                    throw IOException("Invalid identifiers")
+                }
                 return (map as Map<Int, String>).toMutableMap()
             }
-            fun next(): Any? = try { input.readObject() } catch (_: EOFException) { null }
+
+            fun next(): Any? =
+                try {
+                    input.readObject()
+                } catch (_: EOFException) {
+                    null
+                }
             val e = vectors("entity")
             val r = vectors("relation")
             val eIds = identifiers(e.size)

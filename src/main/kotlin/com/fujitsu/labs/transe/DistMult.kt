@@ -8,10 +8,14 @@ import java.util.concurrent.ThreadLocalRandom
 import kotlin.math.sqrt
 
 /** The diagonal bilinear model of Yang et al. (ICLR 2015), equations 2 and 3. */
-class DistMult private constructor(properties: Properties) : Embedding(properties) {
-    constructor() : this(Properties().apply {
-        DistMult::class.java.getResourceAsStream("/params.properties")!!.use { load(it) }
-    })
+class DistMult private constructor(
+    properties: Properties,
+) : Embedding(properties) {
+    constructor() : this(
+        Properties().apply {
+            DistMult::class.java.getResourceAsStream("/params.properties")!!.use { load(it) }
+        },
+    )
 
     constructor(fileName: String) : this(Properties().apply { File(fileName).inputStream().use { load(it) } })
 
@@ -38,6 +42,7 @@ class DistMult private constructor(properties: Properties) : Embedding(propertie
 
     override fun run() {
         val bound = sqrt(3.0 / n)
+
         fun randomRow() = DoubleArray(n) { rand(-bound, bound) }
 
         entityVec = initializeRows(entityNum) { randomRow().also(::normalizeUnit) }
@@ -55,18 +60,19 @@ class DistMult private constructor(properties: Properties) : Embedding(propertie
             var start = 0
             for (batch in 0 until minOf(nbatches, order.size)) {
                 val end = start + samplesInBatch(batch)
-                val gradients = parallelGradients(order.subList(start, end), threads) { sample, result ->
-                    val head = fbH[sample]
-                    val tail = fbL[sample]
-                    val relation = fbR[sample]
-                    val random = ThreadLocalRandom.current()
-                    sampler.negativeEntityFor(sample, false, random)?.let {
-                        accumulatePair(head, tail, it, tail, relation, result)
+                val gradients =
+                    parallelGradients(order.subList(start, end), threads) { sample, result ->
+                        val head = fbH[sample]
+                        val tail = fbL[sample]
+                        val relation = fbR[sample]
+                        val random = ThreadLocalRandom.current()
+                        sampler.negativeEntityFor(sample, false, random)?.let {
+                            accumulatePair(head, tail, it, tail, relation, result)
+                        }
+                        sampler.negativeEntityFor(sample, true, random)?.let {
+                            accumulatePair(head, tail, head, it, relation, result)
+                        }
                     }
-                    sampler.negativeEntityFor(sample, true, random)?.let {
-                        accumulatePair(head, tail, head, it, relation, result)
-                    }
-                }
                 res += gradients.loss
                 for ((row, gradient) in gradients.rows) {
                     val squares = entitySquares[row] ?: continue
@@ -89,19 +95,31 @@ class DistMult private constructor(properties: Properties) : Embedding(propertie
         }
     }
 
-    private fun adagradStep(derivative: Double, squares: DoubleArray, index: Int): Double {
+    private fun adagradStep(
+        derivative: Double,
+        squares: DoubleArray,
+        index: Int,
+    ): Double {
         squares[index] += derivative * derivative
         return rate * (derivative / sqrt(squares[index] + epsilon))
     }
 
     private fun normalizeUnit(row: DoubleArray) {
         val length = vecLen(row)
-        if (length == 0.0) row[0] = 1.0
-        else for (i in row.indices) row[i] /= length
+        if (length == 0.0) {
+            row[0] = 1.0
+        } else {
+            for (i in row.indices) row[i] /= length
+        }
     }
 
     private fun accumulatePair(
-        head: Int, tail: Int, negativeHead: Int, negativeTail: Int, relation: Int, result: BatchGradients,
+        head: Int,
+        tail: Int,
+        negativeHead: Int,
+        negativeTail: Int,
+        relation: Int,
+        result: BatchGradients,
     ) {
         val loss = margin - scoreTriple(head, tail, relation) + scoreTriple(negativeHead, negativeTail, relation)
         if (loss <= 0.0) return
@@ -110,7 +128,13 @@ class DistMult private constructor(properties: Properties) : Embedding(propertie
         accumulateScoreGradient(negativeHead, negativeTail, relation, 1.0, result)
     }
 
-    private fun accumulateScoreGradient(head: Int, tail: Int, relation: Int, sign: Double, result: BatchGradients) {
+    private fun accumulateScoreGradient(
+        head: Int,
+        tail: Int,
+        relation: Int,
+        sign: Double,
+        result: BatchGradients,
+    ) {
         val h = entityVec[head]
         val t = entityVec[tail]
         val r = relationVec[relation]
@@ -124,7 +148,11 @@ class DistMult private constructor(properties: Properties) : Embedding(propertie
         }
     }
 
-    private fun scoreTriple(head: Int, tail: Int, relation: Int): Double {
+    private fun scoreTriple(
+        head: Int,
+        tail: Int,
+        relation: Int,
+    ): Double {
         val h = entityVec[head]
         val t = entityVec[tail]
         val r = relationVec[relation]
@@ -133,31 +161,57 @@ class DistMult private constructor(properties: Properties) : Embedding(propertie
         return score
     }
 
-    override fun predictHead0(relation: String, tail: String) = headScores(relation, tail).ranked()
+    override fun predictHead0(
+        relation: String,
+        tail: String,
+    ) = headScores(relation, tail).ranked()
 
-    override fun predictTail0(head: String, relation: String) = tailScores(head, relation).ranked()
+    override fun predictTail0(
+        head: String,
+        relation: String,
+    ) = tailScores(head, relation).ranked()
 
-    override fun predictRelation0(head: String, tail: String) = relationScores(head, tail).ranked()
+    override fun predictRelation0(
+        head: String,
+        tail: String,
+    ) = relationScores(head, tail).ranked()
 
-    override fun headScores(relation: String, tail: String, parallelism: Int): CandidateScores {
+    override fun headScores(
+        relation: String,
+        tail: String,
+        parallelism: Int,
+    ): CandidateScores {
         val r = relation2id[relation] ?: return CandidateScores.fromMap(emptyMap())
         val t = entity2id[tail] ?: return CandidateScores.fromMap(emptyMap())
         return candidateScores(true, relationVec[r].size, parallelism = parallelism) { -scoreTriple(it, t, r) }
     }
 
-    override fun tailScores(head: String, relation: String, parallelism: Int): CandidateScores {
+    override fun tailScores(
+        head: String,
+        relation: String,
+        parallelism: Int,
+    ): CandidateScores {
         val h = entity2id[head] ?: return CandidateScores.fromMap(emptyMap())
         val r = relation2id[relation] ?: return CandidateScores.fromMap(emptyMap())
         return candidateScores(true, relationVec[r].size, parallelism = parallelism) { -scoreTriple(h, it, r) }
     }
 
-    override fun relationScores(head: String, tail: String, parallelism: Int): CandidateScores {
+    override fun relationScores(
+        head: String,
+        tail: String,
+        parallelism: Int,
+    ): CandidateScores {
         val h = entity2id[head] ?: return CandidateScores.fromMap(emptyMap())
         val t = entity2id[tail] ?: return CandidateScores.fromMap(emptyMap())
         return candidateScores(false, entityVec[h].size, parallelism = parallelism) { -scoreTriple(h, t, it) }
     }
 
-    override fun restrictedTailScores(head: String, relation: String, candidates: Set<String>, parallelism: Int): CandidateScores {
+    override fun restrictedTailScores(
+        head: String,
+        relation: String,
+        candidates: Set<String>,
+        parallelism: Int,
+    ): CandidateScores {
         val h = entity2id[head] ?: return CandidateScores.fromMap(emptyMap())
         val r = relation2id[relation] ?: return CandidateScores.fromMap(emptyMap())
         val names = candidates.filter { it in entity2id }
@@ -165,7 +219,12 @@ class DistMult private constructor(properties: Properties) : Embedding(propertie
         return scoreCandidates(ids, names, parallelism, relationVec[r].size) { -scoreTriple(h, it, r) }
     }
 
-    override fun classify(head: String, relation: String, tail: String, score: Double): Boolean {
+    override fun classify(
+        head: String,
+        relation: String,
+        tail: String,
+        score: Double,
+    ): Boolean {
         val h = entity2id[head] ?: return false
         val r = relation2id[relation] ?: return false
         val t = entity2id[tail] ?: return false
@@ -174,12 +233,13 @@ class DistMult private constructor(properties: Properties) : Embedding(propertie
 
     override fun saveVectors(fileName: String) = saveAlignedVectors(fileName) { it.writeObject("DistMult") }
 
-    override fun loadVectors(fileName: String) = loadAlignedVectors(fileName) { marker, _, entities, relations ->
-        val width = entities.firstOrNull()?.size ?: relations.firstOrNull()?.size ?: n
-        if (marker != "DistMult" || width == 0 ||
-            entities.any { it.size != width } || relations.any { it.size != width }
-        ) {
-            throw IOException("Invalid DistMult vectors")
+    override fun loadVectors(fileName: String) =
+        loadAlignedVectors(fileName) { marker, _, entities, relations ->
+            val width = entities.firstOrNull()?.size ?: relations.firstOrNull()?.size ?: n
+            if (marker != "DistMult" || width == 0 ||
+                entities.any { it.size != width } || relations.any { it.size != width }
+            ) {
+                throw IOException("Invalid DistMult vectors")
+            }
         }
-    }
 }

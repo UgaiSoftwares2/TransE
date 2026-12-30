@@ -19,14 +19,17 @@ class TransRProjectionConstraintTest {
             val entityIds = IntArray(2304) { it % uniqueRows.size }
             val matrices = Array(4) { Array(3) { DoubleArray(2) { random.nextDouble(-4.0, 4.0) } } }
             val relations = Array(4) { DoubleArray(2) { random.nextDouble(-3.0, 3.0) } }
-            val endpoints = (0 until matrices.size).associateWith { r ->
-                BitSet(entityIds.size).apply {
-                    // Leave relation 3 empty, and some entities untouched by every relation.
-                    if (r != 3) for (e in entityIds.indices) {
-                        if (entityIds[e] % 11 != 0 && (e + r) % 3 != 0) set(e)
+            val endpoints =
+                (0 until matrices.size).associateWith { r ->
+                    BitSet(entityIds.size).apply {
+                        // Leave relation 3 empty, and some entities untouched by every relation.
+                        if (r != 3) {
+                            for (e in entityIds.indices) {
+                                if (entityIds[e] % 11 != 0 && (e + r) % 3 != 0) set(e)
+                            }
+                        }
                     }
                 }
-            }
             val expectedUnique = Array(uniqueRows.size) { uniqueRows[it].copyOf() }
             val expectedEntities = Array(entityIds.size) { expectedUnique[entityIds[it]] }
             val expectedRelations = Array(relations.size) { relations[it].copyOf() }
@@ -42,15 +45,25 @@ class TransRProjectionConstraintTest {
                 }
             }
             for (threads in listOf(1, 8)) {
-                Files.writeString(params, "n=3\ntransr.relationDimension=2\nrate=0.001\nmargin=1\nmethod=0\nl1Flag=true\nnbatches=1\nnepoch=0\nthreads=$threads\n")
+                Files
+                    .writeString(
+                        params,
+                        "n=3\ntransr.relationDimension=2\nrate=0.001\nmargin=1\nmethod=0\nl1Flag=true\nnbatches=1\nnepoch=0\nthreads=$threads\n",
+                    )
                 val model = TransR(params.toString())
                 val actualUnique = Array(uniqueRows.size) { uniqueRows[it].copyOf() }
                 val actualEntities = Array(entityIds.size) { actualUnique[entityIds[it]] }
                 val actualMatrices = Array(matrices.size) { r -> Array(3) { matrices[r][it].copyOf() } }
                 model.entityVec = actualEntities
                 model.relationVec = Array(relations.size) { relations[it].copyOf() }
-                TransR::class.java.getDeclaredField("trainingEntities").apply { isAccessible = true }.set(model, actualEntities)
-                TransR::class.java.getDeclaredField("a").apply { isAccessible = true }.set(model, actualMatrices)
+                TransR::class.java
+                    .getDeclaredField("trainingEntities")
+                    .apply { isAccessible = true }
+                    .set(model, actualEntities)
+                TransR::class.java
+                    .getDeclaredField("a")
+                    .apply { isAccessible = true }
+                    .set(model, actualMatrices)
                 model.enforceConstraints(endpoints)
                 for (i in expectedUnique.indices) assertArrayEquals(expectedUnique[i], actualUnique[i], 1e-12)
                 for (r in relations.indices) {
@@ -75,7 +88,10 @@ class TransRProjectionConstraintTest {
         if (length > 1.0) for (i in vector.indices) vector[i] /= length
     }
 
-    private fun projectedSquaredNorm(vector: DoubleArray, matrix: Array<DoubleArray>): Double =
+    private fun projectedSquaredNorm(
+        vector: DoubleArray,
+        matrix: Array<DoubleArray>,
+    ): Double =
         matrix[0].indices.sumOf { column ->
             val projected = vector.indices.sumOf { row -> vector[row] * matrix[row][column] }
             projected * projected

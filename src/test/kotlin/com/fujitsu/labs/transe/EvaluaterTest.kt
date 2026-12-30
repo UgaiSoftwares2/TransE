@@ -3,7 +3,6 @@ package com.fujitsu.labs.transe
 import org.junit.Assert
 
 class EvaluaterTest {
-
     val file = "SpeckledBand.ttl"
     val csv = LoadRDF(file, "TURTLE")
 

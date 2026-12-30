@@ -16,7 +16,9 @@ class LoadCSVTest {
         println("Relations : ${csv.relations}")
         assertThat(csv.triples.size).isEqualTo(6)
         println("Triples : ${csv.triples}")
-        val expected = org.apache.jena.rdf.model.ModelFactory.createDefaultModel()
+        val expected =
+            org.apache.jena.rdf.model.ModelFactory
+                .createDefaultModel()
         expected.add(
             expected.createResource("http://ex.com/A"),
             expected.createProperty("http://ex.com/r1"),
@@ -62,7 +64,9 @@ class LoadCSVTest {
         println("Relations : ${csv.relations}")
         assertThat(csv.triples.size).isEqualTo(5)
         println("Triples : ${csv.triples}")
-        val expected = org.apache.jena.rdf.model.ModelFactory.createDefaultModel()
+        val expected =
+            org.apache.jena.rdf.model.ModelFactory
+                .createDefaultModel()
         expected.add(
             expected.createResource("http://ex.com/A"),
             expected.createProperty("http://ex.com/r1"),

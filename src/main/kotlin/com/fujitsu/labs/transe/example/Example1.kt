@@ -1,6 +1,17 @@
 package com.fujitsu.labs.transe.example
 
-import com.fujitsu.labs.transe.*
+import com.fujitsu.labs.transe.ComplEx
+import com.fujitsu.labs.transe.DistMult
+import com.fujitsu.labs.transe.Embedding
+import com.fujitsu.labs.transe.Evaluater
+import com.fujitsu.labs.transe.ExtendedModel
+import com.fujitsu.labs.transe.LoadCSV
+import com.fujitsu.labs.transe.LoadQuery
+import com.fujitsu.labs.transe.LoadRDF
+import com.fujitsu.labs.transe.TransD
+import com.fujitsu.labs.transe.TransE
+import com.fujitsu.labs.transe.TransH
+import com.fujitsu.labs.transe.TransR
 import mu.KotlinLogging
 import org.apache.commons.cli.DefaultParser
 import org.apache.commons.cli.HelpFormatter
@@ -14,17 +25,18 @@ import kotlin.system.measureTimeMillis
 private val logger = KotlinLogging.logger {}
 
 fun main(args: Array<String>) {
-    val options = Options().apply {
-        addOption("h", false, "display this help")
-        addOption("t", false, "self test")
-        addOption("u", true, "test")
-        addOption("w", true, "candidates")
-        addOption("s", true, "save vectors to file")
-        addOption("l", true, "load vectors from file")
-        addOption("e", true, "embedding algorithm (default:TransE) TransE, TransR, TransH, TransD or DistMult")
-        addOption("r", true, "format of RDF (default: TURTLE) TURTLE, N-TRIPLES, N3, RDF/XML, CSV or TSV")
-        addOption("p", true, "property file")
-    }
+    val options =
+        Options().apply {
+            addOption("h", false, "display this help")
+            addOption("t", false, "self test")
+            addOption("u", true, "test")
+            addOption("w", true, "candidates")
+            addOption("s", true, "save vectors to file")
+            addOption("l", true, "load vectors from file")
+            addOption("e", true, "embedding algorithm (default:TransE) TransE, TransR, TransH, TransD, ComplEx or DistMult")
+            addOption("r", true, "format of RDF (default: TURTLE) TURTLE, N-TRIPLES, N3, RDF/XML, CSV or TSV")
+            addOption("p", true, "property file")
+        }
     val cmd = DefaultParser().parse(options, args)
     if (cmd.hasOption("h")) {
         val formatter = HelpFormatter()
@@ -48,31 +60,45 @@ fun main(args: Array<String>) {
     val transE: Embedding =
         if (cmd.hasOption("e")) {
             when (cmd.getOptionValue("e")) {
-                "DistMult" -> cmd.getOptionValue("p")?.let(::DistMult) ?: DistMult()
-                "TransR" ->
+                "DistMult" -> {
+                    cmd.getOptionValue("p")?.let(::DistMult) ?: DistMult()
+                }
+
+                "ComplEx" -> {
+                    cmd.getOptionValue("p")?.let(::ComplEx) ?: ComplEx()
+                }
+
+                "TransR" -> {
                     if (cmd.hasOption("p")) {
                         TransR(cmd.getOptionValue("p"))
                     } else {
                         TransR()
                     }
-                "TransD" ->
+                }
+
+                "TransD" -> {
                     if (cmd.hasOption("p")) {
                         TransD(cmd.getOptionValue("p"))
                     } else {
                         TransD()
                     }
-                "TransH" ->
+                }
+
+                "TransH" -> {
                     if (cmd.hasOption("p")) {
                         TransH(cmd.getOptionValue("p"))
                     } else {
                         TransH()
                     }
-                else ->
+                }
+
+                else -> {
                     if (cmd.hasOption("p")) {
                         TransE(cmd.getOptionValue("p"))
                     } else {
                         TransE()
                     }
+                }
             }
         } else {
             if (cmd.hasOption("p")) {
@@ -86,13 +112,15 @@ fun main(args: Array<String>) {
         val relations = csv.relations
         val triples = csv.triples
         logger.info { "Start Preparing" }
-        var timeElapsed = measureTimeMillis {
-            transE.prepare(entities, relations, triples)
-        }
+        var timeElapsed =
+            measureTimeMillis {
+                transE.prepare(entities, relations, triples)
+            }
         logger.info { "End Preparing (${timeElapsed}ms)" }
-        timeElapsed = measureTimeMillis {
-            transE.run()
-        }
+        timeElapsed =
+            measureTimeMillis {
+                transE.run()
+            }
         logger.info { "End Learning (${timeElapsed}ms)" }
         transE.saveVectors(cmd.getOptionValue("s"))
     } else {
@@ -105,9 +133,10 @@ fun main(args: Array<String>) {
             val triples = csv.triples
             transE.prepare(entities, relations, triples)
             logger.info { "Start Learning" }
-            val timeElapsed = measureTimeMillis {
-                transE.run()
-            }
+            val timeElapsed =
+                measureTimeMillis {
+                    transE.run()
+                }
             logger.info { "End Learning (${timeElapsed}ms)" }
         }
         if (cmd.hasOption("t")) {

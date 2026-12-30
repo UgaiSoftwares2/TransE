@@ -11,8 +11,10 @@ import jakarta.ws.rs.ext.Provider
  */
 @Provider
 class CORSFilter : ContainerResponseFilter {
-
-    override fun filter(request: ContainerRequestContext, response: ContainerResponseContext) {
+    override fun filter(
+        request: ContainerRequestContext,
+        response: ContainerResponseContext,
+    ) {
         response.headers.add("Access-Control-Allow-Origin", "*")
         response.headers.add("Access-Control-Allow-Headers", "origin, content-type, accept, authorization")
         response.headers.add("Access-Control-Allow-Credentials", "true")
