@@ -1,26 +1,25 @@
-# TransU 論文の再現実験
+# Reproducing the TransU Experiments
 
-[TransU の提案論文（arXiv:2504.02889、第4節）](https://arxiv.org/abs/2504.02889) の評価手順を実行する Gradle タスク `paperExperiment` を用意しています。
+The `paperExperiment` Gradle task runs the evaluations described in [Section 4 of the TransU paper](https://arxiv.org/abs/2504.02889).
 
-| データセット | 学習・評価データ | 比較モデル | 試行回数 |
+| Dataset | Training and evaluation data | Models | Trials per model |
 | --- | --- | --- | --- |
-| FB15K | train 483,142件、valid 50,000件、test 59,071件 | TransE、TransH、TransU（TransE）、TransU（TransH） | 各10回 |
-| SpeckledBand（論文中の Speckled String） | KGRC-RDF 公式データ `SpeckledBand.ttl` の4,342件を学習と評価の両方に使用 | 上記4モデル、ComplEx、TransU（ComplEx） | 各1回 |
+| FB15K | 483,142 training, 50,000 validation, and 59,071 test triples | TransE, TransH, TransU (TransE), TransU (TransH) | 10 |
+| SpeckledBand (called Speckled String in the paper) | All 4,342 triples from the official KGRC-RDF `SpeckledBand.ttl` for both training and evaluation | The four FB15K models plus ComplEx and TransU (ComplEx) | 1 |
 
-## データセットと評価方法
+## Datasets and evaluation protocol
 
-**FB15K** の学習には train のみを使用します。Filtered 評価では train、valid、test の和集合を既知トリプルとして扱い、test の順位を算出します。エンティティ候補は 14,951 件、述語候補は 1,345 件です。
+**FB15K** uses only the training split for training. Filtered evaluation ranks triples from the test split and treats the union of the training, validation, and test splits as known triples. There are 14,951 entity candidates and 1,345 predicate candidates.
 
-**SpeckledBand** の既定設定では、論文と同様に全グラフで学習・評価します。`--speckled-train-ratio 0.8` を指定すると、ソート後に固定乱数シードでシャッフルしたトリプルを学習 80%・テスト 20% に分割します。どちらの設定でも全グラフから候補を取り、エンティティ 2,234 件と述語 43 件の和集合 2,243 件を主語・目的語の候補、述語 43 件を述語予測の候補とします。
+**SpeckledBand** uses the full graph for both training and evaluation by default, following the paper. Set `--speckled-train-ratio 0.8` to sort the triples, shuffle them with a fixed random seed, and split them into 80% training and 20% test data. Both protocols draw candidates from the full graph. The union of 2,234 entities and 43 predicates gives 2,243 head and tail candidates. Predicate prediction uses the 43 predicates.
 
-同梱 RDF で実際に述語として使われる43識別子を基準に、主語または目的語がその集合に属するトリプルを数えると68件です。論文記載の436件とは集計結果が異なるため、`datasets.csv` に実測件数を記録します。
+In the bundled RDF graph, 68 triples have a head or tail identifier that also appears as one of the 43 predicates. The paper reports 436 such triples. The experiment records the count from the bundled data in `datasets.csv`.
 
-## データの準備
+## Data preparation
 
 ### FB15K
 
-元の FB15K の `train.txt`、`valid.txt`、`test.txt`（head、relation、tail のタブ区切り）を用意します。
-以下の例は [KnowledgeGraphEmbedding の公開データ](https://github.com/DeepGraphLearning/KnowledgeGraphEmbedding/tree/2e440e0f9c687314d5ff67ead68ce985dc446e3a/data/FB15k) のコミットを固定してダウンロードします。
+Obtain the original FB15K files `train.txt`, `valid.txt`, and `test.txt` with tab-separated head, relation, and tail columns. The commands below download the [public KnowledgeGraphEmbedding dataset](https://github.com/DeepGraphLearning/KnowledgeGraphEmbedding/tree/2e440e0f9c687314d5ff67ead68ce985dc446e3a/data/FB15k) from a pinned commit.
 
 ```bash
 mkdir -p data/FB15k
@@ -32,12 +31,11 @@ done
 wc -l data/FB15k/*.txt
 ```
 
-元のアーカイブに含まれる `freebase_mtr100_mte100-{train,valid,test}.txt` という名前にも対応します。
+The loader also accepts the original archive filenames `freebase_mtr100_mte100-{train,valid,test}.txt`.
 
 ### SpeckledBand
 
-[KnowledgeGraphJapan/KGRC-RDF の公式 SpeckledBand データ](https://github.com/KnowledgeGraphJapan/KGRC-RDF/blob/d62328bd166d8b1eafde529a61ee025775ce9a64/SpeckledBand/SpeckledBand.ttl) を使用します。同梱の `SpeckledBand.ttl` はこのコミットのファイルとバイト単位で一致していることを確認済みです。
-再取得する場合は次のコマンドを実行してください。
+The bundled `SpeckledBand.ttl` matches the [official KGRC-RDF SpeckledBand dataset](https://github.com/KnowledgeGraphJapan/KGRC-RDF/blob/d62328bd166d8b1eafde529a61ee025775ce9a64/SpeckledBand/SpeckledBand.ttl) byte for byte at the linked commit. To download it again and verify the checksum, run the following commands.
 
 ```bash
 curl --fail --location --retry 2 \
@@ -46,103 +44,100 @@ curl --fail --location --retry 2 \
 printf '%s  %s\n' c566ff5ee9764a469b1f74e77b344876eec71fa8c9d1296200e9c6c20a5f8908 SpeckledBand.ttl | sha256sum --check
 ```
 
-既定の実験では同梱ファイルを読み込みます。別の場所に公式データを保存した場合は `--speckled <ファイルパス>` で指定できます。
+The default experiment reads the bundled file. Use `--speckled <file-path>` if the official dataset is stored elsewhere.
 
-## 既定の実験条件
+## Default experiment settings
 
-論文で示された200実数成分（ComplEx は実部100・虚部100）、学習率0.001（ComplEx は0.01）、1,000エポックと Adam を既定にしています。
-Adam は更新対象の埋め込み行ごとに一次・二次モーメントとステップ数を管理し、共有パラメータの勾配を合算して更新します（β₁=0.9、β₂=0.999、ε=10⁻⁸）。
-`--optimizer default` を指定すると、TransE・TransH 系は SGD、ComplEx 系は AdaGrad を使用します。
+The defaults follow the paper and use 200 real components (100 real and 100 imaginary components for ComplEx variants), a learning rate of 0.001 (0.01 for ComplEx variants), 1,000 epochs, and Adam. Adam tracks first and second moments and a step count for each updated embedding row, then applies the summed gradient for shared parameters. It uses β₁ = 0.9, β₂ = 0.999, and ε = 10⁻⁸. With `--optimizer default`, TransE and TransH variants use SGD and ComplEx variants use AdaGrad.
 
-論文では距離関数の選択、負例生成、バッチ分割、Adamの詳細、乱数シード、Best の選択基準、および表2の Raw/Filtered の区別が明示されていません。
-現在の実験タスクでは TransE / TransU に L2 距離、TransH / TransU（TransH） に二乗 L2 距離を使用し、マージン1.0、一様負例生成、`nbatches=100`、上記の行単位の Adam、同点平均順位を採用します。全比較モデルでミニバッチ内の勾配を合算して更新し、ComplEx 系は正例あたり 1 件の負例を生成します。表2についても両方の指標を出力します。
-既存モデルの初期化・損失・制約を使用するため、論文の学習実装と完全に同一の数値になることは保証されません。
-表中の既往研究の数値は外部論文の参照値であり、本タスクは本リポジトリのモデルによる実測値を出力します。
+The paper leaves several details unspecified, including the distance function, negative sampling, batch partitioning, Adam implementation details, random seeds, the criterion for selecting the best trial, and whether Table 2 reports Raw or Filtered metrics. The experiment uses L2 distance for TransE and TransU (TransE), squared L2 distance for TransH and TransU (TransH), a margin of 1.0, uniform negative sampling, `nbatches=100`, per-row Adam, and average ranks for ties. All models sum gradients within each mini-batch. ComplEx variants generate one negative example per positive example. The experiment reports both Raw and Filtered metrics for Table 2.
 
-## 実行
+The experiment uses the initialization, losses, and constraints implemented in this repository, so measured scores can differ from the paper's results. The paper also includes reference scores from prior work. The task reports scores measured with the models in this repository.
 
-JDK 21 と同梱の Gradle Wrapper を使い、リポジトリのルートから実行します。
+## Running the experiments
+
+Use JDK 21 and run the included Gradle Wrapper from the repository root.
 
 ```bash
-# 表1（4モデル×10試行）
+# Table 1 (4 models, 10 trials each)
 ./gradlew paperExperiment --args="--dataset fb15k --fb15k data/FB15k"
 
-# 表2（6 モデル、同梱データ）
+# Table 2 (6 models, bundled dataset)
 ./gradlew paperExperiment --args="--dataset speckled"
 
-# SpeckledBandのシャッフル分割（学習80%、テスト20%、分割seed=0）
+# SpeckledBand shuffled split (80% training, 20% test, split seed 0)
 ./gradlew paperExperiment --args="--dataset speckled --speckled-train-ratio 0.8 --speckled-split-seed 0"
 
-# 両方の実験
+# Both experiments
 ./gradlew paperExperiment
 
-# 短縮実行（全モデルを1エポック、20 実数成分で学習し、先頭100件を評価）
+# Quick run (all models, 1 epoch, 20 real components, first 100 evaluation triples)
 ./gradlew paperExperiment --args="--dataset speckled --epochs 1 --dimension 20 --max-test 100"
 
-# オプション一覧
+# List available options
 ./gradlew paperExperiment --args="--help"
 ```
 
-`--models TransU,TransUTransH` でモデルを選択し、`--trials`、`--seed`、`--epochs`、`--dimension` で試行条件を変更できます。`--dimension` には 2 以上の偶数を指定します。ComplEx 系の複素次元数はその半分です。
-`--task relation` は述語予測を実行します。既定の `--task entity` は各トリプルの主語と目的語の予測順位を評価します。
-FB15K の全条件は計40回の学習（各1,000エポック）と全候補の順位評価を行うため、長時間かかります。
+Use `--models TransU,TransUTransH` to select models. Set `--trials`, `--seed`, `--epochs`, and `--dimension` to change the trial settings. The dimension must be an even integer of at least 2. ComplEx variants use half that value as their complex dimension.
 
-## 評価指標と出力
+Use `--task relation` for predicate prediction. The default `--task entity` evaluates head and tail prediction for each triple. The full FB15K experiment trains 40 models for 1,000 epochs each and ranks all candidates, so it can take a long time.
 
-- Mean Rank は正解の1始まり順位の平均、Hits@10 は正解順位が10以下の割合（%）です。
-- Raw は全候補、Filtered は正解以外の既知トリプルを候補から除外して評価します。スコアの同点には平均順位を適用します。
-- `--output` で新規出力ディレクトリを指定できます。既定は `build/paper-experiments/<timestamp>` です。
-- `datasets.csv` にデータ件数と候補数、`trials.csv` に各試行のスコア、`summary.csv` に試行平均と Filtered Mean Rank が最小の試行（Best）を記録します。
-- 各試行の `.properties` に学習条件と乱数シードを保存します。試行ごとに seed を1ずつ増やし、既定の開始値は0です。
-- SpeckledBand を分割した場合は、`speckled-split.properties` に分割条件と学習時に未観測だった識別子の件数を記録します。
+## Metrics and output
 
-## 実験結果
+- Mean Rank is the average one-based rank of the correct answers. Hits@10 is the percentage of correct answers ranked in the top 10.
+- Raw evaluation ranks all candidates. Filtered evaluation removes candidates that form other known triples and keeps the correct answer. Ties receive their average rank.
+- Use `--output` to specify a new output directory. The default is `build/paper-experiments/<timestamp>`.
+- `datasets.csv` records dataset and candidate counts, `trials.csv` records scores for each trial, and `summary.csv` reports trial averages and the trial with the lowest Filtered Mean Rank (Best).
+- Each trial's `.properties` file records the training settings and random seed. The seed increments by one per trial and starts at 0 by default.
+- When SpeckledBand is split, `speckled-split.properties` records the split settings and counts of identifiers unseen during training.
 
-再実験は各モデル 1 試行（1,000 エポック、学習シード 0）で、主語と目的語の予測を全評価トリプルについて行いました。MR（Mean Rank）は小さいほど、Hits@10 は大きいほど良い結果です。
+## Results
 
-### FB15K（論文の表1）
+Each model ran once for 1,000 epochs with training seed 0. All evaluation triples were used for both head and tail prediction. Lower Mean Rank (MR) and higher Hits@10 are better.
 
-コミット `51ce203` でテスト 59,071 件（118,142 クエリ）を評価しました。論文値は表1の Base と TransU の Avg です。論文の TransU の Avg は 10 試行の平均です。
+### FB15K (Table 1)
 
-| モデル | 論文 MR Raw | 論文 MR Filtered | 論文 Hits@10 Raw (%) | 論文 Hits@10 Filtered (%) | MR Raw | MR Filtered | Hits@10 Raw (%) | Hits@10 Filtered (%) |
+The run at commit `51ce203` evaluated 59,071 test triples (118,142 queries). The paper values come from the Base and TransU Avg rows in Table 1. The paper's TransU averages are based on 10 trials.
+
+| Model | Paper MR Raw | Paper MR Filtered | Paper Hits@10 Raw (%) | Paper Hits@10 Filtered (%) | MR Raw | MR Filtered | Hits@10 Raw (%) | Hits@10 Filtered (%) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | TransE | 244 | 132 | 32.6 | 46.1 | 307.129 | 212.257 | 29.91 | 39.02 |
 | TransH | 202 | 84 | 42.3 | 54.4 | 277.968 | 135.962 | 42.45 | 57.09 |
-| TransU（TransE） | 260 | 30.3 | 42.3 | 52.0 | 381.348 | 288.199 | 25.70 | 33.79 |
-| TransU（TransH） | 220 | 48.3 | 66.6 | 70.8 | 194.885 | 66.065 | 47.71 | 66.22 |
+| TransU (TransE) | 260 | 30.3 | 42.3 | 52.0 | 381.348 | 288.199 | 25.70 | 33.79 |
+| TransU (TransH) | 220 | 48.3 | 66.6 | 70.8 | 194.885 | 66.065 | 47.71 | 66.22 |
 
-TransH にベクトル共有を適用すると、Filtered MR は 135.962 から 66.065 に下がり、Filtered Hits@10 は 57.09% から 66.22% に上がりました。TransE に適用した場合は両指標が悪化しました。
+With vector sharing, TransH's Filtered MR fell from 135.962 to 66.065 and its Filtered Hits@10 rose from 57.09% to 66.22%. Both metrics worsened with vector sharing for TransE.
 
-### SpeckledBand（論文の表2）
+### SpeckledBand (Table 2)
 
-コミット `51ce203` で全 4,342 件を学習と評価の両方に使い、8,684 クエリを評価しました。論文の表2では Raw と Filtered の区別が明示されていないため、再実験では両方を示します。
+The run at commit `51ce203` used all 4,342 triples for both training and evaluation, for a total of 8,684 queries. Table 2 does not specify whether the results are Raw or Filtered, so both are reported for the rerun.
 
-| モデル | 論文 MR | 論文 Hits@10 (%) | MR Raw | MR Filtered | Hits@10 Raw (%) | Hits@10 Filtered (%) |
+| Model | Paper MR | Paper Hits@10 (%) | MR Raw | MR Filtered | Hits@10 Raw (%) | Hits@10 Filtered (%) |
 |---|---:|---:|---:|---:|---:|---:|
 | TransE | 2.10 | 89 | 18.159 | 4.316 | 83.10 | 96.72 |
 | TransH | 2.02 | 84 | 16.559 | 2.715 | 82.77 | 97.52 |
 | ComplEx | 1.47 | 92 | 14.894 | 1.050 | 85.48 | 99.99 |
-| TransU（TransE） | 2.00 | 74 | 18.691 | 4.848 | 82.55 | 94.10 |
-| TransU（TransH） | 1.98 | 82 | 16.286 | 2.442 | 84.80 | 99.79 |
-| TransU（ComplEx） | 1.42 | 92 | 14.924 | 1.081 | 85.41 | 99.99 |
+| TransU (TransE) | 2.00 | 74 | 18.691 | 4.848 | 82.55 | 94.10 |
+| TransU (TransH) | 1.98 | 82 | 16.286 | 2.442 | 84.80 | 99.79 |
+| TransU (ComplEx) | 1.42 | 92 | 14.924 | 1.081 | 85.41 | 99.99 |
 
-TransH にベクトル共有を適用すると、Filtered MR と Filtered Hits@10 がともに改善しました。再実験で最小の Filtered MR は ComplEx の 1.050 でした。
+Vector sharing improved both Filtered MR and Filtered Hits@10 for TransH. ComplEx achieved the lowest Filtered MR in this run, at 1.050.
 
-### SpeckledBand の 80:20 ホールドアウト
+### SpeckledBand 80:20 holdout
 
-追加実験はコミット `ffd6651` で実施しました。分割シード 0 で学習 3,473 件とテスト 869 件に分け、テストデータの 1,738 クエリを評価しました。
+This additional experiment ran at commit `ffd6651`. Split seed 0 produced 3,473 training triples and 869 test triples. Evaluation used 1,738 queries from the test split.
 
-| モデル | MR Raw | MR Filtered | Hits@10 Raw (%) | Hits@10 Filtered (%) |
+| Model | MR Raw | MR Filtered | Hits@10 Raw (%) | Hits@10 Filtered (%) |
 |---|---:|---:|---:|---:|
 | TransE | 226.055 | 202.759 | 27.56 | 33.77 |
 | TransH | 446.246 | 422.437 | 21.58 | 22.96 |
 | ComplEx | 578.685 | 554.845 | 12.89 | 15.94 |
-| TransU（TransE） | 219.010 | 196.682 | 24.91 | 30.67 |
-| TransU（TransH） | 362.262 | 338.434 | 13.92 | 18.01 |
-| TransU（ComplEx） | 564.869 | 541.036 | 8.11 | 10.64 |
+| TransU (TransE) | 219.010 | 196.682 | 24.91 | 30.67 |
+| TransU (TransH) | 362.262 | 338.434 | 13.92 | 18.01 |
+| TransU (ComplEx) | 564.869 | 541.036 | 8.11 | 10.64 |
 
-ベクトル共有を適用すると、3 系統すべてで Filtered MR が下がり、Filtered Hits@10 も下がりました。各条件は 1 試行のため、試行間のばらつきや統計的有意差は評価していません。
+With vector sharing, Filtered MR and Filtered Hits@10 both decreased for all three model families. Each condition ran once, so the experiments did not assess variation across trials or statistical significance.
 
-実測 CSV と学習設定は [experiments/paper-results/](experiments/paper-results/) にあります。詳細は [FB15K と SpeckledBand の論文比較](experiments/paper-results/paper-51ce203-rerun/comparison-with-paper.md)、[ホールドアウト実験レポート](experiments/paper-results/speckled-80-20-seed0-ffd6651/report.md)、[初回の全件評価](experiments/paper-results/comparison-with-paper.md) を参照してください。
+The measured results and training settings are in [experiments/paper-results/](experiments/paper-results/). See the [FB15K and SpeckledBand comparison with the paper](experiments/paper-results/paper-51ce203-rerun/comparison-with-paper.md), the [holdout experiment report](experiments/paper-results/speckled-80-20-seed0-ffd6651/report.md), and the [initial full evaluation](experiments/paper-results/comparison-with-paper.md) for details.
 
-一般的な利用方法は [TransU ブランチの README](https://github.com/UgaiSoftwares2/TransE/blob/TransU/README.md) を参照してください。
+For general usage, see the [README on the TransU branch](https://github.com/UgaiSoftwares2/TransE/blob/TransU/README.md).
