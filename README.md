@@ -393,13 +393,52 @@ FB15K の全条件は計40回の学習（各1,000エポック）と全候補の�
 
 ### 実験結果
 
-各モデル 1 試行（1,000 エポック、学習シード 0）の全件評価を収録しています。
+再実験は各モデル 1 試行（1,000 エポック、学習シード 0）で、主語と目的語の予測を全評価トリプルについて行いました。MR（Mean Rank）は小さいほど、Hits@10 は大きいほど良い結果です。
 
-- FB15K と SpeckledBand の再実験（`51ce203`）。FB15K は 4 モデル、SpeckledBand は全グラフで 6 モデルを評価。[論文との比較](experiments/paper-results/paper-51ce203-rerun/comparison-with-paper.md)
-- SpeckledBand の 80:20 分割（`ffd6651`）。分割シード 0 で学習 3,473 件、テスト 869 件を使用。[ホールドアウト実験](experiments/paper-results/speckled-80-20-seed0-ffd6651/report.md)
-- 初回の全件評価（`e1ae4d5`）。[論文との比較](experiments/paper-results/comparison-with-paper.md)
+#### FB15K（論文の表1）
 
-各レポートに対応する実測 CSV と学習設定を `experiments/paper-results/` に収録しています。FB15K の既定コマンドは各モデル 10 試行を実行します。
+コミット `51ce203` でテスト 59,071 件（118,142 クエリ）を評価しました。論文値は表1の Base と TransU の Avg です。論文の TransU の Avg は 10 試行の平均です。
+
+| モデル | 論文 MR Raw | 論文 MR Filtered | 論文 Hits@10 Raw (%) | 論文 Hits@10 Filtered (%) | MR Raw | MR Filtered | Hits@10 Raw (%) | Hits@10 Filtered (%) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| TransE | 244 | 132 | 32.6 | 46.1 | 307.129 | 212.257 | 29.91 | 39.02 |
+| TransH | 202 | 84 | 42.3 | 54.4 | 277.968 | 135.962 | 42.45 | 57.09 |
+| TransU（TransE） | 260 | 30.3 | 42.3 | 52.0 | 381.348 | 288.199 | 25.70 | 33.79 |
+| TransU（TransH） | 220 | 48.3 | 66.6 | 70.8 | 194.885 | 66.065 | 47.71 | 66.22 |
+
+TransH にベクトル共有を適用すると、Filtered MR は 135.962 から 66.065 に下がり、Filtered Hits@10 は 57.09% から 66.22% に上がりました。TransE に適用した場合は両指標が悪化しました。
+
+#### SpeckledBand（論文の表2）
+
+コミット `51ce203` で全 4,342 件を学習と評価の両方に使い、8,684 クエリを評価しました。論文の表2では Raw と Filtered の区別が明示されていないため、再実験では両方を示します。
+
+| モデル | 論文 MR | 論文 Hits@10 (%) | MR Raw | MR Filtered | Hits@10 Raw (%) | Hits@10 Filtered (%) |
+|---|---:|---:|---:|---:|---:|---:|
+| TransE | 2.10 | 89 | 18.159 | 4.316 | 83.10 | 96.72 |
+| TransH | 2.02 | 84 | 16.559 | 2.715 | 82.77 | 97.52 |
+| ComplEx | 1.47 | 92 | 14.894 | 1.050 | 85.48 | 99.99 |
+| TransU（TransE） | 2.00 | 74 | 18.691 | 4.848 | 82.55 | 94.10 |
+| TransU（TransH） | 1.98 | 82 | 16.286 | 2.442 | 84.80 | 99.79 |
+| TransU（ComplEx） | 1.42 | 92 | 14.924 | 1.081 | 85.41 | 99.99 |
+
+TransH にベクトル共有を適用すると、Filtered MR と Filtered Hits@10 がともに改善しました。再実験で最小の Filtered MR は ComplEx の 1.050 でした。
+
+#### SpeckledBand の 80:20 ホールドアウト
+
+追加実験はコミット `ffd6651` で実施しました。分割シード 0 で学習 3,473 件とテスト 869 件に分け、テストデータの 1,738 クエリを評価しました。
+
+| モデル | MR Raw | MR Filtered | Hits@10 Raw (%) | Hits@10 Filtered (%) |
+|---|---:|---:|---:|---:|
+| TransE | 226.055 | 202.759 | 27.56 | 33.77 |
+| TransH | 446.246 | 422.437 | 21.58 | 22.96 |
+| ComplEx | 578.685 | 554.845 | 12.89 | 15.94 |
+| TransU（TransE） | 219.010 | 196.682 | 24.91 | 30.67 |
+| TransU（TransH） | 362.262 | 338.434 | 13.92 | 18.01 |
+| TransU（ComplEx） | 564.869 | 541.036 | 8.11 | 10.64 |
+
+ベクトル共有を適用すると、3 系統すべてで Filtered MR が下がり、Filtered Hits@10 も下がりました。各条件は 1 試行のため、試行間のばらつきや統計的有意差は評価していません。
+
+実測 CSV と学習設定は [experiments/paper-results/](experiments/paper-results/) にあります。詳細は [FB15K と SpeckledBand の論文比較](experiments/paper-results/paper-51ce203-rerun/comparison-with-paper.md)、[ホールドアウト実験レポート](experiments/paper-results/speckled-80-20-seed0-ffd6651/report.md)、[初回の全件評価](experiments/paper-results/comparison-with-paper.md) を参照してください。
 
 ## テスト
 
